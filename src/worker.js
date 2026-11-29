@@ -1,5 +1,5 @@
 // Pegasus Hyper — servidor de la tienda (Cloudflare Worker + D1).
-// Rutas públicas:   GET /api/catalog, POST /api/orders, GET /api/foto/:id
+// Rutas públicas:   GET /api/catalog, POST /api/orders, GET /api/foto/:id, POST /api/evento (registro anónimo de visitas)
 // Rutas privadas:   /api/admin/*  (requieren la sesión creada con POST /api/login)
 // La contraseña vive solo en el secreto ADMIN_PASSWORD de Cloudflare.
 
@@ -18,6 +18,11 @@ async function ensureSchema(db) {
   await db.prepare(
     "CREATE TABLE IF NOT EXISTS docs (col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (col, id))"
   ).run();
+  // anonymous visit log: no IP address is stored, only a random id kept in the visitor's browser
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS eventos (ts INTEGER NOT NULL, vid TEXT NOT NULL, sid TEXT, tipo TEXT NOT NULL, prod TEXT, q TEXT, ref TEXT, monto INTEGER, disp TEXT, so TEXT, nav TEXT, pais TEXT, region TEXT, ciudad TEXT, cid TEXT)"
+  ).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS eventos_ts ON eventos (ts)").run();
   schemaReady = true;
 }
 
@@ -228,6 +233,44 @@ async function foto(env, id) {
   return new Response(bin, { headers: { "content-type": m[1], "cache-control": "public, max-age=31536000, immutable" } });
 }
 
+/* ---------- visit log ---------- */
+const TIPOS = new Set(["visita", "producto", "carrito", "busqueda", "categoria", "pedido", "whatsapp", "instagram", "registro", "login", "favorito"]);
+const BOTS = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp\/|headless|lighthouse|python|curl|wget|httpclient|monitor/i;
+const RECENT = new Map();
+async function evento(req, env) {
+  const done = new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  const ua = req.headers.get("user-agent") || "";
+  if (!ua || BOTS.test(ua)) return done;
+  if (await isAdmin(req, env)) return done; // the owner's own visits are not counted
+  let b; try { b = JSON.parse((await req.text()).slice(0, 4000)); } catch { return done; }
+  const tipo = String(b.t || "");
+  const vid = String(b.v || "").replace(/[^\w]/g, "").slice(0, 24);
+  if (!TIPOS.has(tipo) || vid.length < 8) return done;
+  // simple flood guard per visitor and isolate
+  const now = Date.now(), k = vid + ":" + Math.floor(now / 60000), c = (RECENT.get(k) || 0) + 1;
+  RECENT.set(k, c); if (RECENT.size > 5000) RECENT.clear();
+  if (c > 60) return done;
+  const s = (x, n) => (x == null || x === "" ? null : String(x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n) || null);
+  const cf = req.cf || {};
+  const disp = /ipad|tablet/i.test(ua) ? "Tablet" : /mobi|android|iphone/i.test(ua) ? "Celular" : "Computadora";
+  const so = /iphone|ipad|ipod/i.test(ua) ? "iOS" : /android/i.test(ua) ? "Android" : /windows/i.test(ua) ? "Windows" : /mac os/i.test(ua) ? "Mac" : /linux|cros/i.test(ua) ? "Linux" : "Otro";
+  const nav = /edg\//i.test(ua) ? "Edge" : /samsungbrowser/i.test(ua) ? "Samsung" : /fban|fbav|instagram/i.test(ua) ? (/instagram/i.test(ua) ? "Instagram" : "Facebook") : /chrome|crios/i.test(ua) ? "Chrome" : /firefox|fxios/i.test(ua) ? "Firefox" : /safari/i.test(ua) ? "Safari" : "Otro";
+  const cust = await currentCustomer(req, env);
+  const monto = Math.max(0, Math.min(1e9, Math.round(num(b.m)))) || null;
+  await env.DB.prepare("INSERT INTO eventos (ts,vid,sid,tipo,prod,q,ref,monto,disp,so,nav,pais,region,ciudad,cid) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(now, vid, s(String(b.s || "").replace(/[^\w]/g, ""), 24), tipo, s(b.p, 400), s(b.q, 80), s(b.r, 80), monto, disp, so, nav,
+      s(cf.country, 4), s(cf.region, 60), s(cf.city, 60), cust ? cust.id : null).run();
+  if (Math.random() < 0.01) await env.DB.prepare("DELETE FROM eventos WHERE ts < ?").bind(now - 400 * 864e5).run();
+  return done;
+}
+const EV_COLS = ["ts", "vid", "sid", "tipo", "prod", "q", "ref", "monto", "disp", "so", "nav", "pais", "region", "ciudad", "cid"];
+async function eventosAdmin(env, url) {
+  const dias = Math.max(1, Math.min(400, parseInt(url.searchParams.get("dias") || "30", 10) || 30));
+  const desde = Date.now() - dias * 864e5;
+  const rs = await env.DB.prepare(`SELECT ${EV_COLS.join(",")} FROM eventos WHERE ts >= ? ORDER BY ts DESC LIMIT 60000`).bind(desde).all();
+  return json({ cols: EV_COLS, rows: (rs.results || []).map((r) => EV_COLS.map((c) => r[c])), desde, dias });
+}
+
 async function admin(req, env, path) {
   const db = env.DB;
   if (path === "/api/admin/all" && req.method === "GET") {
@@ -311,6 +354,7 @@ export default {
       await ensureSchema(env.DB);
       if (path === "/api/catalog" && req.method === "GET") return await catalog(env);
       if (path === "/api/orders" && req.method === "POST") return await createOrder(req, env);
+      if (path === "/api/evento" && req.method === "POST") return await evento(req, env);
       if (path.startsWith("/api/foto/") && req.method === "GET") return await foto(env, decodeURIComponent(path.slice(10)));
       if (path === "/api/login" && req.method === "POST") {
         if (!env.ADMIN_PASSWORD) return json({ error: "Falta configurar ADMIN_PASSWORD en Cloudflare" }, 503);
@@ -326,6 +370,7 @@ export default {
       if (path.startsWith("/api/admin/")) {
         if (!(await isAdmin(req, env))) return json({ error: "Sesión vencida" }, 401);
         if (path === "/api/admin/ping") return json({ ok: true });
+        if (path === "/api/admin/eventos" && req.method === "GET") return await eventosAdmin(env, url);
         return await admin(req, env, path);
       }
       return json({ error: "Ruta no encontrada" }, 404);

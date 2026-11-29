@@ -176,6 +176,16 @@ label.f .hint{font-weight:500;font-size:12px}
 @media (max-width:1023px){.gsearch input{background:#1A1A20;border-color:#2A2A33;color:#fff}.topbar .brand small{display:none}}
 @media (max-width:560px){.topbar .brand .logo{width:110px}}
 @media (min-width:1024px){.gsearch{flex:none;max-width:none}.gsearch input{background:#16161C;border-color:#2A2A33;color:#fff}}
+/* visitas */
+.feed{display:grid}
+.fe{display:grid;grid-template-columns:118px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;align-items:start}
+.fe:first-child{border-top:0}
+.fe .t{color:var(--muted);font-size:12.5px;padding-top:1px;font-variant-numeric:tabular-nums}
+.fe .b{min-width:0;overflow-wrap:anywhere}
+.fe .meta{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.fe .who{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--iris);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+tr.clk{cursor:pointer}tr.clk:hover td{background:var(--surface-2)}tr.clk:focus-visible{outline:2px solid var(--iris)}
+@media (max-width:560px){.fe{grid-template-columns:1fr;gap:2px}}
 /* finance module */
 main>*{min-width:0}
 #gear{text-decoration:none}
@@ -251,6 +261,7 @@ const ICONS={
  finanzas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/><path d="M20 7v4h-4" transform="translate(0 -4)"/></svg>',
  clientes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c2 .7 3.3 2.4 3.3 5.2"/></svg>',
  pedidos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',
+ visitas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
  inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l9-6 9 6v10"/><path d="M9 20v-6h6v6"/></svg>',
  productos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
  ventas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.5 11h11L21 7H7"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>',
@@ -258,7 +269,7 @@ const ICONS={
  gastos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>',
  ajustes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'
 };
-const VIEWS=[["inicio","Inicio"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["productos","Productos"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
+const VIEWS=[["inicio","Inicio"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
 const TABS=VIEWS.filter(v=>v[0]!=="ajustes");
 const CANALES=["Catálogo","WhatsApp","Instagram","Facebook","TikTok","Marketplace","Referido","Otro"];
 const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"];
@@ -392,7 +403,7 @@ function render(){
   $("#gear").hidden=false;$("#gsearch").hidden=false;
   let banner="";
   if(S.stale) banner='<div class="banner">No se pudo conectar con el servidor. Lo que ve puede estar desactualizado.</div>';
-  const V={finanzas:vFinanzas,clientes:vClientes,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
+  const V={finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
   $("#main").innerHTML=banner+(S.mode==="loading"?'<div class="panel empty"><b>Cargando su tienda…</b><span>Productos, ventas y números del mes aparecen aquí en un momento.</span></div>':V());
   bindView();
 }
@@ -807,6 +818,138 @@ function bindClientes(m){
   m.querySelectorAll("[data-delc]").forEach(b=>b.addEventListener("click",async()=>{if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Toque otra vez para borrar";return}if(await delDoc("clientes",b.dataset.delc))toast("Cliente borrado")}));
 }
 
+/* ---------- visitas: registro anónimo de visitas e interacciones ---------- */
+const VPER=[[1,"Hoy"],[7,"7 días"],[30,"30 días"],[90,"90 días"]];
+const cntAxis={ticks:{callback:v=>Number.isInteger(v)?String(v):""},grid:{color:"#E6E6EC"}};
+const tipCnt=(unit)=>({callbacks:{label:c=>c.parsed.y+" "+unit}});
+async function loadEv(force){
+  if(S.evLoading)return;const want=Math.max(2,S.vd||30)*2;
+  if(!force&&S.ev&&S.evDias>=want)return;
+  S.evLoading=true;
+  try{const d=await api("/api/admin/eventos?dias="+want);S.ev=d.rows.map(r=>{const o={};d.cols.forEach((c,i)=>o[c]=r[i]);return o});S.evDias=want;S.evAt=Date.now()}
+  catch(e){if(e.code!=="auth"){S.ev=S.ev||[];toast("No se pudo cargar el registro de visitas")}}
+  S.evLoading=false;if(S.view==="visitas")render();
+}
+function evStart(days,back){const d=new Date();d.setHours(0,0,0,0);return d.getTime()-(days-1)*864e5-(back?days*864e5:0)}
+function evRange(days,back){const a=evStart(days,back),b=back?evStart(days,false):Infinity;return (S.ev||[]).filter(e=>e.ts>=a&&e.ts<b)}
+const normx=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+function origen(r){const x=normx(r);if(!x)return"Directo o WhatsApp";if(/insta|^ig$/.test(x))return"Instagram";if(/facebook|^fb$|fb\.|m\.me/.test(x))return"Facebook";if(/whats|wa\.me|^wa$/.test(x))return"WhatsApp";if(/google/.test(x))return"Google";if(/tiktok/.test(x))return"TikTok";if(/bing|yahoo|duckduck/.test(x))return"Otros buscadores";return"Otro: "+String(r).slice(0,30)}
+function lugar(e){if(e.pais&&e.pais!=="CR")return(e.pais==="T1"?"Red privada":"Fuera de Costa Rica ("+e.pais+")");const r=String(e.region||"").replace(/^Provincia de /i,"").replace(/ Province$/i,"");return r||(e.ciudad||"Costa Rica")}
+function cliName(cid){const c=S.clientes.find(x=>x.id===cid);return c?(c.nombre||c.usuario):"Cliente con cuenta"}
+function prodN(id){const p=S.productos.find(x=>x.id===id);return p?p.nombre:"Producto "+id}
+function personas(evs){
+  const cidOf={};(S.ev||[]).forEach(e=>{if(e.cid)cidOf[e.vid]=e.cid});
+  const P={};evs.forEach(e=>{const cid=e.cid||cidOf[e.vid];const k=cid?"c:"+cid:"v:"+e.vid;
+    const p=P[k]=P[k]||{k,cid,vid:e.vid,ses:new Set(),first:e.ts,last:e.ts,vis:0,prod:0,cart:0,ped:0,wa:0,disp:e.disp,lugar:lugar(e),orig:null,evs:[]};
+    p.evs.push(e);if(e.sid)p.ses.add(e.sid);p.first=Math.min(p.first,e.ts);if(e.ts>=p.last){p.last=e.ts;p.disp=e.disp;p.lugar=lugar(e)}
+    if(e.tipo==="producto")p.prod++;if(e.tipo==="carrito")p.cart++;if(e.tipo==="pedido")p.ped++;if(e.tipo==="whatsapp")p.wa++;if(e.tipo==="visita"){p.vis++;if(e.ts<=p.first||!p.orig)p.orig=origen(e.ref)}});
+  return Object.values(P).map(p=>({...p,sesiones:Math.max(p.ses.size,p.vis,1),nombre:p.cid?cliName(p.cid):"Visitante "+p.vid.slice(0,5).toUpperCase()}));
+}
+function accion(e){const P=x=>"<b>"+esc(prodN(x))+"</b>";
+  switch(e.tipo){case"visita":return"Entró a la tienda"+(e.ref?" desde <b>"+esc(origen(e.ref))+"</b>":"");
+    case"producto":return"Vio "+P(e.prod);case"carrito":return"Agregó al carrito "+P(e.prod);case"favorito":return"Guardó en favoritos "+P(e.prod);
+    case"busqueda":return"Buscó <b>“"+esc(e.q)+"”</b>";case"categoria":return"Abrió la categoría <b>"+esc(e.q)+"</b>";
+    case"pedido":return"<b>Envió el pedido "+esc(e.q||"")+"</b>"+(e.monto?" por <b class=\"num\">"+crc(e.monto)+"</b>":"");
+    case"whatsapp":return"Abrió WhatsApp"+(e.q?" ("+esc(e.q.toLowerCase())+")":"");case"instagram":return"Abrió Instagram";
+    case"registro":return"<b>Creó su cuenta</b>";case"login":return"Inició sesión";default:return esc(e.tipo)}}
+function hora(ts){const d=new Date(ts),t=d.toLocaleTimeString("es-CR",{hour:"numeric",minute:"2-digit"});const td=new Date();td.setHours(0,0,0,0);
+  if(ts>=td.getTime())return"Hoy "+t;if(ts>=td.getTime()-864e5)return"Ayer "+t;return d.toLocaleDateString("es-CR",{day:"numeric",month:"short"})+" "+t}
+function vVisitas(){
+  if(!S.vd)S.vd=30;const sub=S.vt||"resumen";
+  if(!S.ev){loadEv();return header("Visitas","Quién visita su tienda y qué hace")+'<div class="panel empty"><b>Cargando el registro de visitas…</b></div>'}
+  if(S.evDias<Math.max(2,S.vd)*2)loadEv();
+  const per='<div class="seg sm" role="group" aria-label="Período">'+VPER.map(([d,l])=>'<button type="button" data-vd="'+d+'" aria-selected="'+(S.vd===d)+'">'+l+'</button>').join("")+'</div>';
+  const tabs='<div class="seg" role="tablist">'+[["resumen","Resumen"],["personas","Personas"],["actividad","Actividad"]].map(([k,l])=>'<button type="button" role="tab" data-vt="'+k+'" aria-selected="'+(sub===k)+'">'+l+'</button>').join("")+'</div>';
+  const act='<button class="btn small" data-act="evReload">Actualizar</button>';
+  const top=header("Visitas","Quién visita "+esc(S.cfg.nombre||"su tienda")+", de dónde llega y qué hace",act)+'<div class="rowsb">'+tabs+per+'</div>';
+  if(!(S.ev||[]).length)return top+'<div class="panel empty"><b>Todavía no hay visitas registradas</b><span>El registro empezó a funcionar con esta actualización. Cada vez que alguien entre a pegasushyper.com, vea un producto, busque algo o le escriba por WhatsApp, aparece aquí. Sus propias visitas no se cuentan mientras tenga la sesión de administradora abierta.</span></div>'+vLinks();
+  return top+({resumen:vvResumen,personas:vvPersonas,actividad:vvActividad}[sub])();
+}
+function vLinks(){
+  const L=[["Biografía de Instagram","instagram"],["Estados y mensajes de WhatsApp","whatsapp"],["Facebook","facebook"],["TikTok","tiktok"]];
+  return '<div class="panel"><h2>Links para saber de dónde llegan sus clientes</h2><p class="muted cap">WhatsApp e Instagram no siempre dicen de dónde viene la visita. Use estos links al compartir la tienda y aquí verá exactamente cuántas personas entran por cada uno.</p><div class="tablewrap"><table><tbody>'+
+    L.map(([l,o])=>{const u="https://pegasushyper.com/?o="+o;return '<tr><td>'+l+'</td><td><span class="num" style="user-select:all">'+u+'</span></td><td class="r"><button class="btn small" data-copyu="'+u+'">Copiar</button></td></tr>'}).join("")+'</tbody></table></div></div>';
+}
+function vvResumen(){
+  const d=S.vd,E=evRange(d),B=evRange(d,true);
+  const k=evs=>{const P=personas(evs);const ses=new Set(evs.filter(e=>e.sid).map(e=>e.sid)).size;return{P,vis:P.length,ses,prod:evs.filter(e=>e.tipo==="producto").length,cart:evs.filter(e=>e.tipo==="carrito").length,ped:evs.filter(e=>e.tipo==="pedido").length,wa:evs.filter(e=>e.tipo==="whatsapp").length,
+    conv:P.length?P.filter(p=>p.ped).length/P.length:0,ret:P.length?P.filter(p=>p.sesiones>1).length/P.length:0,cli:P.filter(p=>p.cid).length}};
+  const a=k(E),b=k(B);
+  const dl=(x,y,isPct)=>{if(!y&&!x)return"";if(!y)return'<span class="pill good">Nuevo</span>';const v=isPct?(x-y)*100:(x-y)/y*100;if(Math.abs(v)<0.5)return'<span class="pill neutral">= igual</span>';return'<span class="pill '+(v>0?'good':'bad')+'">'+(v>0?"▲ ":"▼ ")+Math.abs(v).toFixed(isPct?1:0).replace(".",",")+(isPct?" pts":"%")+'</span>'};
+  const prevL=d===1?"vs. ayer":"vs. "+d+" días anteriores";
+  const box=(l,v,x,y,note,isPct)=>'<div class="kpi2"><span class="lab">'+l+'</span><span class="val num">'+v+'</span><span class="note">'+dl(x,y,isPct)+' '+(note||prevL)+'</span></div>';
+  const kp='<div class="kgrid">'+box("Visitantes",a.vis,a.vis,b.vis,"personas distintas · "+prevL)+box("Visitas",a.ses,a.ses,b.ses)+box("Productos vistos",a.prod,a.prod,b.prod)+box("Agregados al carrito",a.cart,a.cart,b.cart)+
+    box("Pedidos enviados",a.ped,a.ped,b.ped)+box("Conversión",pctx(a.conv),a.conv,b.conv,"visitantes que pidieron",true)+box("Clics a WhatsApp",a.wa,a.wa,b.wa)+box("Visitantes que regresan",pctx(a.ret),a.ret,b.ret,"volvieron más de una vez",true)+'</div>';
+  // productos
+  const byP={};E.forEach(e=>{if(!e.prod||!["producto","carrito","favorito"].includes(e.tipo))return;const o=byP[e.prod]=byP[e.prod]||{id:e.prod,v:0,ppl:new Set(),c:0,f:0};if(e.tipo==="producto"){o.v++;o.ppl.add(e.vid)}if(e.tipo==="carrito")o.c++;if(e.tipo==="favorito")o.f++});
+  E.filter(e=>e.tipo==="pedido"&&e.prod).forEach(e=>String(e.prod).split(",").forEach(id=>{const o=byP[id]=byP[id]||{id,v:0,ppl:new Set(),c:0,f:0};o.p=(o.p||0)+1}));
+  const tp=Object.values(byP).sort((x,y)=>y.v-x.v||y.c-x.c).slice(0,15);
+  const ptab=tp.length?'<table><thead><tr><th>Producto</th><th class="r">Vistas</th><th class="r">Personas</th><th class="r">Al carrito</th><th class="r">En pedidos</th><th class="r">Interés</th></tr></thead><tbody>'+tp.map(o=>'<tr><td>'+esc(prodN(o.id))+'</td><td class="r num">'+o.v+'</td><td class="r num">'+o.ppl.size+'</td><td class="r num">'+o.c+'</td><td class="r num">'+(o.p||0)+'</td><td class="r">'+(o.v?(o.c/o.v>=0.3?'<span class="pill good">Alto</span>':o.c/o.v>=0.1?'<span class="pill neutral">Medio</span>':'<span class="pill warn">Lo ven, no lo agregan</span>'):'—')+'</td></tr>').join("")+'</tbody></table>':'<p class="muted" style="margin:0">Nadie ha abierto un producto en este período.</p>';
+  // búsquedas
+  const bq={};E.filter(e=>e.tipo==="busqueda"&&e.q).forEach(e=>{const t=normx(e.q).trim();bq[t]=bq[t]||{q:e.q,n:0};bq[t].n++});
+  const has=t=>{const w=t.split(/\s+/).filter(x=>x.length>1);return S.productos.some(p=>p.visible!==false&&w.every(x=>normx([p.nombre,p.marca,p.modelo,p.categoria].join(" ")).includes(x)))};
+  const tb=Object.entries(bq).sort((x,y)=>y[1].n-x[1].n).slice(0,15);
+  const btab=tb.length?'<table><thead><tr><th>Lo que buscaron</th><th class="r">Veces</th><th>Resultado</th></tr></thead><tbody>'+tb.map(([t,o])=>'<tr><td>“'+esc(o.q)+'”</td><td class="r num">'+o.n+'</td><td>'+(has(t)?'<span class="pill good">Lo encontraron</span>':'<span class="pill warn">Sin resultados</span>')+'</td></tr>').join("")+'</tbody></table>':'<p class="muted" style="margin:0">Nadie ha usado el buscador en este período.</p>';
+  const sinRes=tb.filter(([t])=>!has(t)).length;
+  setTimeout(()=>drawVisitas(E,a),0);
+  const fun=[a.vis,new Set(E.filter(e=>e.tipo==="producto").map(e=>e.vid)).size,new Set(E.filter(e=>e.tipo==="carrito").map(e=>e.vid)).size,new Set(E.filter(e=>e.tipo==="pedido").map(e=>e.vid)).size];
+  const funNote=a.vis?'De cada 100 visitantes, <b>'+Math.round(fun[1]/a.vis*100)+'</b> abren un producto, <b>'+Math.round(fun[2]/a.vis*100)+'</b> lo agregan al carrito y <b>'+Math.round(fun[3]/a.vis*100)+'</b> envían el pedido.':"";
+  return kp+'<div class="cgrid">'+
+    '<div class="panel c2"><h2>'+(d===1?"Visitantes por hora (hoy)":"Visitantes por día")+'</h2><div class="cbox"><canvas id="ch-vday"></canvas></div></div>'+
+    '<div class="panel"><h2>Embudo de compra</h2><p class="muted cap">'+funNote+'</p><div class="cbox"><canvas id="ch-fun"></canvas></div></div>'+
+    '<div class="panel"><h2>De dónde llegan</h2><p class="muted cap">Primera entrada de cada visita</p><div class="cbox"><canvas id="ch-org"></canvas></div></div>'+
+    '<div class="panel"><h2>Dispositivo</h2><div class="cbox"><canvas id="ch-dev"></canvas></div></div>'+
+    '<div class="panel"><h2>Ubicación aproximada</h2><p class="muted cap">Provincia según la red de internet del visitante</p><div class="cbox"><canvas id="ch-loc"></canvas></div></div>'+
+    '<div class="panel c2"><h2>Horas con más visitas</h2><p class="muted cap">Publique y responda mensajes cerca de las horas más fuertes</p><div class="cbox"><canvas id="ch-hour"></canvas></div></div>'+
+    '<div class="panel c2"><h2>Productos que más interesan</h2><div class="tablewrap">'+ptab+'</div></div>'+
+    '<div class="panel c2"><h2>Lo que buscan sus clientes</h2>'+(sinRes?'<p class="muted cap">'+sinRes+' búsqueda'+(sinRes>1?'s':'')+' sin resultados: son productos que la gente quiere y la tienda no tiene.</p>':'')+'<div class="tablewrap">'+btab+'</div></div>'+
+    '</div>'+vLinks();
+}
+function drawVisitas(E,a){
+  const d=S.vd;let labels,vals;
+  if(d===1){labels=Array.from({length:24},(_,h)=>h+"h");const s=Array.from({length:24},()=>new Set());E.forEach(e=>s[new Date(e.ts).getHours()].add(e.vid));vals=s.map(x=>x.size)}
+  else{const st=evStart(d);labels=[];const s=[];for(let i=0;i<d;i++){const t=new Date(st+i*864e5+3600e3);labels.push(t.getDate()+"/"+(t.getMonth()+1));s.push(new Set())}E.forEach(e=>{const i=Math.floor((e.ts-st)/864e5);if(i>=0&&i<d)s[i].add(e.vid)});vals=s.map(x=>x.size)}
+  mkChart("ch-vday",{type:"bar",data:{labels,datasets:[{label:"Visitantes",data:vals,backgroundColor:CC.s1,borderRadius:4}]},options:{maintainAspectRatio:false,scales:{y:cntAxis,x:{grid:{display:false}}},plugins:{legend:{display:false},tooltip:tipCnt("personas")}}});
+  const fl=["Visitaron la tienda","Vieron un producto","Agregaron al carrito","Enviaron pedido"];
+  const fv=[a.vis,new Set(E.filter(e=>e.tipo==="producto").map(e=>e.vid)).size,new Set(E.filter(e=>e.tipo==="carrito").map(e=>e.vid)).size,new Set(E.filter(e=>e.tipo==="pedido").map(e=>e.vid)).size];
+  mkChart("ch-fun",{type:"bar",data:{labels:fl,datasets:[{data:fv,backgroundColor:[CC.b550,CC.b400,CC.b400,CC.b250],borderRadius:4,borderSkipped:"start"}]},options:{indexAxis:"y",maintainAspectRatio:false,scales:{x:cntAxis,y:{grid:{display:false}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x+" personas · "+(fv[0]?Math.round(c.parsed.x/fv[0]*100):0)+"% de los visitantes"}}}}});
+  const hb=(id,o,unit)=>{const e=Object.entries(o).sort((x,y)=>y[1]-x[1]).slice(0,8);mkChart(id,{type:"bar",data:{labels:e.map(x=>x[0]),datasets:[{data:e.map(x=>x[1]),backgroundColor:CC.s1,borderRadius:4,borderSkipped:"start"}]},options:{indexAxis:"y",maintainAspectRatio:false,scales:{x:cntAxis,y:{grid:{display:false}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x+" "+unit}}}}})};
+  const org={},dev={},loc={};E.filter(e=>e.tipo==="visita").forEach(e=>{const o=origen(e.ref);org[o]=(org[o]||0)+1});
+  personas(E).forEach(p=>{dev[p.disp||"Otro"]=(dev[p.disp||"Otro"]||0)+1;loc[p.lugar]=(loc[p.lugar]||0)+1});
+  hb("ch-org",org,"visitas");hb("ch-dev",dev,"personas");hb("ch-loc",loc,"personas");
+  const hr=Array(24).fill(0);E.filter(e=>e.tipo==="visita").forEach(e=>hr[new Date(e.ts).getHours()]++);const mx=Math.max(...hr);
+  mkChart("ch-hour",{type:"bar",data:{labels:hr.map((_,h)=>(h%12||12)+(h<12?" a.m.":" p.m.")),datasets:[{label:"Visitas",data:hr,backgroundColor:hr.map(v=>v===mx&&v>0?CC.b550:CC.b250),borderRadius:4}]},options:{maintainAspectRatio:false,scales:{y:cntAxis,x:{grid:{display:false}}},plugins:{legend:{display:false},tooltip:tipCnt("visitas")}}});
+}
+function vvPersonas(){
+  const q=normx(S.vq||"");const P=personas(evRange(S.vd)).filter(p=>!q||normx(p.nombre+" "+p.lugar+" "+p.orig+" "+p.disp).includes(q)).sort((x,y)=>y.last-x.last);
+  const nCli=P.filter(p=>p.cid).length;
+  const rows=P.slice(0,300).map(p=>'<tr class="clk" data-per="'+esc(p.k)+'" tabindex="0"><td><b>'+esc(p.nombre)+'</b>'+(p.cid?' <span class="pill good">Cliente</span>':'')+(p.ped?' <span class="pill neutral">'+p.ped+' pedido'+(p.ped>1?'s':'')+'</span>':'')+'</td><td>'+hora(p.last)+'</td><td class="r num">'+p.sesiones+'</td><td class="r num">'+p.prod+'</td><td class="r num">'+p.cart+'</td><td>'+esc(p.disp||"—")+'</td><td>'+esc(p.lugar)+'</td><td>'+esc(p.orig||"—")+'</td></tr>').join("");
+  return '<div class="toolbar"><input class="search" id="vq" type="search" placeholder="Buscar por nombre, provincia u origen" value="'+esc(S.vq||"")+'" aria-label="Buscar persona"><span class="muted" style="font-size:13.5px">'+P.length+' persona'+(P.length===1?'':'s')+' · '+nCli+' con cuenta</span></div>'+
+    (P.length?'<div class="panel"><p class="muted cap">Los visitantes sin cuenta aparecen con un código al azar, siempre el mismo para el mismo navegador. Toque una persona para ver todo lo que hizo.</p><div class="tablewrap"><table><thead><tr><th>Persona</th><th>Última vez</th><th class="r">Visitas</th><th class="r">Productos vistos</th><th class="r">Al carrito</th><th>Dispositivo</th><th>Ubicación</th><th>Llegó desde</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(P.length>300?'<p class="muted cap">Se muestran las 300 más recientes.</p>':'')+'</div>'
+      :'<div class="panel empty"><b>Nadie coincide</b><span>Pruebe con otra palabra o un período más largo.</span></div>');
+}
+function feed(evs,showName){return '<div class="feed">'+evs.map(e=>{const p=showName?personas([e])[0]:null;return '<div class="fe"><span class="t">'+hora(e.ts)+'</span><div class="b">'+(showName?'<button type="button" class="who" data-per="'+esc(p.k)+'">'+esc(p.nombre)+'</button> ':'')+accion(e)+'<span class="meta">'+esc([e.disp,e.nav,lugar(e)].filter(Boolean).join(" · "))+'</span></div></div>'}).join("")+'</div>'}
+function vvActividad(){
+  const E=evRange(S.vd).slice(0,200);
+  return '<div class="panel"><p class="muted cap">Las últimas '+E.length+' acciones en la tienda, de la más reciente a la más antigua.'+(S.evAt?' Actualizado '+hora(S.evAt).replace(/^Hoy /,"a las ")+'.':'')+'</p>'+(E.length?feed(E,true):'<p class="muted" style="margin:0">Sin actividad en este período.</p>')+'</div>';
+}
+function openPersona(k){
+  const P=personas(S.ev||[]).find(p=>p.k===k);if(!P)return;
+  const evs=P.evs.slice().sort((x,y)=>y.ts-x.ts);const c=P.cid&&S.clientes.find(x=>x.id===P.cid);
+  const info='<div class="kgrid">'+[["Primera visita",hora(P.first)],["Última visita",hora(P.last)],["Visitas",P.sesiones],["Productos vistos",P.prod],["Al carrito",P.cart],["Pedidos",P.ped]].map(([l,v])=>'<div class="kpi2"><span class="lab">'+l+'</span><span class="val num" style="font-size:17px">'+v+'</span></div>').join("")+'</div>'+
+    (c?'<p style="margin:0">Cliente con cuenta: <b>'+esc(c.usuario)+'</b>'+(c.telefono?' · Tel. <span class="num">'+esc(c.telefono)+'</span>':'')+'</p>':'<p class="muted" style="margin:0">Visitante sin cuenta. Si crea una cuenta o inicia sesión en este navegador, aparece aquí con su nombre.</p>')+
+    '<p class="muted" style="margin:0">'+esc([P.disp,P.lugar,"llegó desde "+(P.orig||"—")].join(" · "))+'</p>';
+  openSheet(P.nombre,info+'<h3 style="margin:8px 0 0;font-size:15px">Todo lo que hizo</h3>'+feed(evs.slice(0,300),false),'<div class="right"><button class="btn" data-close="1">Cerrar</button></div>',()=>{const b=$("#sheet-root .sheet-f [data-close]");if(b)b.addEventListener("click",closeSheet)});
+}
+function bindVisitas(m){
+  m.querySelectorAll("[data-vd]").forEach(b=>b.addEventListener("click",()=>{S.vd=+b.dataset.vd;render()}));
+  m.querySelectorAll("[data-vt]").forEach(b=>b.addEventListener("click",()=>{S.vt=b.dataset.vt;render()}));
+  m.querySelectorAll("[data-per]").forEach(b=>{b.addEventListener("click",()=>openPersona(b.dataset.per));b.addEventListener("keydown",e=>{if(e.key==="Enter")openPersona(b.dataset.per)})});
+  m.querySelectorAll("[data-copyu]").forEach(b=>b.addEventListener("click",()=>copyText(b.dataset.copyu,"Link copiado")));
+  const r=m.querySelector('[data-act="evReload"]');if(r)r.addEventListener("click",()=>{toast("Actualizando…");loadEv(true)});
+  const q=$("#vq");if(q)q.addEventListener("input",()=>{S.vq=q.value;const pos=q.selectionStart;render();const nq=$("#vq");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}});
+}
+
 /* ---------- finanzas: resumen, estado de resultados, proyecciones, análisis, simulador ---------- */
 /* small SVG chart engine (no external library): bars, horizontal bars, lines, areas, bands, legend, hover tooltip */
 const CHARTS=[];
@@ -1139,6 +1282,7 @@ function bindView(){
   if(S.view==="pedidos"){bindPedidos(m);}
   if(S.view==="finanzas"){bindFinanzas(m);}
   if(S.view==="clientes"){bindClientes(m);}
+  if(S.view==="visitas"){bindVisitas(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
     else if(a==="newVenta")formVenta(); else if(a==="logout"){fetch("/api/logout",{method:"POST"}).finally(()=>{location.href="/"})} else if(a==="exportar"){const data={cfg:S.cfg};COLS.forEach(c=>data[c]=S[c]);const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+today()+".json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)} else if(a==="goImport"){location.hash="#ajustes"} else if(a==="goPedidos"){location.hash="#pedidos"} else if(a==="newProd")formProducto(); else if(a==="newCamp")formCamp(); else if(a==="newGasto")formGasto();
