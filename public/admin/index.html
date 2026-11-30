@@ -402,7 +402,7 @@ async function reload(quiet){
   if(S.demo)return;
   try{
     const d=await api("/api/admin/all");
-    S.cfg={...DEFAULT_CFG,...d.cfg};if(d.auto)S.auto=d.auto;COLS.forEach(c=>S[c]=d[c]||[]);S.clientes=d.clientes||[];
+    S.cfg={...DEFAULT_CFG,...d.cfg};if(d.auto)S.auto=d.auto;S.correoActivo=!!d.correoActivo;COLS.forEach(c=>S[c]=d[c]||[]);S.clientes=d.clientes||[];
     const web=S.pedidos.filter(p=>p.origen==="web").map(p=>p.id);
     if(knownOrders){const nuevos=S.pedidos.filter(p=>p.origen==="web"&&!knownOrders.has(p.id));if(nuevos.length){toast(nuevos.length===1?"Nuevo pedido de "+(nuevos[0].cliente||"un cliente")+" · "+crc(totalP(nuevos[0])):nuevos.length+" pedidos nuevos");document.title="("+nuevos.length+") Pegasus Hyper · Admin"}}
     knownOrders=new Set(web);
@@ -590,7 +590,7 @@ function vAjustes(){
    '<label class="setrow" for="s-envios" style="grid-template-columns:1fr"><span class="t">Opciones de envío</span><span class="m">Una por línea: nombre = costo</span><textarea id="s-envios" rows="4" style="grid-row:auto;grid-column:1;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font:inherit;color:var(--ink);width:100%">'+esc(envios().map(e=>e.n+" = "+e.c).join("\n"))+'</textarea></label>'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
    '</div></div><div><button class="btn primary" data-act="saveCfg">Guardar ajustes</button></div>'+
-   vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
+   vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
    '<div class="panel" style="display:grid;gap:10px;border-color:var(--bad-bg)"><h2 style="margin:0">Empezar el catálogo de cero</h2><p class="muted" style="margin:0">Borra todos los productos ('+S.productos.length+') y sus fotos subidas. Sus pedidos, ventas, clientes y ajustes no se tocan. Antes de borrar se descarga un respaldo automáticamente.</p><div><button class="btn danger" data-act="borrarTodo"'+(S.productos.length?'':' disabled')+'>Borrar todos los productos</button></div></div>';
 }
 
@@ -680,6 +680,11 @@ function opAreas(){
      {id:"alm-secreto",m:1,t:"Guardar el token en Cloudflare como secreto ALMENDRO_TOKEN (Workers → pegasushyper-com → Settings → Variables and Secrets). No lo mande por chat"},
      {id:"alm-claude",m:1,t:"Avisarle a Claude para conectar la factura automática y probarla en el ambiente de pruebas"},
      {id:"alm-plan",m:1,t:"Cuando las pruebas salgan bien, pasar al plan pagado que necesite (Emprendedor $36/año o Pyme $96/año)"}]},
+   {k:"informe",t:"Informe por correo",r:"El informe mensual en PDF se envía con el servicio de correo gratis de Cloudflare. Se configura una sola vez.",go:["ajustes","Ajustes"],tasks:[
+     {id:"inf-correo",a:!!S.cfg.informeCorreo,t:"Anotar el correo de Pegasus en Ajustes → Informe mensual en PDF"},
+     {id:"inf-routing",m:1,t:"En Cloudflare, abrir pegasushyper.com → Email → Email Routing y activarlo (agrega solo los registros que necesita)"},
+     {id:"inf-verif",m:1,t:"En Email Routing → Destination addresses, agregar el correo de Pegasus y confirmarlo con el enlace que le llega"},
+     {id:"inf-claude",a:!!S.correoActivo,t:"Avisarle a Claude para activar el envío (se marca sola cuando quede activo)"}]},
    {k:"cobro",t:"Cobros",r:"Tenga claro cómo le pagan y separe la plata del negocio de la personal desde el primer día.",go:["ajustes","Ajustes"],tasks:[
      {id:"wa",a:!!S.cfg.whatsapp,t:"Configurar el WhatsApp que recibe los pedidos"},
      {id:"pagos",a:(S.cfg.pagos||[]).length>0,t:"Definir las formas de pago que acepta"},
@@ -927,6 +932,28 @@ async function bindAuto(m){
     box.innerHTML=r.respaldos.length?r.respaldos.slice(0,10).map(x=>'<div class="item"><span class="t">'+fmtDate(x.id)+'</span><button class="btn small" data-resp="'+esc(x.id)+'">Descargar</button><span class="m">'+Math.max(1,Math.round(x.bytes/1024))+' KB</span></div>').join("")+(r.respaldos.length>10?'<p class="muted" style="margin:0;font-size:12.5px">y '+(r.respaldos.length-10)+' más</p>':''):'<p class="muted" style="margin:0">El primero se guarda esta madrugada, o toque “Ejecutar ahora”.</p>';
     box.querySelectorAll("[data-resp]").forEach(b=>b.addEventListener("click",async()=>{try{const d=await api("/api/admin/respaldos/"+encodeURIComponent(b.dataset.resp));const blob=new Blob([JSON.stringify(d,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+b.dataset.resp+".json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){toast("No se pudo descargar")}}));
   }catch(e){}
+}
+
+/* ---------- informe mensual ---------- */
+function vInforme(){
+  const c=S.cfg,k=mkey(today()),ms=monthsBack(k,12).reverse();
+  const def=shiftMonth(k,-1);
+  return '<div class="panel" style="display:grid;gap:12px" id="inf-panel"><h2 style="margin:0">Informe mensual en PDF</h2>'+
+   '<p class="muted" style="margin:0;font-size:13.5px">El día 1 de cada mes se arma un informe detallado del mes anterior (resultados, ventas, clientes, tienda en línea, publicidad, gastos, inventario y prioridades) y se envía a este correo.</p>'+
+   (S.correoActivo?'<div class="tip" style="margin:0;color:var(--good)"><b>Envío por correo activo.</b></div>':'<div class="tip" style="margin:0"><b>El envío por correo falta activarlo en Cloudflare</b> (vea Para operar → Informe por correo). Mientras tanto puede descargar el PDF cuando quiera.</div>')+
+   '<div class="setgrid"><label class="setrow" for="inf-correo"><span class="t">Correo de Pegasus</span><span class="m">Adonde llega el informe cada mes</span><input id="inf-correo" type="email" value="'+esc(c.informeCorreo||"")+'" placeholder="correo@ejemplo.com" style="text-align:left;font-family:var(--f-body)"></label>'+
+   '<label class="setrow" for="inf-mes"><span class="t">Mes del informe</span><span class="m">Para descargarlo o enviarlo ahora</span><select id="inf-mes">'+ms.map(m=>'<option value="'+m+'"'+(m===def?' selected':'')+'>'+mlabel(m)+(m===k?' (en curso)':'')+'</option>').join("")+'</select></label></div>'+
+   '<div class="toolbar"><button class="btn primary" data-act="infSave">Guardar correo</button><button class="btn" data-act="infPdf">Descargar PDF</button><button class="btn" data-act="infSend"'+(S.correoActivo?'':' disabled')+'>Enviar ahora</button></div></div>';
+}
+function bindInforme(m){
+  const sv=m.querySelector('[data-act="infSave"]');if(!sv)return;
+  sv.addEventListener("click",()=>{const e=val("inf-correo").toLowerCase();if(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){toast("Revise el correo.");return}saveCfg({...S.cfg,informeCorreo:e});toast("Correo guardado")});
+  m.querySelector('[data-act="infPdf"]').addEventListener("click",async ev=>{const b=ev.currentTarget,mes=val("inf-mes");b.disabled=true;b.textContent="Armando el PDF…";
+    try{const r=await fetch("/api/admin/informe?mes="+mes,{credentials:"same-origin"});if(!r.ok)throw 0;const blob=await r.blob();const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="Informe-Pegasus-Hyper-"+mes+".pdf";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}catch(e){toast("No se pudo armar el informe. Intente de nuevo.")}
+    b.disabled=false;b.textContent="Descargar PDF"});
+  m.querySelector('[data-act="infSend"]').addEventListener("click",async ev=>{const b=ev.currentTarget;b.disabled=true;b.textContent="Enviando…";
+    try{const r=await api("/api/admin/informe/enviar",{method:"POST",body:JSON.stringify({mes:val("inf-mes"),correo:val("inf-correo")})});toast("Informe enviado a "+r.a)}catch(e){if(e.code!=="auth")toast(e.message||"No se pudo enviar")}
+    b.disabled=false;b.textContent="Enviar ahora"});
 }
 
 /* ---------- sheets (forms) ---------- */
@@ -1843,7 +1870,7 @@ function bindView(){
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
-  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);}
+  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);}
   if(S.view==="operar"){bindOperar(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;

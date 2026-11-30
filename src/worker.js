@@ -3,6 +3,8 @@
 // Rutas privadas:   /api/admin/*  (requieren la sesión creada con POST /api/login)
 // La contraseña vive solo en el secreto ADMIN_PASSWORD de Cloudflare.
 
+import { informePDF, enviarInforme, informeMensual } from "./informe.js";
+
 const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores"];
 const DEFAULT_CFG = {
   nombre: "Pegasus Hyper", fijos: 0, iva: false, ivaTasa: 0.13, comision: 0.04, publicidad: 0.10, margen: 0.30,
@@ -298,6 +300,7 @@ async function admin(req, env, path) {
     const out = { cfg: await getCfg(db) };
     for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores"]) out[c] = await listCol(db, c);
     out.auto = await getDoc(db, "sistema", "auto");
+    out.correoActivo = !!env.CORREO;
     out.clientes = (await listCol(db, "clientes")).map(({ hash, salt, ...c }) => c);
     return json(out);
   }
@@ -409,6 +412,8 @@ async function automatizar(env) {
       log.push("respaldo del " + hoy + " guardado");
     } else log.push("el respaldo es muy grande para guardarlo automáticamente; descárguelo desde Ajustes");
   }
+  // 4. informe mensual en PDF por correo (el día 1, con el mes anterior)
+  try { const r = await informeMensual(env); if (r) log.push(r); } catch (e) { log.push("no se pudo armar el informe: " + String(e && e.message || e)); }
   const estado = { ultima: new Date().toISOString(), hoy, log };
   await putDoc(db, "sistema", "auto", estado);
   return estado;
@@ -434,6 +439,8 @@ async function feed(env, url) {
   const body = '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>' + x(c.nombre) + "</title><link>" + base + "/</link><description>Catálogo de " + x(c.nombre) + "</description>" + items.join("") + "</channel></rss>";
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
 }
+
+export { listCol, getCfg, getDoc, putDoc, num, precioDe };
 
 export default {
   async scheduled(event, env, ctx) {
@@ -471,6 +478,17 @@ export default {
         if (path === "/api/admin/cabys" && req.method === "GET") return await cabys(url);
         if (path === "/api/admin/auto" && req.method === "GET") return json((await getDoc(env.DB, "sistema", "auto")) || {});
         if (path === "/api/admin/auto/run" && req.method === "POST") return json(await automatizar(env));
+        if (path === "/api/admin/informe" && req.method === "GET") {
+          const mes = /^\d{4}-\d{2}$/.test(url.searchParams.get("mes") || "") ? url.searchParams.get("mes") : crDate().slice(0, 7);
+          const { bytes } = await informePDF(env, mes);
+          return new Response(bytes, { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="Informe-Pegasus-Hyper-' + mes + '.pdf"', "cache-control": "no-store" } });
+        }
+        if (path === "/api/admin/informe/enviar" && req.method === "POST") {
+          let b = {}; try { b = await req.json(); } catch {}
+          const mes = /^\d{4}-\d{2}$/.test(b.mes || "") ? b.mes : crDate().slice(0, 7);
+          const r = await enviarInforme(env, mes, b.correo);
+          return json(r, r.ok ? 200 : 400);
+        }
         if (path === "/api/admin/respaldos" && req.method === "GET") {
           const { results } = await env.DB.prepare("SELECT id, length(data) AS bytes FROM docs WHERE col='respaldos' ORDER BY id DESC").all();
           return json({ respaldos: results });
