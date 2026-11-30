@@ -3,7 +3,7 @@
 // Rutas privadas:   /api/admin/*  (requieren la sesión creada con POST /api/login)
 // La contraseña vive solo en el secreto ADMIN_PASSWORD de Cloudflare.
 
-const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes"];
+const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos"];
 const DEFAULT_CFG = {
   nombre: "Pegasus Hyper", iva: false, ivaTasa: 0.13, comision: 0.04, publicidad: 0.10, margen: 0.30,
   margenMin: 0.15, empaque: 300, envio: 0, redondeo: 500, roas: 3, whatsapp: "50661611731", prefijo: "PH",
@@ -275,7 +275,7 @@ async function admin(req, env, path) {
   const db = env.DB;
   if (path === "/api/admin/all" && req.method === "GET") {
     const out = { cfg: await getCfg(db) };
-    for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos"]) out[c] = await listCol(db, c);
+    for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos"]) out[c] = await listCol(db, c);
     out.clientes = (await listCol(db, "clientes")).map(({ hash, salt, ...c }) => c);
     return json(out);
   }

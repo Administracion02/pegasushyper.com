@@ -176,6 +176,22 @@ label.f .hint{font-weight:500;font-size:12px}
 @media (max-width:1023px){.gsearch input{background:#1A1A20;border-color:#2A2A33;color:#fff}.topbar .brand small{display:none}}
 @media (max-width:560px){.topbar .brand .logo{width:110px}}
 @media (min-width:1024px){.gsearch{flex:none;max-width:none}.gsearch input{background:#16161C;border-color:#2A2A33;color:#fff}}
+/* enfoque + carritos */
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}
+.ecard{text-align:left;background:#fff;border:1px solid var(--line);border-top:4px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:4px;cursor:pointer;font:inherit;color:inherit}
+.ecard.good{border-top-color:var(--good)}.ecard.warn{border-top-color:var(--warn)}.ecard.bad{border-top-color:var(--bad)}.ecard.neutral{border-top-color:var(--muted)}
+.ecard[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.ecard .lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}.ecard .val{font-size:26px;font-weight:600}.ecard .note{font-size:12.5px;color:var(--muted)}
+.linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--iris);text-decoration:underline;cursor:pointer}
+.carts{display:grid}
+.cart-r{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.cart-r:first-child{border-top:0}
+.cart-r .meta{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.cart-r .its{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.cart-r .it{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border-radius:8px;padding:4px 8px 4px 4px;font-size:12.5px;max-width:100%}
+.cart-r .it img{width:28px;height:28px;border-radius:5px;object-fit:cover;background:#fff;flex:none}
+.cart-r .ac{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+@media (max-width:760px){.cart-r{grid-template-columns:1fr}.cart-r .ac{flex-direction:row;justify-content:space-between;align-items:center}}
 /* visitas */
 .feed{display:grid}
 .fe{display:grid;grid-template-columns:118px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;align-items:start}
@@ -183,7 +199,7 @@ label.f .hint{font-weight:500;font-size:12px}
 .fe .t{color:var(--muted);font-size:12.5px;padding-top:1px;font-variant-numeric:tabular-nums}
 .fe .b{min-width:0;overflow-wrap:anywhere}
 .fe .meta{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-.fe .who{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--iris);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.who{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--iris);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 tr.clk{cursor:pointer}tr.clk:hover td{background:var(--surface-2)}tr.clk:focus-visible{outline:2px solid var(--iris)}
 @media (max-width:560px){.fe{grid-template-columns:1fr;gap:2px}}
 /* finance module */
@@ -278,7 +294,7 @@ const CATG=["Internet y teléfono","Transporte y envíos","Empaque","Alquiler","
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
 const DEFAULT_CFG={nombre:"Pegasus Hyper",iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
-const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
+const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
 let readOnly=false;
 
 /* ---------- helpers ---------- */
@@ -332,7 +348,7 @@ function resumenMes(k){
 function decisionCamp(c){const inv=n(c.inversion);if(!inv)return null;const r=n(c.ingresos)/inv;return r>=S.cfg.roas?["Escalar","good",r]:r>=1?["Optimizar","warn",r]:["Pausar","bad",r]}
 
 /* ---------- data layer (servidor de pegasushyper.com) ---------- */
-const COLS=["productos","ventas","campanas","gastos","pedidos"];
+const COLS=["productos","ventas","campanas","gastos","pedidos","seguimientos"];
 let pollTimer=null, knownOrders=null;
 async function api(path,opt={}){
   const r=await fetch(path,{credentials:"same-origin",headers:{"content-type":"application/json"},...opt});
@@ -350,6 +366,7 @@ async function reload(quiet){
     if(knownOrders){const nuevos=S.pedidos.filter(p=>p.origen==="web"&&!knownOrders.has(p.id));if(nuevos.length){toast(nuevos.length===1?"Nuevo pedido de "+(nuevos[0].cliente||"un cliente")+" · "+crc(totalP(nuevos[0])):nuevos.length+" pedidos nuevos");document.title="("+nuevos.length+") Pegasus Hyper · Admin"}}
     knownOrders=new Set(web);
     S.mode="live";S.loaded=true;S.stale=false;
+    if(!S.ev&&!S.evLoading&&!S.demo)setTimeout(()=>loadEv(),300);
     if(!quiet||!document.querySelector("#sheet-root .scrim"))render();
   }catch(e){if(e&&e.code==="auth")return;S.stale=true;S.loaded=true;if(!quiet)render()}
 }
@@ -439,6 +456,7 @@ function vInicio(){
   const al=[];
   const pn=S.pedidos.filter(p=>p.estado==="nuevo").length,pp=S.pedidos.filter(p=>p.estado==="pagado").length,plst=S.pedidos.filter(p=>p.estado==="listo").length;
   if(pn)al.push(["neutral",pn+" por cobrar","Pedidos nuevos esperando el pago"]);if(pp)al.push(["warn",pp+" por comprar","Pedidos pagados: revise la lista de compras"]);if(plst)al.push(["warn",plst+" por despachar","Pedidos listos para enviar"]);
+  if(S.ev){const ca=carritos(7).list.filter(r=>r.cli&&!r.contactado).length;if(ca)al.push(["warn",ca+" carrito"+(ca>1?"s":"")+" por recuperar","Clientes con cuenta que no terminaron su pedido · Visitas → Carritos"])}
   S.productos.forEach(p=>{const s=stockDe(p);if(s.actual<=0)al.push(["bad","Agotado",p.nombre]);else if(s.actual<=n(p.stockMin))al.push(["warn","Quedan "+s.actual,p.nombre+" — toca reabastecer"])});
   S.productos.forEach(p=>{const c=calcProducto(p);if(c.estado==="bad")al.push(["bad","Pierde margen",p.nombre+" deja "+pct(c.margen)])});
   S.campanas.filter(c=>mkey(c.inicio)===k).forEach(c=>{const d=decisionCamp(c);if(d&&d[1]==="bad")al.push(["bad","Pausar anuncio",c.nombre+" — retorno "+d[2].toFixed(1)+"x"]);if(d&&d[1]==="good")al.push(["good","Escalar anuncio",c.nombre+" — retorno "+d[2].toFixed(1)+"x"])});
@@ -455,6 +473,8 @@ function splitBar(c){
   return '<div class="split" aria-hidden="true">'+seg.map(s=>s[1]>0?'<i class="'+s[0]+'" style="width:'+(s[1]/sum*100)+'%"></i>':"").join("")+'</div>';
 }
 function vProductos(){
+  const pv=S.pv||"catalogo";const ptabs='<div class="seg" role="tablist">'+[["catalogo","Catálogo y precios"],["enfoque","Qué vender"]].map(([k,l])=>'<button type="button" role="tab" data-pv="'+k+'" aria-selected="'+(pv===k)+'">'+l+'</button>').join("")+'</div>';
+  if(pv==="enfoque")return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+ptabs+vEnfoque();
   const q=S.q.toLowerCase();
   const ps=S.productos.filter(p=>!q||[p.nombre,p.categoria,p.modelo,p.marca,p.codigo,p.id].join(" ").toLowerCase().includes(q)).sort((a,b)=>String(a.nombre).localeCompare(b.nombre));
   const tb='<div class="toolbar"><input class="search" id="q" type="search" placeholder="Buscar por nombre, marca, modelo o código" value="'+esc(S.q)+'" aria-label="Buscar producto"></div>';
@@ -465,7 +485,7 @@ function vProductos(){
       '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="price">'+crc(c.precio)+'</span><span class="num" style="color:'+(c.util<0?'var(--bad)':'var(--good)')+';font-weight:600">gana '+crc(c.util)+'</span></div>'+
       splitBar(c)+'<div class="foot"><span>Costo '+crc(c.costoTotal)+' · margen '+pct(c.margen)+'</span>'+st+'</div></button>'}).join("");
   const empty='<div class="panel empty"><b>'+(S.productos.length?'Ningún producto coincide con la búsqueda':'Agregue su primer producto')+'</b><span>Ponga lo que le cobra el proveedor y la app le calcula el precio de venta y cuánto le queda limpio.</span>'+(S.productos.length?'':'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+'</div>';
-  return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+tb+(ps.length?legend+'<div class="pgrid">'+cards+'</div>':empty);
+  return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+ptabs+tb+(ps.length?legend+'<div class="pgrid">'+cards+'</div>':empty);
 }
 
 function vVentas(){
@@ -822,13 +842,13 @@ function bindClientes(m){
 const VPER=[[1,"Hoy"],[7,"7 días"],[30,"30 días"],[90,"90 días"]];
 const cntAxis={ticks:{callback:v=>Number.isInteger(v)?String(v):""},grid:{color:"#E6E6EC"}};
 const tipCnt=(unit)=>({callbacks:{label:c=>c.parsed.y+" "+unit}});
-async function loadEv(force){
-  if(S.evLoading)return;const want=Math.max(2,S.vd||30)*2;
-  if(!force&&S.ev&&S.evDias>=want)return;
+async function loadEv(force,need){
+  if(S.evLoading)return;let want=need||Math.max(2,S.vd||30)*2;
+  if(!force&&S.ev&&S.evDias>=want)return;want=Math.max(want,S.evDias||0);
   S.evLoading=true;
   try{const d=await api("/api/admin/eventos?dias="+want);S.ev=d.rows.map(r=>{const o={};d.cols.forEach((c,i)=>o[c]=r[i]);return o});S.evDias=want;S.evAt=Date.now()}
   catch(e){if(e.code!=="auth"){S.ev=S.ev||[];toast("No se pudo cargar el registro de visitas")}}
-  S.evLoading=false;if(S.view==="visitas")render();
+  S.evLoading=false;if(["visitas","inicio"].includes(S.view)||(S.view==="productos"&&S.pv==="enfoque"))render();
 }
 function evStart(days,back){const d=new Date();d.setHours(0,0,0,0);return d.getTime()-(days-1)*864e5-(back?days*864e5:0)}
 function evRange(days,back){const a=evStart(days,back),b=back?evStart(days,false):Infinity;return (S.ev||[]).filter(e=>e.ts>=a&&e.ts<b)}
@@ -859,11 +879,11 @@ function vVisitas(){
   if(!S.ev){loadEv();return header("Visitas","Quién visita su tienda y qué hace")+'<div class="panel empty"><b>Cargando el registro de visitas…</b></div>'}
   if(S.evDias<Math.max(2,S.vd)*2)loadEv();
   const per='<div class="seg sm" role="group" aria-label="Período">'+VPER.map(([d,l])=>'<button type="button" data-vd="'+d+'" aria-selected="'+(S.vd===d)+'">'+l+'</button>').join("")+'</div>';
-  const tabs='<div class="seg" role="tablist">'+[["resumen","Resumen"],["personas","Personas"],["actividad","Actividad"]].map(([k,l])=>'<button type="button" role="tab" data-vt="'+k+'" aria-selected="'+(sub===k)+'">'+l+'</button>').join("")+'</div>';
+  const tabs='<div class="seg" role="tablist">'+[["resumen","Resumen"],["carritos","Carritos"],["personas","Personas"],["actividad","Actividad"]].map(([k,l])=>'<button type="button" role="tab" data-vt="'+k+'" aria-selected="'+(sub===k)+'">'+l+'</button>').join("")+'</div>';
   const act='<button class="btn small" data-act="evReload">Actualizar</button>';
   const top=header("Visitas","Quién visita "+esc(S.cfg.nombre||"su tienda")+", de dónde llega y qué hace",act)+'<div class="rowsb">'+tabs+per+'</div>';
   if(!(S.ev||[]).length)return top+'<div class="panel empty"><b>Todavía no hay visitas registradas</b><span>El registro empezó a funcionar con esta actualización. Cada vez que alguien entre a pegasushyper.com, vea un producto, busque algo o le escriba por WhatsApp, aparece aquí. Sus propias visitas no se cuentan mientras tenga la sesión de administradora abierta.</span></div>'+vLinks();
-  return top+({resumen:vvResumen,personas:vvPersonas,actividad:vvActividad}[sub])();
+  return top+({resumen:vvResumen,carritos:vvCarritos,personas:vvPersonas,actividad:vvActividad}[sub])();
 }
 function vLinks(){
   const L=[["Biografía de Instagram","instagram"],["Estados y mensajes de WhatsApp","whatsapp"],["Facebook","facebook"],["TikTok","tiktok"]];
@@ -931,7 +951,7 @@ function vvPersonas(){
 function feed(evs,showName){return '<div class="feed">'+evs.map(e=>{const p=showName?personas([e])[0]:null;return '<div class="fe"><span class="t">'+hora(e.ts)+'</span><div class="b">'+(showName?'<button type="button" class="who" data-per="'+esc(p.k)+'">'+esc(p.nombre)+'</button> ':'')+accion(e)+'<span class="meta">'+esc([e.disp,e.nav,lugar(e)].filter(Boolean).join(" · "))+'</span></div></div>'}).join("")+'</div>'}
 function vvActividad(){
   const E=evRange(S.vd).slice(0,200);
-  return '<div class="panel"><p class="muted cap">Las últimas '+E.length+' acciones en la tienda, de la más reciente a la más antigua.'+(S.evAt?' Actualizado '+hora(S.evAt).replace(/^Hoy /,"a las ")+'.':'')+'</p>'+(E.length?feed(E,true):'<p class="muted" style="margin:0">Sin actividad en este período.</p>')+'</div>';
+  return '<div class="panel"><p class="muted cap">Las últimas '+E.length+' acciones en la tienda, de la más reciente a la más antigua.'+(S.evAt?' Actualizado '+hora(S.evAt).replace(/^Hoy /,"a las "):'')+'</p>'+(E.length?feed(E,true):'<p class="muted" style="margin:0">Sin actividad en este período.</p>')+'</div>';
 }
 function openPersona(k){
   const P=personas(S.ev||[]).find(p=>p.k===k);if(!P)return;
@@ -942,12 +962,106 @@ function openPersona(k){
   openSheet(P.nombre,info+'<h3 style="margin:8px 0 0;font-size:15px">Todo lo que hizo</h3>'+feed(evs.slice(0,300),false),'<div class="right"><button class="btn" data-close="1">Cerrar</button></div>',()=>{const b=$("#sheet-root .sheet-f [data-close]");if(b)b.addEventListener("click",closeSheet)});
 }
 function bindVisitas(m){
+  bindCarritos(m);
   m.querySelectorAll("[data-vd]").forEach(b=>b.addEventListener("click",()=>{S.vd=+b.dataset.vd;render()}));
   m.querySelectorAll("[data-vt]").forEach(b=>b.addEventListener("click",()=>{S.vt=b.dataset.vt;render()}));
   m.querySelectorAll("[data-per]").forEach(b=>{b.addEventListener("click",()=>openPersona(b.dataset.per));b.addEventListener("keydown",e=>{if(e.key==="Enter")openPersona(b.dataset.per)})});
   m.querySelectorAll("[data-copyu]").forEach(b=>b.addEventListener("click",()=>copyText(b.dataset.copyu,"Link copiado")));
   const r=m.querySelector('[data-act="evReload"]');if(r)r.addEventListener("click",()=>{toast("Actualizando…");loadEv(true)});
   const q=$("#vq");if(q)q.addEventListener("input",()=>{S.vq=q.value;const pos=q.selectionStart;render();const nq=$("#vq");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}});
+}
+
+/* ---------- enfoque: qué productos empujar, revisar o sacar ---------- */
+const GRUPOS={
+  estrella:["Estrellas","good","Se venden y dejan buen margen","Anúncielos primero y no deje que se agoten."],
+  oportunidad:["Oportunidades","warn","Los ven mucho, pero no se venden","Revise precio, fotos y descripción: el interés ya existe."],
+  relleno:["Margen bajo","neutral","Se venden, pero dejan poco","Suba el precio o negocie el costo con Planet."],
+  sacar:["Para sacar","bad","Nadie los ve ni los compra","Ocúltelos para que la tienda se vea más enfocada."],
+  observacion:["En observación","neutral","Pocas vistas y sin ventas todavía","Faltan datos para decidir. Espere unas semanas."]};
+function enfoqueData(days){
+  const first0=(S.ev||[]).reduce((a,e)=>Math.min(a,e.ts),Infinity),dias=isFinite(first0)?Math.max(0,Math.round((Date.now()-first0)/864e5)):0;
+  const st=evStart(days),desde=new Date(st);const dk=desde.getFullYear()+"-"+String(desde.getMonth()+1).padStart(2,"0")+"-"+String(desde.getDate()).padStart(2,"0");
+  const E=(S.ev||[]).filter(e=>e.ts>=st),V=S.ventas.filter(v=>String(v.fecha)>=dk);
+  const M={};const get=id=>M[id]=M[id]||{vistas:0,ppl:new Set(),cart:0,u:0,t:0,g:0};
+  E.forEach(e=>{if(!e.prod)return;if(e.tipo==="producto"){const o=get(e.prod);o.vistas++;o.ppl.add(e.vid)}else if(e.tipo==="carrito")get(e.prod).cart++});
+  V.forEach(v=>{if(!v.productoId)return;const o=get(v.productoId),c=calcVenta(v);o.u+=n(v.cantidad);o.t+=c.total;o.g+=c.util});
+  const vis=S.productos.filter(p=>p.visible!==false);
+  const views=vis.map(p=>(M[p.id]||{vistas:0}).vistas).sort((a,b)=>a-b);const p75=Math.max(3,views[Math.floor(views.length*.75)]||0);
+  const rows=S.productos.filter(p=>p.visible!==false||(M[p.id]&&M[p.id].u)).map(p=>{const m=M[p.id]||get(p.id),c=calcProducto(p),s=stockDe(p);
+    let g;if(m.u>0)g=c.margen<S.cfg.margenMin?"relleno":"estrella";else if(m.vistas>=p75)g="oportunidad";else if(m.vistas<=1&&p.visible!==false&&dias>=14)g="sacar";else g="observacion";
+    return{p,c,s,g,trk:n(p.stockInicial)+n(p.entradas)>0,vistas:m.vistas,ppl:m.ppl.size,cart:m.cart,u:m.u,t:m.t,util:m.g}});
+  const first=(S.ev||[]).reduce((a,e)=>Math.min(a,e.ts),Infinity);
+  return{rows,p75,first,dias};
+}
+function vEnfoque(){
+  const days=S.ep||90;if(!S.ev||S.evDias<days)loadEv(false,days);
+  const per='<div class="seg sm">'+[[30,"30 días"],[90,"90 días"]].map(([d,l])=>'<button type="button" data-ep="'+d+'" aria-selected="'+(days===d)+'">'+l+'</button>').join("")+'</div>';
+  if(!S.ev)return '<div class="rowsb"><h2 style="margin:0">Qué vender</h2>'+per+'</div><div class="panel empty"><b>Cargando visitas y ventas…</b></div>';
+  const D=enfoqueData(days);const g=S.eg||"estrella";
+  const cnt=k=>D.rows.filter(r=>r.g===k).length;
+  const cards='<div class="egrid">'+["estrella","oportunidad","relleno","sacar"].map(k=>{const G=GRUPOS[k],wait=k==="sacar"&&D.dias<14;return '<button type="button" class="ecard '+G[1]+'" data-eg="'+k+'" aria-pressed="'+(g===k)+'"><span class="lab">'+G[0]+'</span><span class="val num">'+(wait?'—':cnt(k))+'</span><span class="note">'+(wait?'Se activa con 2 semanas de visitas':G[2])+'</span></button>'}).join("")+'</div>';
+  const warn=D.dias<21?'<div class="banner">El registro de visitas lleva '+(D.dias<1?'menos de un día':D.dias+' día'+(D.dias===1?'':'s'))+'. La clasificación se vuelve confiable después de 3 o 4 semanas de visitas y ventas; mientras tanto, tómela como orientación.</div>':'';
+  const G=GRUPOS[g];const list=D.rows.filter(r=>r.g===g).sort((a,b)=>g==="estrella"||g==="relleno"?b.t-a.t:g==="oportunidad"?b.vistas-a.vistas:String(a.p.nombre).localeCompare(b.p.nombre));
+  const act=r=>{const id=esc(r.p.id);
+    if(g==="estrella")return (r.trk&&r.s.actual<=n(r.p.stockMin)?'<span class="pill warn">Reponer: '+r.s.actual+'</span> ':'')+'<button class="btn small" data-adlink="'+id+'">Link para anuncio</button>';
+    if(g==="oportunidad")return '<button class="btn small" data-editp="'+id+'">Revisar precio y fotos</button>';
+    if(g==="relleno")return '<span class="muted" style="font-size:12.5px">Sugerido '+crc(r.c.sugerido)+'</span> <button class="btn small" data-editp="'+id+'">Ajustar precio</button>';
+    if(g==="sacar")return '<button class="btn small danger" data-hidep="'+id+'">Ocultar de la tienda</button>';
+    return '<button class="btn small" data-editp="'+id+'">Ver</button>'};
+  const tbl=list.length?'<div class="tablewrap"><table><thead><tr><th>Producto</th><th class="r">Vistas</th><th class="r">Al carrito</th><th class="r">Vendidas</th><th class="r">Ventas</th><th class="r">Margen</th><th class="r">Stock</th><th class="r">Qué hacer</th></tr></thead><tbody>'+
+    list.map(r=>'<tr><td><div style="display:flex;gap:10px;align-items:center;min-width:200px">'+(fotoSrc(r.p)?'<img src="'+esc(fotoSrc(r.p))+'" alt="" width="36" height="36" style="width:36px;height:36px;border-radius:6px;object-fit:cover;flex:none;border:1px solid var(--line);background:#fff">':'')+'<span>'+esc(r.p.nombre)+'</span></div></td><td class="r num">'+r.vistas+'</td><td class="r num">'+r.cart+'</td><td class="r num">'+r.u+'</td><td class="r num">'+(r.t?crc(r.t):'—')+'</td><td class="r"><span class="pill '+ESTADO[r.c.estado][1]+'">'+pct(r.c.margen)+'</span></td><td class="r num">'+(r.trk?r.s.actual:'<span class="muted" title="No lleva inventario de este producto">—</span>')+'</td><td class="r" style="white-space:nowrap">'+act(r)+'</td></tr>').join("")+'</tbody></table></div>'
+    :'<p class="muted" style="margin:0">No hay productos en este grupo para el período.</p>';
+  const obs=cnt("observacion");
+  return '<div class="rowsb"><h2 style="margin:0">Qué vender</h2>'+per+'</div>'+warn+cards+
+    '<div class="panel"><div class="rowsb"><h2 style="margin:0">'+G[0]+' ('+list.length+')</h2></div><p class="muted cap"><b>'+G[2]+'.</b> '+G[3]+'</p>'+tbl+'</div>'+
+    (obs&&g!=="observacion"?'<p class="muted" style="margin:0;font-size:13.5px">'+obs+' producto'+(obs>1?'s':'')+' todavía en observación. <button type="button" class="linkbtn" data-eg="observacion">Ver</button></p>':'')+
+    '<p class="muted" style="margin:0;font-size:13px">Cómo se clasifica: se cruzan las vistas de cada producto en la tienda con las ventas cobradas y el margen. "Lo ven mucho" quiere decir '+D.p75+' vistas o más en el período.</p>';
+}
+function bindEnfoque(m){
+  m.querySelectorAll("[data-ep]").forEach(b=>b.addEventListener("click",()=>{S.ep=+b.dataset.ep;render()}));
+  m.querySelectorAll("[data-eg]").forEach(b=>b.addEventListener("click",()=>{S.eg=b.dataset.eg;render()}));
+  m.querySelectorAll("[data-editp]").forEach(b=>b.addEventListener("click",()=>{const p=S.productos.find(x=>x.id===b.dataset.editp);if(p)formProducto(p)}));
+  m.querySelectorAll("[data-adlink]").forEach(b=>b.addEventListener("click",()=>{const p=S.productos.find(x=>x.id===b.dataset.adlink);const slug=normx(p&&p.modelo||p&&p.nombre||"producto").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30);
+    copyText("https://pegasushyper.com/?o=anuncio-"+slug+"#producto-"+encodeURIComponent(b.dataset.adlink),"Link copiado: úselo en su anuncio y verá las visitas en Visitas → De dónde llegan")}));
+  m.querySelectorAll("[data-hidep]").forEach(b=>b.addEventListener("click",async()=>{if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Toque otra vez para ocultar";return}
+    const p=S.productos.find(x=>x.id===b.dataset.hidep);if(p&&await saveDoc("productos",p.id,{...p,visible:false}))toast("Oculto. Puede volver a mostrarlo desde el producto.")}));
+}
+
+/* ---------- carritos abandonados ---------- */
+function carritos(days){
+  const E=evRange(days);const P=personas(E);const now=Date.now();const segs={};(S.seguimientos||[]).forEach(s=>segs[s.id]=s);
+  const out=[];let ordered=0;
+  P.forEach(p=>{const ev=p.evs.slice().sort((a,b)=>a.ts-b.ts);const lastPed=ev.filter(e=>e.tipo==="pedido").reduce((a,e)=>Math.max(a,e.ts),0);
+    const carts=ev.filter(e=>e.tipo==="carrito"&&e.ts>lastPed);if(ev.some(e=>e.tipo==="carrito"&&e.ts<=lastPed))ordered++;
+    if(!carts.length)return;const L=carts[carts.length-1].ts;if(now-L<30*60e3)return;
+    const ids=[...new Set(carts.map(e=>e.prod).filter(Boolean))];const items=ids.map(id=>S.productos.find(x=>x.id===id)).filter(Boolean);
+    const cli=p.cid&&S.clientes.find(c=>c.id===p.cid);const key="cart-"+p.k.replace(/[^\w]/g,"_");const sg=segs[key];
+    out.push({p,L,items,ids,valor:items.reduce((a,x)=>a+calcProducto(x).precio,0),cli,key,contactado:sg&&sg.ts>=L?sg.fecha:null})});
+  return{list:out.sort((a,b)=>(!!b.cli&&!b.contactado)-(!!a.cli&&!a.contactado)||b.L-a.L),ordered};
+}
+function waCarrito(r){
+  const tel=String(r.cli.telefono||"").replace(/\D/g,"");const num=tel.length===8?"506"+tel:tel;
+  const nom=String(r.cli.nombre||"").trim().split(/\s+/)[0]||"";
+  const lista=r.items.slice(0,3).map(x=>x.nombre).join(", ")+(r.items.length>3?" y "+(r.items.length-3)+" más":"");
+  const txt="Hola"+(nom?" "+nom:"")+", le saluda "+(S.cfg.nombre||"Pegasus Hyper")+". Vimos que dejó en su carrito: "+lista+". ¿Le ayudamos a completar su pedido? Si tiene dudas del producto, del envío o del pago, con gusto le respondemos por aquí.";
+  return num?"https://wa.me/"+num+"?text="+encodeURIComponent(txt):"";
+}
+function vvCarritos(){
+  const {list,ordered}=carritos(S.vd);const con=list.filter(r=>r.cli),pend=con.filter(r=>!r.contactado);
+  const tot=list.reduce((a,r)=>a+r.valor,0),rate=(list.length+ordered)?list.length/(list.length+ordered):0;
+  const kp='<div class="kgrid">'+[["Carritos abandonados",list.length,"agregaron y no enviaron el pedido"],["Valor en carritos",crc(tot),"a precio de hoy"],["Tasa de abandono",pctx(rate),"de quienes usaron el carrito"],["Para contactar",pend.length,"clientes con cuenta sin contactar"]].map(([l,v,s])=>'<div class="kpi2"><span class="lab">'+l+'</span><span class="val num">'+v+'</span><span class="note">'+s+'</span></div>').join("")+'</div>';
+  const row=r=>{const wa=r.cli?waCarrito(r):"";
+    return '<div class="cart-r"><div class="who2"><button type="button" class="who" data-per="'+esc(r.p.k)+'">'+esc(r.p.nombre)+'</button>'+(r.cli?' <span class="pill good">Cliente</span>':'')+(r.contactado?' <span class="pill neutral">Contactado '+esc(fmtDate(r.contactado))+'</span>':'')+
+      '<span class="meta">'+hora(r.L)+' · '+esc([r.p.disp,r.p.lugar].filter(Boolean).join(" · "))+'</span></div>'+
+      '<div class="its">'+r.items.map(x=>'<span class="it">'+(fotoSrc(x)?'<img src="'+esc(fotoSrc(x))+'" alt="" width="28" height="28">':'')+esc(x.nombre)+'</span>').join("")+'</div>'+
+      '<div class="ac"><b class="num">'+crc(r.valor)+'</b>'+(r.cli?(wa?'<a class="btn small primary" href="'+esc(wa)+'" target="_blank" rel="noopener" data-contact="'+esc(r.key)+'" data-ts="'+r.L+'">Escribir por WhatsApp</a>':'<span class="muted" style="font-size:12.5px">Sin teléfono en su cuenta</span>'):'<span class="muted" style="font-size:12.5px">Sin cuenta: no se puede contactar</span>')+'</div></div>'};
+  const byProd={};list.forEach(r=>r.items.forEach(x=>{byProd[x.id]=byProd[x.id]||{x,n:0};byProd[x.id].n++}));const tp=Object.values(byProd).sort((a,b)=>b.n-a.n).slice(0,8);
+  return kp+(list.length?'<div class="panel"><h2>Clientes que dejaron productos en el carrito</h2><p class="muted cap">Los clientes con cuenta se pueden contactar: el botón abre WhatsApp con un mensaje listo y lo marca como contactado. Se cuentan los carritos de hace más de 30 minutos.</p><div class="carts">'+list.slice(0,150).map(row).join("")+'</div></div>'+
+    (tp.length?'<div class="panel"><h2>Productos que más se quedan en el carrito</h2><p class="muted cap">Si un producto aparece mucho aquí, revise el precio con envío incluido o agregue más información en su ficha.</p><div class="tablewrap"><table><thead><tr><th>Producto</th><th class="r">Carritos</th><th class="r">Precio</th></tr></thead><tbody>'+tp.map(o=>'<tr><td>'+esc(o.x.nombre)+'</td><td class="r num">'+o.n+'</td><td class="r num">'+crc(calcProducto(o.x).precio)+'</td></tr>').join("")+'</tbody></table></div></div>':'')
+    :'<div class="panel empty"><b>No hay carritos abandonados en este período</b><span>Cuando alguien agregue productos y no envíe el pedido, aparece aquí.</span></div>');
+}
+function bindCarritos(m){
+  m.querySelectorAll("[data-contact]").forEach(a=>a.addEventListener("click",()=>{saveDoc("seguimientos",a.dataset.contact,{tipo:"carrito",ts:+a.dataset.ts,fecha:today(),estado:"contactado"})}));
 }
 
 /* ---------- finanzas: resumen, estado de resultados, proyecciones, análisis, simulador ---------- */
@@ -1283,6 +1397,7 @@ function bindView(){
   if(S.view==="finanzas"){bindFinanzas(m);}
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
+  if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
     else if(a==="newVenta")formVenta(); else if(a==="logout"){fetch("/api/logout",{method:"POST"}).finally(()=>{location.href="/"})} else if(a==="exportar"){const data={cfg:S.cfg};COLS.forEach(c=>data[c]=S[c]);const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+today()+".json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)} else if(a==="goImport"){location.hash="#ajustes"} else if(a==="goPedidos"){location.hash="#pedidos"} else if(a==="newProd")formProducto(); else if(a==="newCamp")formCamp(); else if(a==="newGasto")formGasto();
