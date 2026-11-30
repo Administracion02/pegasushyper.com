@@ -331,7 +331,7 @@ const TABS=VIEWS.filter(v=>v[0]!=="ajustes");
 const CANALES=["Catálogo","WhatsApp","Instagram","Facebook","TikTok","Marketplace","Referido","Otro"];
 const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"];
 const PLATAFORMAS=["Facebook/Instagram","Instagram","Facebook","TikTok","WhatsApp","Google","Influencer","Volantes","Otro"];
-const CATG=["Internet y teléfono","Transporte y envíos","Empaque","Alquiler","Sueldos y comisiones","Herramientas digitales","Impuestos y trámites","Otros"];
+const CATG=["Gastos fijos","Internet y teléfono","Transporte y envíos","Empaque","Alquiler","Sueldos y comisiones","Herramientas digitales","Impuestos y trámites","Otros"];
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
 const DEFAULT_CFG={nombre:"Pegasus Hyper",fijos:0,ventasMes:0,fijosLista:[{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0},{n:"Dominio pegasushyper.com",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
@@ -402,7 +402,7 @@ async function reload(quiet){
   if(S.demo)return;
   try{
     const d=await api("/api/admin/all");
-    S.cfg={...DEFAULT_CFG,...d.cfg};COLS.forEach(c=>S[c]=d[c]||[]);S.clientes=d.clientes||[];
+    S.cfg={...DEFAULT_CFG,...d.cfg};if(d.auto)S.auto=d.auto;COLS.forEach(c=>S[c]=d[c]||[]);S.clientes=d.clientes||[];
     const web=S.pedidos.filter(p=>p.origen==="web").map(p=>p.id);
     if(knownOrders){const nuevos=S.pedidos.filter(p=>p.origen==="web"&&!knownOrders.has(p.id));if(nuevos.length){toast(nuevos.length===1?"Nuevo pedido de "+(nuevos[0].cliente||"un cliente")+" · "+crc(totalP(nuevos[0])):nuevos.length+" pedidos nuevos");document.title="("+nuevos.length+") Pegasus Hyper · Admin"}}
     knownOrders=new Set(web);
@@ -590,7 +590,7 @@ function vAjustes(){
    '<label class="setrow" for="s-envios" style="grid-template-columns:1fr"><span class="t">Opciones de envío</span><span class="m">Una por línea: nombre = costo</span><textarea id="s-envios" rows="4" style="grid-row:auto;grid-column:1;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font:inherit;color:var(--ink);width:100%">'+esc(envios().map(e=>e.n+" = "+e.c).join("\n"))+'</textarea></label>'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
    '</div></div><div><button class="btn primary" data-act="saveCfg">Guardar ajustes</button></div>'+
-   vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
+   vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
    '<div class="panel" style="display:grid;gap:10px;border-color:var(--bad-bg)"><h2 style="margin:0">Empezar el catálogo de cero</h2><p class="muted" style="margin:0">Borra todos los productos ('+S.productos.length+') y sus fotos subidas. Sus pedidos, ventas, clientes y ajustes no se tocan. Antes de borrar se descarga un respaldo automáticamente.</p><div><button class="btn danger" data-act="borrarTodo"'+(S.productos.length?'':' disabled')+'>Borrar todos los productos</button></div></div>';
 }
 
@@ -658,7 +658,7 @@ function opAreas(){
   const conStock=vis.filter(p=>n(p.stockInicial)+n(p.entradas)>0).length;
   const malMargen=vis.filter(p=>calcProducto(p).estado==="bad").length;
   const sinDesc=vis.filter(p=>!String(descDe(p)||"").trim()).length;
-  const ult=S.cfg.ultimoRespaldo||"",diasResp=ult?Math.floor((Date.parse(today())-Date.parse(ult))/864e5):null;
+  const ult=[S.cfg.ultimoRespaldo||"",(S.auto&&S.auto.hoy)||""].sort().pop(),diasResp=ult?Math.floor((Date.parse(today())-Date.parse(ult))/864e5):null;
   // a: tarea automática (se marca sola con los datos del panel); m: tarea que usted marca
   return [
    {k:"legal",t:"Legal y Hacienda",r:"Inscribirse en Hacienda es gratis y obligatorio para vender. Primero confirme con un contador qué régimen le conviene.",go:["ajustes","Ajustes"],tasks:[
@@ -704,10 +704,11 @@ function opAreas(){
    {k:"mkt",t:"Ventas y publicidad",r:"Lleve gente a la tienda y mida qué funciona.",go:["publicidad","Anuncios"],tasks:[
      {id:"redes",m:1,t:"Poner el link de la tienda en Instagram, Facebook y WhatsApp Business"},
      {id:"google",m:1,t:"Crear el perfil del negocio en Google"},
+     {id:"feed",m:1,t:"Conectar el catálogo automático (Ajustes → Automatizaciones) a Google Merchant Center y a Meta"},
      {id:"anuncio",a:(S.campanas||[]).length>0,t:"Hacer el primer anuncio con su link de seguimiento y registrarlo en Anuncios"},
      {id:"queventa",m:1,t:"Revisar “Qué vender” en Productos al menos una vez por semana"}]},
    {k:"seg",t:"Respaldo y seguridad",r:"Un respaldo al mes y una contraseña que solo usted conoce.",go:["ajustes","Ajustes"],tasks:[
-     {id:"respaldo",a:diasResp!=null&&diasResp<=31,t:"Descargar un respaldo este mes",h:ult?"Último: "+fmtDate(ult):"Nunca"},
+     {id:"respaldo",a:diasResp!=null&&diasResp<=31,t:"Tener un respaldo reciente (se guarda solo cada día)",h:ult?"Último: "+fmtDate(ult):"Nunca"},
      {id:"politicas",m:1,t:"Leer las políticas de compra, garantía y privacidad de la tienda"},
      {id:"clave",m:1,t:"Guardar la contraseña del panel en un lugar seguro y no compartirla"}]}
   ];
@@ -855,7 +856,7 @@ function ctlRubros(D){
     tip:dias>5?"Las entregas tardan: compre y despache apenas el cliente pague.":"Despache el mismo día o al siguiente del pago."});
   // 10 cumplimiento
   const f=feCfg(),fp=S.pedidos.filter(feNecesita).length,[od,ot]=opProgreso();
-  const ult=S.cfg.ultimoRespaldo,dr=ult?Math.floor((Date.parse(today())-Date.parse(ult))/864e5):null;
+  const ult=[S.cfg.ultimoRespaldo||"",(S.auto&&S.auto.hoy)||""].sort().pop(),dr=ult?Math.floor((Date.parse(today())-Date.parse(ult))/864e5):null;
   R.push({t:"Hacienda y cumplimiento",st:!f.inscrita?"bad":st(!fp&&dr!=null&&dr<=31,fp<=2),
     rows:[["Inscrita en Hacienda",f.inscrita?"Sí":"No",""],["Facturas pendientes",String(fp),""],["Para operar",od+" de "+ot,"tareas listas"],["Último respaldo",ult?fmtDate(ult):"Nunca",""]],
     tip:!f.inscrita?"Inscríbase en TRIBU-CR: es el paso que más riesgo le quita.":fp?"Haga las facturas pendientes de los pedidos pagados.":"Descargue un respaldo cada mes."});
@@ -886,6 +887,46 @@ function vControl(){
   const cards='<div class="ctlgrid">'+R.map(r=>'<div class="panel ctlcard"><div class="head" style="margin:0"><h2 style="margin:0">'+esc(r.t)+'</h2><span class="pill '+ST[r.st][1]+'">'+ST[r.st][0]+'</span></div><div class="ctlrows">'+r.rows.map(([l,v,m])=>'<div class="ctlrow"><span>'+esc(l)+(m?'<small>'+m+'</small>':'')+'</span><b class="num">'+v+'</b></div>').join("")+'</div><p class="ctltip">'+esc(r.tip)+'</p></div>').join("")+'</div>';
   const notas='<p class="muted" style="font-size:12.5px;margin:0">Gastos fijos tomados de '+D.fijosFuente+' ('+crc(D.fijos)+' al mes). Margen de contribución '+pctx(D.mc)+(D.a3.ventas?' según sus ventas de los últimos 3 meses':' estimado con los precios del catálogo')+'. Las ventas cuentan cuando el pedido se marca entregado.</p>';
   return header("Control","El estado de cada parte de su empresa digital, en una sola pantalla")+hero+prio+apt+cards+notas;
+}
+
+/* ---------- automatizaciones ---------- */
+function waCliente(p,tipo){
+  let tel=String(p.telefono||"").replace(/[^\d]/g,"");if(tel.length===8)tel="506"+tel;if(tel.length<10)return "";
+  const nom=(p.cliente||"").split(" ")[0],tienda=S.cfg.nombre||"Pegasus Hyper",tot=crc(totalP(p));
+  const T={
+    nuevo:"¡Hola"+(nom?" "+nom:"")+"! Le escribimos de "+tienda+" por su pedido "+p.codigo+" ("+tot+"). Para apartarlo, envíenos el comprobante de pago por aquí. Si tiene alguna duda, con gusto le ayudamos.",
+    pagado:"¡Hola"+(nom?" "+nom:"")+"! Recibimos su pago del pedido "+p.codigo+" ✅ Ya lo estamos preparando y le avisamos cuando salga.",
+    listo:"¡Hola"+(nom?" "+nom:"")+"! Su pedido "+p.codigo+" ya está listo y sale hoy o mañana por "+(p.envio||"envío")+".",
+    enviado:"¡Hola"+(nom?" "+nom:"")+"! Su pedido "+p.codigo+" va en camino 🚚"+(p.guia?" Número de guía: "+p.guia+".":"")+" Cualquier cosa nos escribe.",
+    entregado:"¡Hola"+(nom?" "+nom:"")+"! Esperamos que disfrute su compra 🙌 Si tiene un minuto, nos ayudaría mucho que nos deje su opinión. ¡Gracias por comprar en "+tienda+"!"
+  };
+  return T[tipo]?"https://wa.me/"+tel+"?text="+encodeURIComponent(T[tipo]):"";
+}
+const WA_LBL={nuevo:"Recordar pago",pagado:"Avisar: pago recibido",listo:"Avisar: listo",enviado:"Avisar: va en camino",entregado:"Pedir opinión"};
+function vAuto(){
+  const c=S.cfg,a=S.auto||{},ult=a.ultima?new Date(a.ultima):null;
+  const feedUrl=location.origin+"/feed.xml";
+  const sel=(id,v)=>'<select id="'+id+'"><option value="si"'+(v!==false?' selected':'')+'>Sí</option><option value="no"'+(v===false?' selected':'')+'>No</option></select>';
+  return '<div class="panel" style="display:grid;gap:14px" id="auto-panel"><h2 style="margin:0">Automatizaciones</h2>'+
+   '<p class="muted" style="margin:0;font-size:13.5px">Estas tareas corren solas todos los días a las 6:00 a. m. '+(ult?'Última vez: <b>'+ult.toLocaleString("es-CR",{dateStyle:"short",timeStyle:"short"})+'</b>'+(a.log&&a.log.length?' · '+esc(a.log.join(" · ")):' · sin cambios'):'Todavía no han corrido.')+'</p>'+
+   '<div class="setgrid">'+
+   '<label class="setrow" for="au-cancel"><span class="t">Cancelar pedidos sin pagar después de (días)</span><span class="m">Libera el producto apartado. 0 = nunca</span><input id="au-cancel" inputmode="numeric" value="'+(c.autoCancelDias==null?3:n(c.autoCancelDias))+'"></label>'+
+   '<label class="setrow" for="au-gastos"><span class="t">Anotar los gastos fijos cada mes</span><span class="m">Los de “Calcular el porcentaje de gastos fijos” se registran solos en Gastos el día 1</span>'+sel("au-gastos",c.autoGastos)+'</label>'+
+   '<label class="setrow" for="au-agot"><span class="t">Marcar agotado cuando se acaba el stock</span><span class="m">Solo en productos con stock cargado. Vuelve a estar disponible al registrar compras</span>'+sel("au-agot",c.autoAgotado)+'</label>'+
+   '</div><div class="toolbar"><button class="btn primary" data-act="saveAuto">Guardar</button><button class="btn" data-act="runAuto">Ejecutar ahora</button></div>'+
+   '<h2 style="margin:6px 0 0">Respaldos automáticos</h2><p class="muted" style="margin:0;font-size:13.5px">Cada día se guarda una copia de todo (menos las fotos) y se conservan los últimos 30 días.</p><div id="au-resp" class="list"><p class="muted" style="margin:0">Cargando…</p></div>'+
+   '<h2 style="margin:6px 0 0">Catálogo para Google, Facebook e Instagram</h2><p class="muted" style="margin:0;font-size:13.5px">Este enlace tiene sus productos, precios, fotos y disponibilidad, y se actualiza solo. Péguelo una vez en Google Merchant Center y en el Administrador de ventas de Meta, y sus productos aparecen en Google Shopping y en la tienda de Facebook e Instagram sin cargarlos a mano.</p>'+
+   '<div class="toolbar"><input class="search" readonly value="'+esc(feedUrl)+'" id="au-feed" style="font-family:var(--f-mono,monospace);font-size:13px"><button class="btn" data-act="copyFeed">Copiar enlace</button><a class="btn" href="/feed.xml" target="_blank" rel="noopener">Ver</a></div></div>';
+}
+async function bindAuto(m){
+  const s=m.querySelector('[data-act="saveAuto"]');if(!s)return;
+  s.addEventListener("click",()=>{saveCfg({...S.cfg,autoCancelDias:Math.max(0,Math.round(n(val("au-cancel")))),autoGastos:val("au-gastos")==="si",autoAgotado:val("au-agot")==="si"});toast("Automatizaciones guardadas")});
+  m.querySelector('[data-act="runAuto"]').addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="Ejecutando…";try{S.auto=await api("/api/admin/auto/run",{method:"POST"});toast(S.auto.log.length?S.auto.log.join(" · "):"Listo, no había nada que hacer");await reload()}catch(err){if(err.code!=="auth")toast("No se pudo ejecutar. Intente de nuevo.")}});
+  m.querySelector('[data-act="copyFeed"]').addEventListener("click",()=>copyText($("#au-feed").value,"Enlace copiado"));
+  try{if(!S.auto)S.auto=await api("/api/admin/auto");const r=await api("/api/admin/respaldos");const box=m.querySelector("#au-resp");if(!box)return;
+    box.innerHTML=r.respaldos.length?r.respaldos.slice(0,10).map(x=>'<div class="item"><span class="t">'+fmtDate(x.id)+'</span><button class="btn small" data-resp="'+esc(x.id)+'">Descargar</button><span class="m">'+Math.max(1,Math.round(x.bytes/1024))+' KB</span></div>').join("")+(r.respaldos.length>10?'<p class="muted" style="margin:0;font-size:12.5px">y '+(r.respaldos.length-10)+' más</p>':''):'<p class="muted" style="margin:0">El primero se guarda esta madrugada, o toque “Ejecutar ahora”.</p>';
+    box.querySelectorAll("[data-resp]").forEach(b=>b.addEventListener("click",async()=>{try{const d=await api("/api/admin/respaldos/"+encodeURIComponent(b.dataset.resp));const blob=new Blob([JSON.stringify(d,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+b.dataset.resp+".json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){toast("No se pudo descargar")}}));
+  }catch(e){}
 }
 
 /* ---------- sheets (forms) ---------- */
@@ -1051,7 +1092,7 @@ function pedidoCard(p,actions){
   return '<div class="prod" style="cursor:default"><div class="top"><div><div class="name">'+esc(p.cliente||"Cliente sin nombre")+'</div><div class="cat num">'+esc(p.codigo||"")+' · '+fmtDate(p.fecha)+(p.clienteId?' · <span style="color:var(--iris)">con cuenta</span>':'')+'</div></div><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+(fePill(p)?'<div>'+fePill(p).trim()+'</div>':'')+
    '<div class="m" style="white-space:pre-line;font-size:13.5px">'+esc(itemsTxt(p))+'</div>'+
    '<div class="foot"><span>'+esc(p.envio||"Sin envío")+' · '+esc(p.pago||"")+'</span><span class="num" style="color:var(--ink);font-weight:600">'+crc(totalP(p))+'</span></div>'+
-   '<div class="toolbar">'+actions+'</div></div>';
+   '<div class="toolbar">'+actions+(waCliente(p,p.estado)?'<a class="btn small" href="'+esc(waCliente(p,p.estado))+'" target="_blank" rel="noopener">'+WA_LBL[p.estado]+'</a>':'')+'</div></div>';
 }
 
 function vPedidos(){
@@ -1097,13 +1138,13 @@ function formPedido(p,prefill){
   const body='<div class="fields">'+fld("o-cod","Número de pedido",p.codigo)+fld("o-fecha","Fecha",p.fecha,{type:"date"})+sel("o-est","Estado",Object.entries(EST).map(([k,v])=>[k,v[0]]),p.estado)+'</div>'+
     '<div class="fields">'+fld("o-cli","Cliente",p.cliente)+fld("o-tel","Teléfono",p.telefono,{type:"tel"})+fld("o-dir","Dirección de entrega",p.direccion,{wide:1,ph:"Provincia, cantón, distrito y señas"})+'</div>'+
     '<div id="pi-list" style="display:grid;gap:10px">'+p.items.map((i,k)=>row(i,k)).join("")+'</div><div><button type="button" class="btn small" id="pi-add">+ Agregar producto</button></div>'+
-    '<div class="fields">'+sel("o-env","Envío",envOpts,p.envio)+fld("o-envc","Costo de envío (₡)",p.envioCosto,{num:1})+sel("o-pago","Pago",pagOpts,p.pago)+sel("o-canal","Canal",CANALES,p.canal||"Catálogo")+fld("o-notas","Notas",p.notas,{wide:1})+'</div><div class="calc" id="o-calc"></div>'+
+    '<div class="fields">'+sel("o-env","Envío",envOpts,p.envio)+fld("o-envc","Costo de envío (₡)",p.envioCosto,{num:1})+sel("o-pago","Pago",pagOpts,p.pago)+sel("o-canal","Canal",CANALES,p.canal||"Catálogo")+fld("o-notas","Notas",p.notas,{wide:1})+fld("o-guia","Número de guía",p.guia,{ph:"Se incluye en el aviso de envío"})+'</div><div class="calc" id="o-calc"></div>'+
     '<div class="calc" style="gap:10px"><b>Factura electrónica</b><div class="fields">'+fld("o-correo","Correo del cliente",p.correo||p.clienteUsuario||"",{type:"email",ph:"Para enviarle la factura"})+fld("o-ced","Cédula",p.cedula,{ph:"Vacío = tiquete electrónico"})+fld("o-fnom","Nombre en la factura",p.facturaNombre,{ph:"Si es distinto al del cliente"})+sel("o-fest","Estado de la factura",FE_EST,(p.factura&&p.factura.estado)||"pendiente")+fld("o-fnum","Número de factura",(p.factura&&p.factura.numero)||"",{ph:"Consecutivo o clave"})+'</div><div><button type="button" class="btn small" id="o-tico">Copiar para Tico Factura</button></div></div>';
   const foot=(isNew&&!p.id?'':delButton()+'<button class="btn" data-confirm="1">Copiar confirmación al cliente</button>')+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="o-save">Guardar pedido</button></div>';
   openSheet(isNew&&!p.id?"Nuevo pedido":"Pedido "+(p.codigo||""),body,foot,()=>{
     let nextK=p.items.length;
     const read=()=>{const items=[];document.querySelectorAll("#pi-list .pi-row").forEach(r=>{const k=r.dataset.k,v=val("pi-p"+k);if(!v)return;const pr=S.productos.find(x=>x.id===v);items.push({productoId:pr?pr.id:"",nombre:pr?pr.nombre:v.replace(/^x:/,""),cantidad:n(val("pi-q"+k))||1,precio:n(val("pi-r"+k))||(pr?calcProducto(pr).precio:0)})});
-      return{codigo:val("o-cod")||nuevoCodigo(),fecha:val("o-fecha")||today(),estado:val("o-est"),cliente:val("o-cli"),telefono:val("o-tel"),direccion:val("o-dir"),items,envio:val("o-env"),envioCosto:n(val("o-envc")),pago:val("o-pago"),canal:val("o-canal"),notas:val("o-notas"),correo:val("o-correo").toLowerCase(),cedula:val("o-ced").replace(/[^\dA-Za-z]/g,""),facturaNombre:val("o-fnom"),factura:{...(p.factura||{}),estado:val("o-fest"),numero:val("o-fnum"),...(val("o-fest")==="hecha"&&!(p.factura&&p.factura.fecha)?{fecha:today()}:{})}}};
+      return{codigo:val("o-cod")||nuevoCodigo(),fecha:val("o-fecha")||today(),estado:val("o-est"),cliente:val("o-cli"),telefono:val("o-tel"),direccion:val("o-dir"),items,envio:val("o-env"),envioCosto:n(val("o-envc")),pago:val("o-pago"),canal:val("o-canal"),notas:val("o-notas"),guia:val("o-guia"),correo:val("o-correo").toLowerCase(),cedula:val("o-ced").replace(/[^\dA-Za-z]/g,""),facturaNombre:val("o-fnom"),factura:{...(p.factura||{}),estado:val("o-fest"),numero:val("o-fnum"),...(val("o-fest")==="hecha"&&!(p.factura&&p.factura.fecha)?{fecha:today()}:{})}}};
     const upd=()=>{const d=read();$("#o-calc").innerHTML='<div class="row"><span>Productos</span><span class="num">'+crc(subtotalP(d))+'</span></div><div class="row"><span>Envío</span><span class="num">'+crc(d.envioCosto)+'</span></div><div class="row big"><span>Total a cobrar</span><span class="num">'+crc(totalP(d))+'</span></div>'};
     const wire=r=>{const k=r.dataset.k;const s=document.getElementById("pi-p"+k);s.addEventListener("change",()=>{const pr=S.productos.find(x=>x.id===s.value);if(pr)document.getElementById("pi-r"+k).value=calcProducto(pr).precio;upd()});r.querySelector("[data-rm]").addEventListener("click",()=>{r.remove();upd()});r.querySelectorAll("input").forEach(i=>i.addEventListener("input",upd))};
     document.querySelectorAll("#pi-list .pi-row").forEach(wire);
@@ -1802,7 +1843,7 @@ function bindView(){
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
-  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);}
+  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);}
   if(S.view==="operar"){bindOperar(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;

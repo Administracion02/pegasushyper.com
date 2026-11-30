@@ -9,6 +9,7 @@ const DEFAULT_CFG = {
   margenMin: 0.15, empaque: 300, envio: 0, redondeo: 500, roas: 3, whatsapp: "50661611731", prefijo: "PH",
   envios: [{ n: "Correos de Costa Rica", c: 2500 }, { n: "Mensajero (GAM)", c: 2000 }, { n: "Retiro en persona", c: 0 }],
   pagos: ["SINPE Móvil", "Transferencia", "Efectivo contra entrega"],
+  autoCancelDias: 3, autoGastos: true, autoAgotado: true,
 };
 const SESSION_DAYS = 30;
 
@@ -183,9 +184,13 @@ async function cuenta(req, env, path) {
 // ---------- handlers ----------
 async function catalog(env) {
   const c = await getCfg(env.DB);
+  const vendidos = {};
+  if (c.autoAgotado !== false) for (const v of await listCol(env.DB, "ventas")) vendidos[v.productoId] = (vendidos[v.productoId] || 0) + num(v.cantidad);
+  // a product whose stock is tracked shows as sold out on its own when the stock runs out
+  const sinStock = (p) => c.autoAgotado !== false && num(p.stockInicial) + num(p.entradas) > 0 && num(p.stockInicial) + num(p.entradas) - (vendidos[p.id] || 0) <= 0;
   const prods = (await listCol(env.DB, "productos"))
     .filter((p) => p.nombre && p.visible !== false)
-    .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: precioDe(p, c), agotado: !!p.agotado }))
+    .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: precioDe(p, c), agotado: !!p.agotado || sinStock(p) }))
     .sort((a, b) => (a.categoria + a.nombre).localeCompare(b.categoria + b.nombre, "es"));
   const store = { nombre: c.nombre, whatsapp: c.whatsapp, prefijo: c.prefijo || "PH", envios: c.envios, pagos: c.pagos };
   return json({ store, productos: prods }, 200, { "cache-control": "public, max-age=30" });
@@ -292,6 +297,7 @@ async function admin(req, env, path) {
   if (path === "/api/admin/all" && req.method === "GET") {
     const out = { cfg: await getCfg(db) };
     for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores"]) out[c] = await listCol(db, c);
+    out.auto = await getDoc(db, "sistema", "auto");
     out.clientes = (await listCol(db, "clientes")).map(({ hash, salt, ...c }) => c);
     return json(out);
   }
@@ -359,12 +365,87 @@ async function admin(req, env, path) {
   return json({ error: "Ruta no encontrada" }, 404);
 }
 
+// ---------- automatizaciones (corren solas cada día con el Cron de Cloudflare) ----------
+const crDate = (d = new Date()) => new Date(d.getTime() - 6 * 3600e3).toISOString().slice(0, 10);
+async function automatizar(env) {
+  const db = env.DB, c = await getCfg(db), hoy = crDate(), log = [];
+  // 1. pedidos sin pagar después de N días se cancelan para no apartar producto
+  const dias = num(c.autoCancelDias);
+  if (dias > 0) {
+    const limite = crDate(new Date(Date.now() - dias * 864e5));
+    const { results } = await db.prepare("SELECT id, data FROM docs WHERE col='pedidos'").all();
+    const st = [];
+    for (const r of results) {
+      const p = JSON.parse(r.data);
+      if (p.estado === "nuevo" && p.fecha && p.fecha < limite) {
+        p.estado = "cancelado"; p.f_cancelado = hoy; p.autoCancelado = true;
+        p.notas = ((p.notas ? p.notas + " · " : "") + "Cancelado automáticamente: sin pago en " + dias + " días").slice(0, 400);
+        st.push(db.prepare("UPDATE docs SET data=?, updated=? WHERE col='pedidos' AND id=?").bind(JSON.stringify(p), Date.now(), r.id));
+      }
+    }
+    for (let i = 0; i < st.length; i += 40) await db.batch(st.slice(i, i + 40));
+    if (st.length) log.push(st.length + " pedido(s) sin pagar cancelado(s)");
+  }
+  // 2. los gastos fijos del mes se anotan solos el primer día que corre en el mes
+  if (c.autoGastos !== false && Array.isArray(c.fijosLista)) {
+    const mes = hoy.slice(0, 7); let k = 0;
+    for (const [i, g] of c.fijosLista.entries()) {
+      if (!(num(g.c) > 0) || !g.n) continue;
+      const id = "fijo-" + mes + "-" + i;
+      if (await getDoc(db, "gastos", id)) continue;
+      await putDoc(db, "gastos", id, { fecha: mes + "-01", concepto: String(g.n).slice(0, 120), categoria: "Gastos fijos", monto: num(g.c), auto: true });
+      k++;
+    }
+    if (k) log.push(k + " gasto(s) fijo(s) de " + mes + " anotado(s)");
+  }
+  // 3. respaldo diario dentro de la base de datos; se guardan los últimos 30
+  if (!(await getDoc(db, "respaldos", hoy))) {
+    const snap = { fecha: hoy, cfg: c };
+    for (const col of COLS.filter((x) => x !== "fotos")) snap[col] = (await listCol(db, col)).map(({ _u, ...x }) => x);
+    const txt = JSON.stringify(snap);
+    if (txt.length < 1800000) {
+      await db.prepare("INSERT OR REPLACE INTO docs (col,id,data,updated) VALUES ('respaldos',?,?,?)").bind(hoy, txt, Date.now()).run();
+      await db.prepare("DELETE FROM docs WHERE col='respaldos' AND id NOT IN (SELECT id FROM docs WHERE col='respaldos' ORDER BY id DESC LIMIT 30)").run();
+      log.push("respaldo del " + hoy + " guardado");
+    } else log.push("el respaldo es muy grande para guardarlo automáticamente; descárguelo desde Ajustes");
+  }
+  const estado = { ultima: new Date().toISOString(), hoy, log };
+  await putDoc(db, "sistema", "auto", estado);
+  return estado;
+}
+
+// catálogo para Google Merchant Center y Facebook/Instagram (formato RSS con campos g:)
+async function feed(env, url) {
+  const c = await getCfg(env.DB), base = url.origin;
+  const x = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const vend = {};
+  for (const v of await listCol(env.DB, "ventas")) vend[v.productoId] = (vend[v.productoId] || 0) + num(v.cantidad);
+  const items = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false).map((p) => {
+    const tracked = num(p.stockInicial) + num(p.entradas) > 0;
+    const agot = p.agotado || (c.autoAgotado !== false && tracked && num(p.stockInicial) + num(p.entradas) - (vend[p.id] || 0) <= 0);
+    const foto = fotoUrl(p), img = /^https?:/.test(foto) ? foto : base + "/" + String(foto).replace(/^\//, "");
+    const desc = String(p.descripcion || p.nombre).replace(/\s+/g, " ").slice(0, 4900);
+    return "<item><g:id>" + x(p.id) + "</g:id><g:title>" + x(String(p.nombre).slice(0, 150)) + "</g:title><g:description>" + x(desc) + "</g:description>" +
+      "<g:link>" + x(base + "/?o=catalogo#producto-" + encodeURIComponent(p.id)) + "</g:link><g:image_link>" + x(img) + "</g:image_link>" +
+      "<g:availability>" + (agot ? "out_of_stock" : "in_stock") + "</g:availability><g:price>" + precioDe(p, c) + ".00 CRC</g:price><g:condition>new</g:condition>" +
+      (p.marca ? "<g:brand>" + x(p.marca) + "</g:brand>" : "") + (p.modelo ? "<g:mpn>" + x(p.modelo) + "</g:mpn>" : "") +
+      (/^\d{8,14}$/.test(p.id) ? "<g:gtin>" + x(p.id) + "</g:gtin>" : "") + (p.categoria ? "<g:product_type>" + x(p.categoria) + "</g:product_type>" : "") + "</item>";
+  });
+  const body = '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>' + x(c.nombre) + "</title><link>" + base + "/</link><description>Catálogo de " + x(c.nombre) + "</description>" + items.join("") + "</channel></rss>";
+  return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    await ensureSchema(env.DB);
+    ctx.waitUntil(automatizar(env));
+  },
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
     // www.pegasushyper.com → pegasushyper.com (one address, one login)
     if (url.hostname.startsWith("www.")) { url.hostname = url.hostname.slice(4); return Response.redirect(url.toString(), 301); }
+    if (path === "/feed.xml") { await ensureSchema(env.DB); return await feed(env, url); }
     if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
       await ensureSchema(env.DB);
@@ -388,6 +469,19 @@ export default {
         if (path === "/api/admin/ping") return json({ ok: true });
         if (path === "/api/admin/eventos" && req.method === "GET") return await eventosAdmin(env, url);
         if (path === "/api/admin/cabys" && req.method === "GET") return await cabys(url);
+        if (path === "/api/admin/auto" && req.method === "GET") return json((await getDoc(env.DB, "sistema", "auto")) || {});
+        if (path === "/api/admin/auto/run" && req.method === "POST") return json(await automatizar(env));
+        if (path === "/api/admin/respaldos" && req.method === "GET") {
+          const { results } = await env.DB.prepare("SELECT id, length(data) AS bytes FROM docs WHERE col='respaldos' ORDER BY id DESC").all();
+          return json({ respaldos: results });
+        }
+        if (path.startsWith("/api/admin/respaldos/") && req.method === "GET") {
+          const r = await getDoc(env.DB, "respaldos", decodeURIComponent(path.slice(21)));
+          if (!r) return json({ error: "No existe ese respaldo" }, 404);
+          // la copia descargable no lleva las contraseñas cifradas de los clientes
+          if (Array.isArray(r.clientes)) r.clientes = r.clientes.map(({ hash, salt, ...x }) => x);
+          return json(r);
+        }
         return await admin(req, env, path);
       }
       return json({ error: "Ruta no encontrada" }, 404);

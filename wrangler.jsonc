@@ -20,6 +20,8 @@
     { "pattern": "pegasushyper.com", "custom_domain": true },
     { "pattern": "www.pegasushyper.com", "custom_domain": true }
   ],
+  // tareas automáticas: todos los días a las 6:00 a. m. de Costa Rica (12:00 UTC)
+  "triggers": { "crons": ["0 12 * * *"] },
   "observability": { "enabled": true },
   "keep_vars": true
 }
