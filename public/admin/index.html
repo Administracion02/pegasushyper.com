@@ -176,6 +176,10 @@ label.f .hint{font-weight:500;font-size:12px}
 @media (max-width:1023px){.gsearch input{background:#1A1A20;border-color:#2A2A33;color:#fff}.topbar .brand small{display:none}}
 @media (max-width:560px){.topbar .brand .logo{width:110px}}
 @media (min-width:1024px){.gsearch{flex:none;max-width:none}.gsearch input{background:#16161C;border-color:#2A2A33;color:#fff}}
+/* proveedores */
+a.btn{text-decoration:none;color:var(--ink)}a.btn.primary{color:var(--on-accent)}
+label.f textarea{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font:inherit;font-size:14px;font-weight:500;color:var(--ink);width:100%;min-width:0;resize:vertical}
+.pnotes{white-space:pre-line}
 /* enfoque + carritos */
 .egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}
 .ecard{text-align:left;background:#fff;border:1px solid var(--line);border-top:4px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:4px;cursor:pointer;font:inherit;color:inherit}
@@ -277,6 +281,7 @@ const ICONS={
  finanzas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/><path d="M20 7v4h-4" transform="translate(0 -4)"/></svg>',
  clientes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c2 .7 3.3 2.4 3.3 5.2"/></svg>',
  pedidos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',
+ proveedores:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
  visitas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
  inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l9-6 9 6v10"/><path d="M9 20v-6h6v6"/></svg>',
  productos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
@@ -285,7 +290,7 @@ const ICONS={
  gastos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>',
  ajustes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'
 };
-const VIEWS=[["inicio","Inicio"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
+const VIEWS=[["inicio","Inicio"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["proveedores","Proveedores"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
 const TABS=VIEWS.filter(v=>v[0]!=="ajustes");
 const CANALES=["Catálogo","WhatsApp","Instagram","Facebook","TikTok","Marketplace","Referido","Otro"];
 const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"];
@@ -294,7 +299,7 @@ const CATG=["Internet y teléfono","Transporte y envíos","Empaque","Alquiler","
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
 const DEFAULT_CFG={nombre:"Pegasus Hyper",iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
-const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
+const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],proveedores:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
 let readOnly=false;
 
 /* ---------- helpers ---------- */
@@ -348,7 +353,7 @@ function resumenMes(k){
 function decisionCamp(c){const inv=n(c.inversion);if(!inv)return null;const r=n(c.ingresos)/inv;return r>=S.cfg.roas?["Escalar","good",r]:r>=1?["Optimizar","warn",r]:["Pausar","bad",r]}
 
 /* ---------- data layer (servidor de pegasushyper.com) ---------- */
-const COLS=["productos","ventas","campanas","gastos","pedidos","seguimientos"];
+const COLS=["productos","ventas","campanas","gastos","pedidos","seguimientos","proveedores"];
 let pollTimer=null, knownOrders=null;
 async function api(path,opt={}){
   const r=await fetch(path,{credentials:"same-origin",headers:{"content-type":"application/json"},...opt});
@@ -420,7 +425,7 @@ function render(){
   $("#gear").hidden=false;$("#gsearch").hidden=false;
   let banner="";
   if(S.stale) banner='<div class="banner">No se pudo conectar con el servidor. Lo que ve puede estar desactualizado.</div>';
-  const V={finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
+  const V={proveedores:vProveedores,finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
   $("#main").innerHTML=banner+(S.mode==="loading"?'<div class="panel empty"><b>Cargando su tienda…</b><span>Productos, ventas y números del mes aparecen aquí en un momento.</span></div>':V());
   bindView();
 }
@@ -456,6 +461,7 @@ function vInicio(){
   const al=[];
   const pn=S.pedidos.filter(p=>p.estado==="nuevo").length,pp=S.pedidos.filter(p=>p.estado==="pagado").length,plst=S.pedidos.filter(p=>p.estado==="listo").length;
   if(pn)al.push(["neutral",pn+" por cobrar","Pedidos nuevos esperando el pago"]);if(pp)al.push(["warn",pp+" por comprar","Pedidos pagados: revise la lista de compras"]);if(plst)al.push(["warn",plst+" por despachar","Pedidos listos para enviar"]);
+  (S.proveedores||[]).filter(p=>p.proximo&&p.proximo<=today()&&!['descartado','activo'].includes(p.estado)).forEach(p=>al.push(["neutral","Llamar proveedor",p.nombre+" · seguimiento del "+fmtDate(p.proximo)]));
   if(S.ev){const ca=carritos(7).list.filter(r=>r.cli&&!r.contactado).length;if(ca)al.push(["warn",ca+" carrito"+(ca>1?"s":"")+" por recuperar","Clientes con cuenta que no terminaron su pedido · Visitas → Carritos"])}
   S.productos.forEach(p=>{const s=stockDe(p);if(s.actual<=0)al.push(["bad","Agotado",p.nombre]);else if(s.actual<=n(p.stockMin))al.push(["warn","Quedan "+s.actual,p.nombre+" — toca reabastecer"])});
   S.productos.forEach(p=>{const c=calcProducto(p);if(c.estado==="bad")al.push(["bad","Pierde margen",p.nombre+" deja "+pct(c.margen)])});
@@ -1064,6 +1070,64 @@ function bindCarritos(m){
   m.querySelectorAll("[data-contact]").forEach(a=>a.addEventListener("click",()=>{saveDoc("seguimientos",a.dataset.contact,{tipo:"carrito",ts:+a.dataset.ts,fecha:today(),estado:"contactado"})}));
 }
 
+/* ---------- proveedores ---------- */
+const PEST={activo:["Activo","good"],contactar:["Por contactar","neutral"],contactado:["Contactado","warn"],negociacion:["En negociación","warn"],descartado:["Descartado","bad"]};
+const PROV_INICIAL=[
+  {nombre:"Planet Group",estado:"activo",web:"https://planetgroupcr.com",vende:"Accesorios tecnológicos: audífonos, parlantes, cargadores, cables, power banks, soportes, gaming. Marcas Joyroom, Remax, Marvo, Lenovo, Ipega, UGREEN y más.",notas:"Proveedor actual. Lista de precios en PDF con precio público y precio de mayorista."},
+  {nombre:"Eurocomp",estado:"contactar",ubicacion:"Curridabat, San José",vende:"Mayorista de tecnología (B2B). Distribuidor de Brother y de redes TP-Link Omada, entre otras marcas.",notas:"Preguntar: requisitos para abrir cuenta de revendedor, compra mínima, crédito y si tienen accesorios para celular."},
+  {nombre:"Solution Box",estado:"contactar",ubicacion:"Heredia",telefono:"2106-5610",vende:"Mayorista regional de tecnología con más de 100 marcas: HP, Lenovo, Samsung, Cisco, MikroTik y otras.",notas:"Preguntar: requisitos para abrir cuenta, compra mínima y líneas de accesorios y periféricos."},
+  {nombre:"CDC Internacional",estado:"contactar",ubicacion:"Avenida 10, Calle 19, San José",vende:"Distribuidor de cómputo: laptops, componentes y accesorios. Socio de Intel.",notas:"Preguntar: catálogo de accesorios y periféricos, precios de revendedor y condiciones."},
+  {nombre:"NeosCR",estado:"contactar",vende:"",notas:"Buscar datos de contacto y qué marcas maneja."}];
+async function seedProv(){if(S.provSeeding||S.demo)return;S.provSeeding=true;for(const p of PROV_INICIAL){await saveDoc("proveedores",null,{...p,creado:today()})}S.provSeeding=false;S.provSeeded=true;render()}
+function provCount(nombre){const k=normx(nombre).replace(/[^a-z0-9]/g,"");return S.productos.filter(p=>{const x=normx(p.proveedor).replace(/[^a-z0-9]/g,"");return x&&(x.includes(k)||k.includes(x))}).length}
+function vProveedores(){
+  const L=S.proveedores||[];
+  if(!L.length&&!S.provSeeded&&S.loaded&&!S.stale){seedProv();return header("Proveedores","")+'<div class="panel empty"><b>Preparando su lista de proveedores…</b></div>'}
+  const ord=["activo","negociacion","contactado","contactar","descartado"];
+  const q=normx(S.qprov||"");const ls=L.filter(p=>!q||normx([p.nombre,p.vende,p.contacto,p.ubicacion,p.notas].join(" ")).includes(q)).sort((a,b)=>ord.indexOf(a.estado)-ord.indexOf(b.estado)||String(a.proximo||"9").localeCompare(String(b.proximo||"9"))||String(a.nombre).localeCompare(b.nombre));
+  const cnt=k=>L.filter(p=>p.estado===k).length;const td=today();const venc=L.filter(p=>p.proximo&&p.proximo<=td&&p.estado!=="descartado"&&p.estado!=="activo").length;
+  const kp='<div class="kgrid">'+[["Activos",cnt("activo"),"le compra a estos"],["Por contactar",cnt("contactar"),"todavía sin llamar"],["En conversación",cnt("contactado")+cnt("negociacion"),"contactados o negociando"],["Seguimientos para hoy",venc,venc?"tiene llamadas pendientes":"al día"]].map(([l,v,s])=>'<div class="kpi2"><span class="lab">'+l+'</span><span class="val num">'+v+'</span><span class="note">'+s+'</span></div>').join("")+'</div>';
+  const tel=t=>String(t||"").replace(/\D/g,"");
+  const card=p=>{const e=PEST[p.estado]||PEST.contactar,np=provCount(p.nombre),t=tel(p.telefono),due=p.proximo&&p.proximo<=td&&p.estado!=="descartado"&&p.estado!=="activo";
+    return '<div class="prod" style="cursor:default"><div class="top"><div style="min-width:0"><div class="name">'+esc(p.nombre)+'</div><div class="cat">'+esc(p.ubicacion||"Ubicación sin anotar")+(np?' · '+np+' producto'+(np>1?'s':'')+' en su tienda':'')+'</div></div><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+
+      (p.vende?'<div class="m" style="font-size:13.5px">'+esc(p.vende)+'</div>':'')+
+      ((p.contacto||p.telefono||p.correo||p.web)?'<div class="m" style="font-size:13.5px;display:grid;gap:2px">'+(p.contacto?'<span>Contacto: <b>'+esc(p.contacto)+'</b></span>':'')+(p.telefono?'<span>Tel: <span class="num">'+esc(p.telefono)+'</span></span>':'')+(p.correo?'<span>'+esc(p.correo)+'</span>':'')+(p.web?'<a href="'+esc(/^https?:/.test(p.web)?p.web:"https://"+p.web)+'" target="_blank" rel="noopener" style="color:var(--iris)">'+esc(p.web.replace(/^https?:\/\//,""))+'</a>':'')+'</div>':'')+
+      (p.condiciones?'<div class="m" style="font-size:13px"><b>Condiciones:</b> '+esc(p.condiciones)+'</div>':'')+
+      (p.notas?'<div class="m muted pnotes" style="font-size:13px">'+esc(p.notas)+'</div>':'')+
+      '<div class="foot"><span>'+(p.proximo?(due?'<span class="pill warn">Llamar: '+esc(fmtDate(p.proximo))+'</span>':'Próximo contacto '+esc(fmtDate(p.proximo))):(p.ultimo?'Último contacto '+esc(fmtDate(p.ultimo)):'Sin contactos anotados'))+'</span></div>'+
+      '<div class="toolbar">'+(t?'<a class="btn small" href="tel:'+(t.length===8?'+506':'+')+t+'">Llamar</a><a class="btn small" href="https://wa.me/'+(t.length===8?'506':'')+t+'" target="_blank" rel="noopener">WhatsApp</a>':'')+(p.estado!=="activo"?'<button class="btn small" data-provok="'+esc(p.id)+'">Anotar contacto</button>':'')+'<button class="btn small" data-prov="'+esc(p.id)+'">Editar</button></div></div>'};
+  return header("Proveedores",L.length+" proveedores · "+cnt("activo")+" activo"+(cnt("activo")===1?"":"s"),'<button class="btn primary" data-act="newProv">+ Nuevo proveedor</button>')+kp+
+    '<div class="toolbar"><input class="search" id="qprov" type="search" placeholder="Buscar por nombre, marca o lo que vende" value="'+esc(S.qprov||"")+'" aria-label="Buscar proveedor"></div>'+
+    (ls.length?'<div class="pgrid">'+ls.map(card).join("")+'</div>':'<div class="panel empty"><b>Ningún proveedor coincide</b></div>')+
+    '<div class="panel"><h2>Antes de llamar</h2><ul class="muted" style="margin:0;padding-left:20px;line-height:1.7"><li>Los mayoristas grandes suelen pedir <b>cédula jurídica o de persona física con actividad comercial</b> inscrita en Hacienda para abrir cuenta de revendedor.</li><li>Pregunte: compra mínima, lista de precios para revendedor, crédito, tiempo de entrega, garantía y si le permiten usar sus fotos.</li><li>Compare el <b>precio de mayorista</b> con el de Planet para los mismos productos antes de cambiar.</li></ul></div>';
+}
+function formProv(p){
+  const isNew=!p;p=p||{estado:"contactar"};
+  const ta=(id,l,v,ph)=>'<label class="f wide" for="'+id+'">'+l+'<textarea id="'+id+'" rows="3" placeholder="'+esc(ph||"")+'">'+esc(v||"")+'</textarea></label>';
+  const body='<div class="fields">'+fld("pv-nombre","Nombre",p.nombre,{wide:1})+'<label class="f" for="pv-estado">Estado<select id="pv-estado">'+Object.entries(PEST).map(([k,[l]])=>'<option value="'+k+'"'+(p.estado===k?' selected':'')+'>'+l+'</option>').join("")+'</select></label>'+fld("pv-prox","Próximo contacto",p.proximo,{type:"date"})+
+    fld("pv-contacto","Persona de contacto",p.contacto)+fld("pv-tel","Teléfono o WhatsApp",p.telefono,{ph:"8888-8888"})+fld("pv-correo","Correo",p.correo,{type:"email"})+fld("pv-web","Página web",p.web)+fld("pv-ubic","Ubicación",p.ubicacion,{wide:1})+
+    ta("pv-vende","Qué vende y marcas",p.vende)+ta("pv-cond","Condiciones",p.condiciones,"Compra mínima, crédito, tiempo de entrega, garantía…")+ta("pv-notas","Notas",p.notas)+'</div>';
+  const foot=(isNew?'':delButton())+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="pv-save">Guardar</button></div>';
+  openSheet(isNew?"Nuevo proveedor":p.nombre,body,foot,()=>{
+    $("#pv-save").addEventListener("click",async()=>{const d={...p,nombre:val("pv-nombre"),estado:val("pv-estado"),proximo:val("pv-prox"),contacto:val("pv-contacto"),telefono:val("pv-tel"),correo:val("pv-correo"),web:val("pv-web"),ubicacion:val("pv-ubic"),vende:val("pv-vende"),condiciones:val("pv-cond"),notas:val("pv-notas")};
+      if(!d.nombre){toast("Escriba el nombre del proveedor.");return}if(await saveDoc("proveedores",p.id,d)){closeSheet();toast("Proveedor guardado")}});
+    if(!isNew)armDelete(()=>delDoc("proveedores",p.id));
+  });
+}
+function formProvContacto(p){
+  const body='<div class="fields">'+'<label class="f" for="pc-estado">¿Cómo quedó?<select id="pc-estado">'+[["contactado","Ya hablamos, falta definir"],["negociacion","Estamos negociando"],["activo","Ya le compro (activo)"],["descartado","No me sirve"]].map(([k,l])=>'<option value="'+k+'"'+(p.estado===k?' selected':'')+'>'+l+'</option>').join("")+'</select></label>'+fld("pc-prox","Volver a llamar el",p.proximo,{type:"date"})+
+    '<label class="f wide" for="pc-nota">Qué le dijeron<textarea id="pc-nota" rows="3" placeholder="Ej. Piden cédula jurídica, compra mínima ₡200 000, entregan en 2 días"></textarea></label></div>';
+  openSheet("Contacto con "+p.nombre,body,'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="pc-save">Guardar</button></div>',()=>{
+    $("#pc-save").addEventListener("click",async()=>{const nota=val("pc-nota");const d={...p,estado:val("pc-estado"),proximo:val("pc-prox"),ultimo:today(),notas:(nota?fmtDate(today())+": "+nota+(p.notas?"\n":""):"")+(p.notas||"")};
+      if(await saveDoc("proveedores",p.id,d)){closeSheet();toast("Contacto anotado")}})});
+}
+function bindProveedores(m){
+  m.querySelectorAll("[data-prov]").forEach(b=>b.addEventListener("click",()=>formProv(S.proveedores.find(x=>x.id===b.dataset.prov))));
+  m.querySelectorAll("[data-provok]").forEach(b=>b.addEventListener("click",()=>formProvContacto(S.proveedores.find(x=>x.id===b.dataset.provok))));
+  const a=m.querySelector('[data-act="newProv"]');if(a)a.addEventListener("click",()=>formProv());
+  const q=$("#qprov");if(q)q.addEventListener("input",()=>{S.qprov=q.value;const pos=q.selectionStart;render();const nq=$("#qprov");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}});
+}
+
 /* ---------- finanzas: resumen, estado de resultados, proyecciones, análisis, simulador ---------- */
 /* small SVG chart engine (no external library): bars, horizontal bars, lines, areas, bands, legend, hover tooltip */
 const CHARTS=[];
@@ -1397,6 +1461,7 @@ function bindView(){
   if(S.view==="finanzas"){bindFinanzas(m);}
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
+  if(S.view==="proveedores"){bindProveedores(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
