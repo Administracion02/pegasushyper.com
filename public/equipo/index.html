@@ -354,6 +354,15 @@ function bindLugar(px,onChange){
 }
 const lugarVal=px=>{const D=document.getElementById(px+"-ds");return D?D.value:""};
 
+/* envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad) */
+const TAM_N={s:"Pequeño",m:"Mediano",l:"Grande",xl:"Extra grande"};
+const TAM_KG={s:0.3,m:1,l:3,xl:6};
+const TAM_CAT={"Cables":"s","Cargadores":"s","Soportes":"s","Relojes":"s","Almacenamiento":"s","Anteojos":"s","Power banks":"s","Protectores":"s","Moto":"s","Audífonos":"m","Gaming":"m","Creadores":"m","Smart y redes":"m","Parlantes":"m","Parlantes para PC":"m","Computación":"m","Iluminación":"m"};
+const tamDe=p=>p&&TAM_N[p.tam]?p.tam:(TAM_CAT[p&&p.categoria]||"m");
+const kgTam=(t,tams)=>{const v=tams&&+tams[t];return v>0?v:TAM_KG[t]};
+const costoEnvio=(e,kg)=>{if(!e)return 0;const base=+e.c||0,extra=+e.kg||0,inc=e.inc==null||e.inc===""?1:+e.inc;if(!base&&!extra)return 0;return Math.round(base+Math.ceil(Math.max(0,kg-inc)-1e-9)*extra)};
+const envioTxt=e=>!(+e.c)&&!(+e.kg)?"gratis":"desde ₡"+Math.round(+e.c||0).toLocaleString("es-CR")+(+e.kg?" según tamaño y cantidad":"");
+
 
 const S={mode:"loading",view:"",d:null,pf:"activos",q:"",qi:"",cat:"",dias:30,vis:null};
 const ICON={
@@ -457,12 +466,12 @@ function formNuevoPed(){
   const fila=k=>'<div class="fields pi" data-k="'+k+'" style="grid-template-columns:minmax(0,1fr) 80px auto;align-items:end">'+sel("np-p"+k,"Producto",popt,"")+fld("np-q"+k,"Cant.",1,{num:1})+'<button type="button" class="iconbtn" data-rm="'+k+'" aria-label="Quitar">✕</button></div>';
   openSheet("Nuevo pedido",'<div class="fields">'+fld("np-c","Cliente","")+fld("np-t","Teléfono","",{type:"tel"})+sel("np-canal","Canal",["WhatsApp","Instagram","Facebook","En persona","Otro"],"WhatsApp")+'</div><div>'+lugarHTML("np","")+'</div>'+fld("np-d","Dirección exacta","",{wide:1})+
    '<div id="np-list" style="display:grid;gap:10px">'+fila(0)+'</div><div><button type="button" class="btn small" id="np-add">+ Agregar producto</button></div>'+
-   '<div class="fields">'+sel("np-env","Envío",env.map(e=>[e.n,e.n+" · "+crc(e.c)]),(env[0]||{}).n)+sel("np-pago","Pago",pag,pag[0])+fld("np-n","Notas","",{wide:1})+'</div><div class="calc" id="np-tot"></div>',
+   '<div class="fields">'+sel("np-env","Envío",env.map(e=>[e.n,e.n+" · "+envioTxt(e)]),(env[0]||{}).n)+sel("np-pago","Pago",pag,pag[0])+fld("np-n","Notas","",{wide:1})+'</div><div class="calc" id="np-tot"></div>',
    '<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="np-save">Guardar pedido</button></div>',()=>{
     bindLugar("np");let k=1;
     const items=()=>$$("#np-list .pi").map(r=>{const p=prod(val("np-p"+r.dataset.k));return p?{productoId:p.id,nombre:p.nombre,cantidad:Math.max(1,n(val("np-q"+r.dataset.k))),precio:p.precio}:null}).filter(Boolean);
-    const envio=()=>env.find(e=>e.n===val("np-env"))||{n:"",c:0};
-    const upd=()=>{$("#np-tot").innerHTML='<div class="row big"><span>Total a cobrar</span><span class="num">'+crc(items().reduce((a,i)=>a+i.cantidad*i.precio,0)+n(envio().c))+'</span></div>'};
+    const envio=()=>{const e=env.find(e=>e.n===val("np-env"))||{n:"",c:0};const kg=items().reduce((a,i)=>a+i.cantidad*kgTam(tamDe(prod(i.productoId)),S.d.tienda.tams),0);return{...e,c:costoEnvio(e,kg),kg2:kg}};
+    const upd=()=>{const ev=envio();$("#np-tot").innerHTML='<div class="row"><span>Envío (aprox. '+String(Math.round(ev.kg2*10)/10).replace(".",",")+' kg)</span><span class="num">'+crc(ev.c)+'</span></div><div class="row big"><span>Total a cobrar</span><span class="num">'+crc(items().reduce((a,i)=>a+i.cantidad*i.precio,0)+n(envio().c))+'</span></div>'};
     const wire=r=>{r.querySelectorAll("select,input").forEach(x=>x.addEventListener("input",upd));r.querySelector("[data-rm]").addEventListener("click",()=>{r.remove();upd()})};
     $$("#np-list .pi").forEach(wire);$("#np-env").addEventListener("change",upd);upd();
     $("#np-add").addEventListener("click",()=>{const w=document.createElement("div");w.innerHTML=fila(k++);const r=w.firstChild;$("#np-list").appendChild(r);wire(r)});
@@ -491,7 +500,7 @@ function formProd(p){
   const s=stock(p);
   openSheet(p.nombre,'<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div id="fp-prev" style="width:84px;height:84px;border-radius:10px;border:1px solid var(--line);background:#fff center/cover no-repeat;'+(fotoSrc(p)?"background-image:url('"+esc(fotoSrc(p))+"')":"")+'"></div><label class="btn small" for="fp-foto" style="cursor:pointer">Cambiar foto</label><input id="fp-foto" type="file" accept="image/*" hidden><span class="muted" style="font-size:13px">Precio en la tienda: <b>'+crc(p.precio)+'</b> (lo define la administradora)</span></div>'+
    '<div class="calc"><div class="row"><span>Stock actual</span><span class="num"><b>'+(lleva(p)?s:"—")+'</b></span></div><div class="fields" style="grid-template-columns:minmax(0,1fr) auto;align-items:end">'+fld("fp-in","Registrar entrada de mercadería (unidades)","",{num:1,ph:"Ej. 10"})+'<button type="button" class="btn" id="fp-addin">Sumar</button></div></div>'+
-   '<div class="fields">'+fld("fp-n","Título",p.nombre,{wide:1})+fld("fp-mo","Modelo",p.modelo)+fld("fp-ma","Marca",p.marca)+fld("fp-c","Categoría",p.categoria)+fld("fp-si","Stock inicial",p.stockInicial,{num:1})+fld("fp-en","Entradas acumuladas",p.entradas,{num:1})+fld("fp-mi","Avisar cuando queden",p.stockMin,{num:1})+'</div>'+
+   '<div class="fields">'+fld("fp-n","Título",p.nombre,{wide:1})+fld("fp-mo","Modelo",p.modelo)+fld("fp-ma","Marca",p.marca)+fld("fp-c","Categoría",p.categoria)+sel("fp-t","Tamaño para envío",Object.entries(TAM_N).map(([k,x])=>[k,x+" · "+String(kgTam(k,S.d.tienda.tams)).replace(".",",")+" kg"]),p.tam)+fld("fp-si","Stock inicial",p.stockInicial,{num:1})+fld("fp-en","Entradas acumuladas",p.entradas,{num:1})+fld("fp-mi","Avisar cuando queden",p.stockMin,{num:1})+'</div>'+
    '<label class="f" for="fp-d">Descripción<textarea id="fp-d" rows="5">'+esc(p.descripcion)+'</textarea></label>'+
    '<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="fp-v" '+(p.visible?'checked':'')+'> Mostrar en la tienda</label><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="fp-a" '+(p.agotado?'checked':'')+'> Marcar como agotado</label>',
    '<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="fp-save">Guardar</button></div>',()=>{
@@ -500,7 +509,7 @@ function formProd(p){
     $("#fp-addin").addEventListener("click",()=>{const k=Math.round(n(val("fp-in")));if(k<=0)return;$("#fp-en").value=n(val("fp-en"))+k;$("#fp-in").value="";toast("Sumadas "+k+" unidades. Toque Guardar.")});
     $("#fp-save").addEventListener("click",async()=>{const b=$("#fp-save");b.disabled=true;
       try{if(foto)await api("/api/equipo/foto/"+encodeURIComponent(p.id),{method:"PUT",body:JSON.stringify({img:foto})});
-        await api("/api/equipo/producto/"+encodeURIComponent(p.id),{method:"PUT",body:JSON.stringify({nombre:val("fp-n"),modelo:val("fp-mo"),marca:val("fp-ma"),categoria:val("fp-c"),stockInicial:val("fp-si"),entradas:val("fp-en"),stockMin:val("fp-mi"),descripcion:$("#fp-d").value,visible:$("#fp-v").checked,agotado:$("#fp-a").checked})});
+        await api("/api/equipo/producto/"+encodeURIComponent(p.id),{method:"PUT",body:JSON.stringify({nombre:val("fp-n"),modelo:val("fp-mo"),marca:val("fp-ma"),categoria:val("fp-c"),tam:val("fp-t"),stockInicial:val("fp-si"),entradas:val("fp-en"),stockMin:val("fp-mi"),descripcion:$("#fp-d").value,visible:$("#fp-v").checked,agotado:$("#fp-a").checked})});
         closeSheet();toast("Producto guardado");await load()}catch(e){if(e.code!=="auth")toast(e.message);b.disabled=false}});
   });
 }

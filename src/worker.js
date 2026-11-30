@@ -19,6 +19,15 @@ const DEFAULT_CFG = {
   autoCancelDias: 3, autoGastos: true, autoAgotado: true,
 };
 const SESSION_DAYS = 30;
+// envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad)
+const TAM_N={s:"Pequeño",m:"Mediano",l:"Grande",xl:"Extra grande"};
+const TAM_KG={s:0.3,m:1,l:3,xl:6};
+const TAM_CAT={"Cables":"s","Cargadores":"s","Soportes":"s","Relojes":"s","Almacenamiento":"s","Anteojos":"s","Power banks":"s","Protectores":"s","Moto":"s","Audífonos":"m","Gaming":"m","Creadores":"m","Smart y redes":"m","Parlantes":"m","Parlantes para PC":"m","Computación":"m","Iluminación":"m"};
+const tamDe=p=>p&&TAM_N[p.tam]?p.tam:(TAM_CAT[p&&p.categoria]||"m");
+const kgTam=(t,tams)=>{const v=tams&&+tams[t];return v>0?v:TAM_KG[t]};
+const costoEnvio=(e,kg)=>{if(!e)return 0;const base=+e.c||0,extra=+e.kg||0,inc=e.inc==null||e.inc===""?1:+e.inc;if(!base&&!extra)return 0;return Math.round(base+Math.ceil(Math.max(0,kg-inc)-1e-9)*extra)};
+const envioTxt=e=>!(+e.c)&&!(+e.kg)?"gratis":"desde ₡"+Math.round(+e.c||0).toLocaleString("es-CR")+(+e.kg?" según tamaño y cantidad":"");
+
 
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -229,9 +238,9 @@ async function catalog(env) {
   const sinStock = (p) => c.autoAgotado !== false && num(p.stockInicial) + num(p.entradas) > 0 && num(p.stockInicial) + num(p.entradas) - (vendidos[p.id] || 0) <= 0;
   const prods = (await listCol(env.DB, "productos"))
     .filter((p) => p.nombre && p.visible !== false)
-    .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: precioDe(p, c), agotado: !!p.agotado || sinStock(p) }))
+    .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: precioDe(p, c), agotado: !!p.agotado || sinStock(p), tam: tamDe(p) }))
     .sort((a, b) => (a.categoria + a.nombre).localeCompare(b.categoria + b.nombre, "es"));
-  const store = { nombre: c.nombre, whatsapp: c.whatsapp, prefijo: c.prefijo || "PH", envios: c.envios, pagos: c.pagos };
+  const store = { nombre: c.nombre, whatsapp: c.whatsapp, prefijo: c.prefijo || "PH", envios: c.envios, pagos: c.pagos, tams: c.tams || null };
   return json({ store, productos: prods }, 200, { "cache-control": "public, max-age=30" });
 }
 
@@ -249,7 +258,7 @@ async function createOrder(req, env) {
     const p = prods.find((x) => x.id === String(it.id));
     const q = Math.max(1, Math.min(50, Math.floor(num(it.cantidad))));
     if (!p || p.visible === false) return json({ error: "Un producto del pedido ya no está disponible. Recargue la página." }, 409);
-    lines.push({ productoId: p.id, nombre: p.nombre, cantidad: q, precio: precioDe(p, c) });
+    lines.push({ productoId: p.id, nombre: p.nombre, cantidad: q, precio: precioDe(p, c), kg: kgTam(tamDe(p), c.tams) });
   }
   const env0 = (c.envios || []).find((e) => e.n === b.envio) || (c.envios || [])[0] || { n: "", c: 0 };
   const pago = (c.pagos || []).includes(b.pago) ? b.pago : (c.pagos || [""])[0];
@@ -267,7 +276,7 @@ async function createOrder(req, env) {
     cliente: s(b.cliente, 120), telefono: s(b.telefono, 40), direccion, ...lugarDe(codigoPostal), notas: s(b.notas, 400),
     correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.correo, 120)) ? s(b.correo, 120).toLowerCase() : (cli ? cli.usuario : ""),
     cedula: s(b.cedula, 20).replace(/[^\dA-Za-z]/g, ""), facturaNombre: s(b.facturaNombre, 120),
-    envio: env0.n, envioCosto: num(env0.c), pago, items: lines, origen: "web",
+    envio: env0.n, envioCosto: costoEnvio(env0, lines.reduce((a, l) => a + l.cantidad * l.kg, 0)), pesoKg: Math.round(lines.reduce((a, l) => a + l.cantidad * l.kg, 0) * 10) / 10, pago, items: lines, origen: "web",
     ...(cli ? { clienteId: cli.id, clienteUsuario: cli.usuario } : {}),
   };
   await putDoc(env.DB, "pedidos", newId(), pedido);
@@ -534,7 +543,7 @@ function costoTotalDe(p, c) {
   const blank = (v) => v === "" || v == null;
   return num(p.costo) + (blank(p.empaque) ? num(c.empaque) : num(p.empaque)) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros);
 }
-export { listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
+export { tamDe, kgTam, costoEnvio, listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
 
 export default {
   async scheduled(event, env, ctx) {
@@ -570,7 +579,7 @@ export default {
       if (path.startsWith("/api/admin/")) {
         if (!(await isAdmin(req, env))) return json({ error: "Sesión vencida" }, 401);
         if (path === "/api/admin/ping") return json({ ok: true });
-        if (path.startsWith("/api/admin/empleados")) { const r = await adminEquipo(req, env, path); if (r) return r; }
+        if (path.startsWith("/api/admin/empleados") || path.startsWith("/api/admin/bitacora")) { const r = await adminEquipo(req, env, path); if (r) return r; }
         if (path === "/api/admin/eventos" && req.method === "GET") return await eventosAdmin(env, url);
         if (path === "/api/admin/cabys" && req.method === "GET") return await cabys(url);
         if (path === "/api/admin/clave" && req.method === "POST") {

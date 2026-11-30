@@ -94,6 +94,7 @@ footer .wrap{padding-block:18px;display:flex;justify-content:space-between;gap:1
       <section id="envios">
         <h2>Envíos</h2>
         <p>Enviamos a todo Costa Rica. Despachamos el pedido después de confirmar el pago y le avisamos por WhatsApp cuando sale.</p>
+        <p>El costo del envío depende del <b>tamaño y la cantidad</b> de productos del pedido. Antes de enviar su pedido, el carrito le muestra el monto exacto.</p>
         <div class="tw"><table><thead><tr><th>Método</th><th>Costo</th><th>Tiempo estimado</th></tr></thead><tbody id="ship-table">
           <tr><td>Correos de Costa Rica</td><td>₡2.500</td><td>1 a 5 días hábiles según la zona</td></tr>
           <tr><td>Mensajero (GAM)</td><td>₡2.000</td><td>Se coordina el día de entrega</td></tr>
@@ -129,19 +130,10 @@ footer .wrap{padding-block:18px;display:flex;justify-content:space-between;gap:1
 
       <section id="devoluciones">
         <h2>Cambios y devoluciones</h2>
-        <h3>Derecho de retracto (si se arrepiente de la compra)</h3>
-        <p>Como su compra se hace a distancia, la Ley 7472 le permite desistir de la compra dentro de los <b>8 días</b> siguientes a la compra, sin tener que dar explicaciones. Para eso:</p>
-        <ul>
-          <li>El producto debe estar <b>sin usar</b>, completo y en su <b>empaque original</b> sin daños.</li>
-          <li>Escríbanos por WhatsApp con su número de pedido dentro de ese plazo.</li>
-          <li>El envío de vuelta corre por cuenta del cliente, salvo que el producto tenga un defecto o le hayamos enviado uno equivocado.</li>
-        </ul>
         <h3>Producto equivocado o dañado en el envío</h3>
         <p>Si le llegó un producto distinto al que pidió, o llegó dañado, avísenos en las primeras 48 horas con fotos. Se lo cambiamos sin costo y nosotros cubrimos el envío.</p>
         <h3>Reembolsos</h3>
         <p>Una vez recibido y revisado el producto, le devolvemos el dinero por SINPE Móvil o transferencia en un plazo de hasta 8 días hábiles. El costo del envío original solo se reembolsa si el error o defecto fue nuestro.</p>
-        <h3>Productos sin devolución por retracto</h3>
-        <p>Por higiene, no se aceptan devoluciones por arrepentimiento de audífonos de uso interno (dentro del oído) ni de protectores de pantalla una vez abiertos. Si tienen un defecto de fábrica, igual aplica la garantía.</p>
       </section>
 
       <section id="privacidad">
@@ -152,7 +144,6 @@ footer .wrap{padding-block:18px;display:flex;justify-content:space-between;gap:1
           <li>Nombre, teléfono, dirección de entrega y los productos de sus pedidos. Si nos da su correo y su cédula, los usamos para emitir y enviarle su factura electrónica.</li>
           <li>Si crea una cuenta: su correo y una contraseña <b>cifrada</b>. Nadie de Pegasus Hyper puede ver su contraseña.</li>
           <li>En su propio navegador guardamos su carrito y favoritos para que no los pierda. Esa información no sale de su dispositivo.</li>
-          <li><b>Estadísticas de visitas:</b> registramos qué páginas y productos se ven, las búsquedas y los clics a WhatsApp, junto con el tipo de dispositivo y la ciudad aproximada. Para distinguir una visita de otra usamos un código al azar guardado en su navegador. <b>No guardamos su dirección IP</b> ni datos que lo identifiquen, salvo que haya iniciado sesión con su cuenta. Estos registros se borran solos después de 13 meses y nos sirven solo para mejorar la tienda.</li>
         </ul>
         <h3>Para qué los usamos</h3>
         <ul><li>Para procesar, enviar y darle seguimiento a sus pedidos, atender garantías y contactarle sobre sus compras.</li><li>No vendemos ni compartimos sus datos con terceros, excepto con el servicio de envío que lleva su paquete y con el Ministerio de Hacienda y nuestro sistema de facturación, como exige la ley para emitir facturas.</li></ul>
@@ -172,7 +163,7 @@ footer .wrap{padding-block:18px;display:flex;justify-content:space-between;gap:1
 <script>
 fetch("/api/catalog").then(r=>r.ok?r.json():null).then(d=>{if(!d)return;const s=d.store,crc=v=>"₡"+Math.round(v).toLocaleString("es-CR"),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const eta=n=>/correo/i.test(n)?"1 a 5 días hábiles según la zona":/retiro/i.test(n)?"Se coordina por WhatsApp":"Se coordina el día de entrega";
-  if(s.envios&&s.envios.length)document.getElementById("ship-table").innerHTML=s.envios.map(e=>"<tr><td>"+esc(e.n)+"</td><td>"+(e.c?crc(e.c):"Gratis")+"</td><td>"+eta(e.n)+"</td></tr>").join("");
+  if(s.envios&&s.envios.length)document.getElementById("ship-table").innerHTML=s.envios.map(e=>"<tr><td>"+esc(e.n)+"</td><td>"+(!(+e.c)&&!(+e.kg)?"Gratis":crc(+e.c||0)+((+e.kg)?" hasta "+String(e.inc==null||e.inc===""?1:+e.inc).replace(".",",")+" kg, + "+crc(+e.kg)+" por kg adicional":""))+"</td><td>"+eta(e.n)+"</td></tr>").join("");
   if(s.pagos&&s.pagos.length)document.getElementById("pay-list").innerHTML=s.pagos.map(p=>"<li>"+esc(p)+"</li>").join("");
   const ph=String(s.whatsapp||"").replace(/^506/,"").replace(/(\d{4})(\d{4})/,"$1-$2");if(ph)document.querySelectorAll(".phone").forEach(e=>e.textContent=ph);
 }).catch(()=>{});

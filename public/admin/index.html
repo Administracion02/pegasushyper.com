@@ -470,7 +470,7 @@ async function boot(){
 
 /* ---------- routing ---------- */
 function route(){const h=(location.hash||"").slice(1);S.view=VIEWS.some(v=>v[0]===h)?h:"inicio"}
-window.addEventListener("hashchange",()=>{const mt=(location.hash||"").match(/^#restablecer=([0-9a-f]{48})$/);if(mt){S.rtoken=mt[1];try{history.replaceState(null,"",location.pathname)}catch(e){}S.mode="restablecer"}route();render();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{if((location.hash||"")==="#ajustes"){S.bit=null;S.emp=null}const mt=(location.hash||"").match(/^#restablecer=([0-9a-f]{48})$/);if(mt){S.rtoken=mt[1];try{history.replaceState(null,"",location.pathname)}catch(e){}S.mode="restablecer"}route();render();window.scrollTo(0,0)});
 
 /* ---------- render ---------- */
 function render(){
@@ -608,10 +608,12 @@ function vAjustes(){
    '<div class="panel"><h2>Pedidos y catálogo</h2><div class="setgrid">'+
    '<label class="setrow" for="s-wa"><span class="t">WhatsApp para pedidos</span><span class="m">Número con código de país, ej. 50688887777</span><input id="s-wa" inputmode="tel" value="'+esc(c.whatsapp||"")+'"></label>'+
    '<label class="setrow" for="s-pref"><span class="t">Prefijo de pedidos</span><span class="m">Así empieza cada número de pedido</span><input id="s-pref" value="'+esc(c.prefijo||"PH")+'"></label>'+
-   '<label class="setrow" for="s-envios" style="grid-template-columns:1fr"><span class="t">Opciones de envío</span><span class="m">Una por línea: nombre = costo</span><textarea id="s-envios" rows="4" style="grid-row:auto;grid-column:1;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font:inherit;color:var(--ink);width:100%">'+esc(envios().map(e=>e.n+" = "+e.c).join("\n"))+'</textarea></label>'+
+   '</div></div><div class="panel" style="display:grid;gap:12px" id="env-panel"><h2 style="margin:0">Envíos</h2><p class="muted" style="margin:0;font-size:13.5px">El costo de envío se calcula con el <b>peso total</b> del pedido: cada producto pesa según su tamaño, multiplicado por la cantidad. Precio base = lo que cobra hasta los kg incluidos; después se suma el precio por cada kg adicional. Use las tarifas reales de Correos o de su mensajero. Para una opción gratis, deje todo en 0.</p>'+
+   '<div id="env-list" style="display:grid;gap:10px">'+envRows()+'</div><div><button type="button" class="btn small" data-act="envAdd">+ Agregar opción</button></div>'+
+   '<b style="font-size:13.5px">Peso de cada tamaño (kg, con empaque)</b><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("tm-"+k,t,kgTam(k,S.cfg.tams),{num:1})).join("")+'</div><p class="muted" style="margin:0;font-size:12.5px">El tamaño de cada producto se escoge en el producto. Si no tiene, se toma uno según su categoría.</p></div><div class="panel"><div class="setgrid">'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
    '</div></div><div><button class="btn primary" data-act="saveCfg">Guardar ajustes</button></div>'+
-   vEquipo()+vSeguridad()+vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
+   vEquipo()+vMovimientos()+vSeguridad()+vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
    '<div class="panel" style="display:grid;gap:10px;border-color:var(--bad-bg)"><h2 style="margin:0">Empezar el catálogo de cero</h2><p class="muted" style="margin:0">Borra todos los productos ('+S.productos.length+') y sus fotos subidas. Sus pedidos, ventas, clientes y ajustes no se tocan. Antes de borrar se descarga un respaldo automáticamente.</p><div><button class="btn danger" data-act="borrarTodo"'+(S.productos.length?'':' disabled')+'>Borrar todos los productos</button></div></div>';
 }
 
@@ -1082,6 +1084,42 @@ async function bindEquipo(m){
   if(S.emp==null){try{const r=await api("/api/admin/empleados");S.emp=r.empleados;if(S.view==="ajustes"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
 }
 
+/* envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad) */
+const TAM_N={s:"Pequeño",m:"Mediano",l:"Grande",xl:"Extra grande"};
+const TAM_KG={s:0.3,m:1,l:3,xl:6};
+const TAM_CAT={"Cables":"s","Cargadores":"s","Soportes":"s","Relojes":"s","Almacenamiento":"s","Anteojos":"s","Power banks":"s","Protectores":"s","Moto":"s","Audífonos":"m","Gaming":"m","Creadores":"m","Smart y redes":"m","Parlantes":"m","Parlantes para PC":"m","Computación":"m","Iluminación":"m"};
+const tamDe=p=>p&&TAM_N[p.tam]?p.tam:(TAM_CAT[p&&p.categoria]||"m");
+const kgTam=(t,tams)=>{const v=tams&&+tams[t];return v>0?v:TAM_KG[t]};
+const costoEnvio=(e,kg)=>{if(!e)return 0;const base=+e.c||0,extra=+e.kg||0,inc=e.inc==null||e.inc===""?1:+e.inc;if(!base&&!extra)return 0;return Math.round(base+Math.ceil(Math.max(0,kg-inc)-1e-9)*extra)};
+const envioTxt=e=>!(+e.c)&&!(+e.kg)?"gratis":"desde ₡"+Math.round(+e.c||0).toLocaleString("es-CR")+(+e.kg?" según tamaño y cantidad":"");
+const kgItems=items=>Math.round((items||[]).reduce((a,i)=>{const pr=S.productos.find(x=>x.id===i.productoId);return a+n(i.cantidad)*kgTam(tamDe(pr||{}),S.cfg.tams)},0)*10)/10;
+function envRows(){return envios().map((e,i)=>envRow(e,i)).join("")}
+function envRow(e,i){return '<div class="fields env-row" style="grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr)) auto;align-items:end">'+fld("en-n"+i,"Opción",e.n)+fld("en-c"+i,"Precio base (₡)",e.c,{num:1})+fld("en-i"+i,"Kg incluidos",e.inc==null?1:e.inc,{num:1})+fld("en-k"+i,"₡ por kg adicional",e.kg||0,{num:1})+'<button type="button" class="iconbtn" data-env-rm aria-label="Quitar opción">✕</button></div>'}
+function leerEnvios(){return [...document.querySelectorAll(".env-row")].map(r=>{const g=k=>r.querySelector('[id^="en-'+k+'"]').value;return{n:g("n").trim(),c:n(g("c")),inc:n(g("i")),kg:n(g("k"))}}).filter(e=>e.n)}
+function leerTams(){const t={};Object.keys(TAM_N).forEach(k=>{const v=n(val("tm-"+k));if(v>0)t[k]=v});return t}
+/* ---------- movimientos del equipo (bitácora) ---------- */
+const CAMPO_N={nombre:"Título",modelo:"Modelo",marca:"Marca",categoria:"Categoría",descripcion:"Descripción",visible:"Se muestra en la tienda",agotado:"Agotado",stockInicial:"Stock inicial",entradas:"Entradas",stockMin:"Avisar cuando queden",conexiones:"Conexión",tam:"Tamaño para envío",estado:"Estado",guia:"Número de guía",notas:"Notas",telefono:"Teléfono",direccion:"Dirección exacta",codigoPostal:"Código postal",provincia:"Provincia",canton:"Cantón",distrito:"Distrito",inversion:"Inversión",ingresos:"Ingresos",ventas:"Ventas",mensajes:"Mensajes",alcance:"Alcance",plataforma:"Plataforma",inicio:"Inicio",fin:"Fin",producto:"Producto",fotoSubida:"Foto subida",cliente:"Cliente",items:"Productos",envio:"Envío",envioCosto:"Costo de envío",pago:"Pago"};
+const valTxt=v=>{const t=String(v==null?"":v).replace(/^"|"$/g,"");return t===""||t==="null"?"(vacío)":t==="true"?"Sí":t==="false"?"No":EST[t]?EST[t][0]:t};
+function vMovimientos(){
+  const L=S.bit,emps=S.emp||[];
+  const filtro='<select id="bit-emp" class="search" style="max-width:240px"><option value="">Todos los empleados</option>'+emps.map(e=>'<option value="'+esc(e.id)+'"'+(S.bitEmp===e.id?' selected':'')+'>'+esc(e.nombre)+'</option>').join("")+'</select>';
+  return '<div class="panel" style="display:grid;gap:12px" id="bit-panel"><div class="head" style="margin:0"><h2 style="margin:0">Movimientos del equipo</h2>'+filtro+'</div><p class="muted" style="margin:0;font-size:13.5px">Todo lo que cada empleado cambia queda aquí con la fecha, la hora y lo que había antes. Si algo se cambió mal o a propósito, toque <b>Deshacer</b> y vuelve a quedar como estaba.</p>'+
+   (L==null?'<p class="muted" style="margin:0">Cargando…</p>':!L.length?'<p class="muted" style="margin:0">Todavía no hay movimientos.</p>':'<div class="list">'+L.map(m=>'<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:start"><span class="t" style="font-weight:500"><b>'+esc(m.empleado)+'</b> · '+esc(m.accion)+(m.nombre?': <b>'+esc(m.nombre)+'</b>':'')+(m.restaurado?' <span class="pill neutral">Deshecho</span>':'')+'</span>'+(m.restaurable&&m.empleadoId!=="duena"?'<button class="btn small" data-undo="'+esc(m.id)+'">Deshacer</button>':'<span></span>')+
+     '<span class="m" style="grid-column:1/-1">'+new Date(m.ts).toLocaleString("es-CR",{dateStyle:"short",timeStyle:"short"})+((m.cambios||[]).length?'<br>'+m.cambios.map(c=>esc(CAMPO_N[c.campo]||c.campo)+': '+esc(c.campo==="tam"?(TAM_N[String(c.antes).replace(/"/g,"")]||"(vacío)"):valTxt(c.antes))+' → '+esc(c.campo==="tam"?(TAM_N[String(c.despues).replace(/"/g,"")]||"(vacío)"):valTxt(c.despues))).join("<br>"):'')+'</span></div>').join("")+'</div>'+(L.length%60===0&&L.length?'<div><button class="btn small" data-act="bitMas">Ver más</button></div>':''))+'</div>';
+}
+async function cargarBit(mas){
+  const q="/api/admin/bitacora?limite=60"+(S.bitEmp?"&empleado="+encodeURIComponent(S.bitEmp):"")+(mas&&S.bit&&S.bit.length?"&antes="+encodeURIComponent(S.bit[S.bit.length-1].id):"");
+  try{const r=await api(q);S.bit=mas?(S.bit||[]).concat(r.movimientos):r.movimientos;if(S.view==="ajustes"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}
+}
+function bindMovimientos(m){
+  const f=m.querySelector("#bit-emp");if(!f)return;
+  f.addEventListener("change",()=>{S.bitEmp=f.value;S.bit=null;render();cargarBit()});
+  m.querySelectorAll("[data-undo]").forEach(b=>b.addEventListener("click",async()=>{if(!b.dataset.a){b.dataset.a=1;b.textContent="Toque otra vez para deshacer";return}b.disabled=true;
+    try{await api("/api/admin/bitacora/"+encodeURIComponent(b.dataset.undo)+"/restaurar",{method:"POST"});toast("Listo: quedó como estaba antes");S.bit=null;await reload();cargarBit()}catch(e){if(e.code!=="auth")toast(e.message);b.disabled=false}}));
+  const mas=m.querySelector('[data-act="bitMas"]');if(mas)mas.addEventListener("click",()=>cargarBit(true));
+  if(S.bit==null)cargarBit();
+}
+
 /* ---------- sheets (forms) ---------- */
 function openSheet(title,body,foot,onMount){
   $("#sheet-root").innerHTML='<div class="scrim" data-close="1"><div class="sheet" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="sheet-h"><h2>'+esc(title)+'</h2><button class="iconbtn" data-close="1" aria-label="Cerrar">✕</button></div><div class="sheet-b">'+body+'</div><div class="sheet-f">'+foot+'</div></div></div>';
@@ -1111,7 +1149,7 @@ function fotoSrc(p){return p.fotoSubida?"/api/foto/"+encodeURIComponent(p.id)+"?
 function resizeImg(file,max){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",0.85))};im.src=r.result};r.readAsDataURL(file)})}
 function formProducto(p){
   p=p||{nombre:"",modelo:"",categoria:"",proveedor:"",costo:"",empaque:"",envio:"",otros:"",precio:"",competencia:"",stockInicial:"",entradas:0,stockMin:3};
-  const body='<div class="fields">'+fld("p-nombre","Título",p.nombre,{wide:1,ph:"Ej. Audífonos inalámbricos Joyroom JR-FN3"})+fld("p-modelo","Modelo",p.modelo,{ph:"Ej. JR-FN3"})+fld("p-categoria","Categoría",p.categoria,{ph:"Audio, Cargadores…"})+fld("p-proveedor","Proveedor",p.proveedor)+'<div class="f wide" style="display:grid;gap:5px">Código CABYS <span class="hint">para la factura · si lo deja vacío usa el de la categoría</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="p-cabys" class="muted" style="font-size:13.5px;font-weight:500">'+(p.cabys&&p.cabys.codigo?cabysTxt(p.cabys):(cabysDe(p)?'De la categoría: '+cabysTxt(cabysDe(p)):'Sin código'))+'</span><button type="button" class="btn small" id="p-cabys-b">Buscar</button>'+(p.cabys&&p.cabys.codigo?'<button type="button" class="btn small" id="p-cabys-x">Usar el de la categoría</button>':'')+'</div></div>'+
+  const body='<div class="fields">'+fld("p-nombre","Título",p.nombre,{wide:1,ph:"Ej. Audífonos inalámbricos Joyroom JR-FN3"})+fld("p-modelo","Modelo",p.modelo,{ph:"Ej. JR-FN3"})+fld("p-categoria","Categoría",p.categoria,{ph:"Audio, Cargadores…"})+fld("p-proveedor","Proveedor",p.proveedor)+sel("p-tam","Tamaño para envío",Object.entries(TAM_N).map(([k,t])=>[k,t+" · "+String(kgTam(k,S.cfg.tams)).replace(".",",")+" kg"]),tamDe(p))+'<div class="f wide" style="display:grid;gap:5px">Código CABYS <span class="hint">para la factura · si lo deja vacío usa el de la categoría</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="p-cabys" class="muted" style="font-size:13.5px;font-weight:500">'+(p.cabys&&p.cabys.codigo?cabysTxt(p.cabys):(cabysDe(p)?'De la categoría: '+cabysTxt(cabysDe(p)):'Sin código'))+'</span><button type="button" class="btn small" id="p-cabys-b">Buscar</button>'+(p.cabys&&p.cabys.codigo?'<button type="button" class="btn small" id="p-cabys-x">Usar el de la categoría</button>':'')+'</div></div>'+
    fld("p-costo","Costo del proveedor (₡)",p.costo,{num:1})+fld("p-empaque","Empaque (₡)",p.empaque,{num:1,ph:String(S.cfg.empaque)})+fld("p-envio","Envío que paga usted (₡)",p.envio,{num:1,ph:String(S.cfg.envio)})+fld("p-otros","Otros costos (₡)",p.otros,{num:1,ph:"0"})+'</div>'+
    '<div class="calc" id="p-calc"></div>'+
    '<div class="fields">'+fld("p-precio","Su precio de venta (₡)",p.precio,{num:1,hint:"vacío = usa el sugerido"})+fld("p-competencia","Precio de la competencia (₡)",p.competencia,{num:1,ph:"Opcional"})+'</div>'+
@@ -1125,7 +1163,7 @@ function formProducto(p){
   const foot=(p.id?delButton()+'<button class="btn" data-copy="1">Copiar para WhatsApp</button>':'')+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="p-save">Guardar</button></div>';
   let cabysSel=p.cabys&&p.cabys.codigo?p.cabys:null;
   openSheet(p.id?"Editar producto":"Nuevo producto",body,foot,()=>{
-    const read=()=>({nombre:val("p-nombre"),categoria:val("p-categoria"),proveedor:val("p-proveedor"),costo:n(val("p-costo")),empaque:val("p-empaque")===""?"":n(val("p-empaque")),envio:val("p-envio")===""?"":n(val("p-envio")),otros:n(val("p-otros")),precio:val("p-precio")===""?"":n(val("p-precio")),competencia:val("p-competencia")===""?"":n(val("p-competencia")),stockInicial:n(val("p-stockInicial")),entradas:n(val("p-entradas")),stockMin:n(val("p-stockMin")),modelo:val("p-modelo"),cabys:cabysSel,descripcion:($("#p-desc").value||"").trim(),conexiones:readConn(),visible:$("#p-vis").checked,agotado:$("#p-ago").checked});
+    const read=()=>({nombre:val("p-nombre"),categoria:val("p-categoria"),proveedor:val("p-proveedor"),costo:n(val("p-costo")),empaque:val("p-empaque")===""?"":n(val("p-empaque")),envio:val("p-envio")===""?"":n(val("p-envio")),otros:n(val("p-otros")),precio:val("p-precio")===""?"":n(val("p-precio")),competencia:val("p-competencia")===""?"":n(val("p-competencia")),stockInicial:n(val("p-stockInicial")),entradas:n(val("p-entradas")),stockMin:n(val("p-stockMin")),modelo:val("p-modelo"),tam:val("p-tam"),cabys:cabysSel,descripcion:($("#p-desc").value||"").trim(),conexiones:readConn(),visible:$("#p-vis").checked,agotado:$("#p-ago").checked});
     let newFoto=null;
     $("#p-cabys-b").addEventListener("click",()=>buscarCabys(({"Audífonos":"audifonos","Cables":"cable","Cargadores":"cargador","Parlantes":"parlante","Relojes":"reloj inteligente","Soportes":"soporte"}[val("p-categoria")]||val("p-nombre").split(" ")[0].toLowerCase()),c=>{cabysSel=c;$("#p-cabys").innerHTML=cabysTxt(c)}));
     const cx=$("#p-cabys-x");if(cx)cx.addEventListener("click",()=>{cabysSel=null;const c=(S.cfg.cabysCat||{})[val("p-categoria")];$("#p-cabys").innerHTML=c?'De la categoría: '+cabysTxt(c):'Sin código';cx.remove()});
@@ -1303,7 +1341,10 @@ function formPedido(p,prefill){
     bindLugar("o");
     document.querySelectorAll("#pi-list .pi-row").forEach(wire);
     $("#pi-add").addEventListener("click",()=>{const k=nextK++;const w=document.createElement("div");w.innerHTML=row({productoId:"",cantidad:1,precio:""},k);const r=w.firstChild;$("#pi-list").appendChild(r);wire(r);document.getElementById("pi-p"+k).focus()});
-    $("#o-env").addEventListener("change",()=>{const e=envios().find(x=>x.n===val("o-env"));if(e)$("#o-envc").value=e.c;upd()});
+    // el costo de envío se recalcula con el peso de los productos; se puede cambiar a mano
+    const recalcEnv=()=>{const e=envios().find(x=>x.n===val("o-env"));if(e)$("#o-envc").value=costoEnvio(e,kgItems(read().items))};
+    $("#o-env").addEventListener("change",()=>{recalcEnv();upd()});
+    $("#pi-list").addEventListener("change",()=>{recalcEnv();upd()});$("#pi-list").addEventListener("input",e=>{if(/^pi-q/.test(e.target.id)){recalcEnv();upd()}});
     document.querySelectorAll("#sheet-root .fields > label input").forEach(i=>i.addEventListener("input",upd));
     upd();
     $("#o-save").addEventListener("click",async()=>{const d=read();if(!d.items.length){toast("Agregue al menos un producto.");return}if(!d.cliente){toast("Escriba el nombre del cliente.");$("#o-cli").focus();return}
@@ -1997,14 +2038,15 @@ function bindView(){
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
-  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);bindSeguridad(m);bindEquipo(m);}
+  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);bindSeguridad(m);bindEquipo(m);bindMovimientos(m);}
   if(S.view==="operar"){bindOperar(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
+    else if(a==="envAdd"){const w=document.createElement("div");w.innerHTML=envRow({n:"",c:0,inc:1,kg:0},Date.now());$("#env-list").appendChild(w.firstChild)}
     else if(a==="newVenta")formVenta(); else if(a==="borrarTodo")formBorrarTodo(); else if(a==="logout"){fetch("/api/logout",{method:"POST"}).finally(()=>{location.href="/"})} else if(a==="exportar"){const data={cfg:S.cfg};COLS.forEach(c=>data[c]=S[c]);const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+today()+".json";document.body.appendChild(l);l.click();l.remove();saveCfg({...S.cfg,ultimoRespaldo:today()});setTimeout(()=>URL.revokeObjectURL(u),2000)} else if(a==="goImport"){location.hash="#ajustes"} else if(a==="goPedidos"){location.hash="#pedidos"} else if(a==="newProd")formProducto(); else if(a==="newCamp")formCamp(); else if(a==="newGasto")formGasto();
     else if(a==="saveCfg"){const pc=id=>n(val(id))/100;const c={...S.cfg,nombre:val("s-nombre")||"Pegasus Hyper",iva:val("s-iva")==="si",ivaTasa:pc("s-ivaTasa"),margen:pc("s-margen"),margenMin:pc("s-margenMin"),publicidad:pc("s-publicidad"),comision:pc("s-comision"),fijos:pc("s-fijos"),empaque:n(val("s-empaque")),envio:n(val("s-envio")),redondeo:n(val("s-redondeo"))||1,roas:n(val("s-roas"))||1,whatsapp:val("s-wa").replace(/[^\d]/g,""),prefijo:(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH",
-      envios:(document.getElementById("s-envios").value||"").split("\n").map(l=>{const [a,b]=l.split("=");return{n:(a||"").trim(),c:parseCRC(b||"0")}}).filter(e=>e.n),pagos:val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean)};
+      envios:leerEnvios(),tams:leerTams(),pagos:val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean)};
       if(c.margen+c.publicidad+c.comision+c.fijos>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
       saveCfg(c);toast("Ajustes guardados")}}));
   m.querySelectorAll("[data-edit-prod]").forEach(b=>b.addEventListener("click",()=>formProducto(S.productos.find(p=>p.id===b.dataset.editProd))));
@@ -2015,6 +2057,7 @@ function bindView(){
   const q=$("#q");if(q)q.addEventListener("input",()=>{S.q=q.value;const pos=q.selectionStart;render();const nq=$("#q");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}});
 }
 document.addEventListener("click",e=>{const c=e.target.closest(".sheet-f [data-close]");if(c)closeSheet()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-env-rm]");if(b)b.closest(".env-row").remove()});
 
 boot();
 })();
