@@ -392,6 +392,12 @@ async function recuperar(req, env, path, url) {
   let b = {}; try { b = await req.json(); } catch {}
   const espera = () => new Promise((r) => setTimeout(r, 1200));
   const entrar = async () => json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
+  if (path === "/api/recuperar/inicio") {
+    // ¿la cuenta es la del panel o la de un cliente? decide qué opciones ver
+    const u = normUser(b.usuario).replace(/\s+/g, "");
+    const esAdmin = new Set([normUser(env.ADMIN_USER || "admin"), "admin", "administracionpegasushyper"]).has(u);
+    return json({ tipo: esAdmin ? "admin" : "cliente" });
+  }
   if (path === "/api/recuperar/codigo") {
     const rc = await getDoc(env.DB, "sistema", "recuperacion");
     const codigo = String(b.codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(.{5})(?=.)/g, "$1-");
