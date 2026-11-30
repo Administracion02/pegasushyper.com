@@ -644,9 +644,16 @@ function opAreas(){
    {k:"fe",t:"Factura electrónica",r:"Cada venta pagada lleva factura. Mientras no esté conectada la automática, se hace en Tico Factura con el botón “Copiar para Tico Factura” del pedido.",go:["ajustes","Ajustes"],tasks:[
      {id:"cabys",a:vis.length>0&&sinCab===0,t:"Asignar código CABYS a todas las categorías",h:sinCab?sinCab+" productos sin código":"Todos tienen código"},
      {id:"cabysenv",a:!!(cc.__envio&&cc.__envio.codigo),t:"Asignar el código CABYS del envío"},
-     {id:"almendro",m:1,t:"Crear cuenta en Almendro (plan gratis) y preguntar si su plan le envía la factura al correo del cliente"},
-     {id:"token",m:1,t:"Guardar el token de la API como secreto en Cloudflare y avisarle a Claude para conectarlo"},
      {id:"factpend",a:f.inscrita&&factPend===0,t:"Tener al día las facturas de los pedidos pagados",h:f.inscrita?(factPend?factPend+" pendientes":"Al día"):"Se activa cuando esté inscrita"}]},
+   {k:"api",t:"Almendro y la API",r:"Almendro es el sistema que firma y envía sus facturas a Hacienda. Con la API, la tienda factura sola cada pedido que usted marque como pagado. Necesita estar inscrita en Hacienda primero.",go:["ajustes","Ajustes"],tasks:[
+     {id:"alm-cuenta",m:1,t:"Crear su cuenta en fe.almendro.cr con el plan Gratis (10 facturas al mes, incluye API y pruebas)"},
+     {id:"alm-correo",m:1,t:"Preguntar por WhatsApp a Almendro (8862 0662) si el plan Emprendedor le envía el PDF y el XML al correo del cliente, o si hace falta el plan Pyme"},
+     {id:"alm-llave",m:1,t:"Subir a Almendro su llave criptográfica (archivo .p12), su PIN y el usuario y contraseña de Hacienda"},
+     {id:"alm-prov",a:/almendro/i.test(f.proveedor||""),t:"Anotar “Almendro” como proveedor en Ajustes → Factura electrónica"},
+     {id:"alm-token",m:1,t:"Generar el token de la API en Almendro (Configuración → Token API). Se muestra una sola vez: cópielo de inmediato"},
+     {id:"alm-secreto",m:1,t:"Guardar el token en Cloudflare como secreto ALMENDRO_TOKEN (Workers → pegasushyper-com → Settings → Variables and Secrets). No lo mande por chat"},
+     {id:"alm-claude",m:1,t:"Avisarle a Claude para conectar la factura automática y probarla en el ambiente de pruebas"},
+     {id:"alm-plan",m:1,t:"Cuando las pruebas salgan bien, pasar al plan pagado que necesite (Emprendedor $36/año o Pyme $96/año)"}]},
    {k:"cobro",t:"Cobros",r:"Tenga claro cómo le pagan y separe la plata del negocio de la personal desde el primer día.",go:["ajustes","Ajustes"],tasks:[
      {id:"wa",a:!!S.cfg.whatsapp,t:"Configurar el WhatsApp que recibe los pedidos"},
      {id:"pagos",a:(S.cfg.pagos||[]).length>0,t:"Definir las formas de pago que acepta"},
