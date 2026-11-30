@@ -4,6 +4,10 @@
 // La contraseña vive solo en el secreto ADMIN_PASSWORD de Cloudflare.
 
 import { informePDF, enviarInforme, informeMensual } from "./informe.js";
+import { CR } from "./cr.js";
+// código postal → { provincia, canton, distrito }
+const LUGAR = {};
+for (const [prov, cants] of CR) for (const [cant, dists] of cants) for (const [cp, dist] of dists) LUGAR[cp] = { provincia: prov, canton: cant, distrito: dist };
 
 const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores"];
 const DEFAULT_CFG = {
@@ -145,10 +149,11 @@ async function currentCustomer(req, env) {
   return c ? { id, ...c } : null;
 }
 const custCookie = (v, maxAge) => `ph_c=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
-const publicCustomer = (c) => ({ usuario: c.usuario, nombre: c.nombre || "", telefono: c.telefono || "", direccion: c.direccion || "", codigoPostal: c.codigoPostal || "" });
+const publicCustomer = (c) => ({ usuario: c.usuario, nombre: c.nombre || "", telefono: c.telefono || "", direccion: c.direccion || "", codigoPostal: c.codigoPostal || "", provincia: c.provincia || "", canton: c.canton || "", distrito: c.distrito || "" });
 // código postal de Costa Rica: 5 dígitos
 const cpDe = (v) => String(v ?? "").replace(/\D/g, "").slice(0, 5);
-const cpOk = (v) => /^\d{5}$/.test(cpDe(v));
+const cpOk = (v) => !!LUGAR[cpDe(v)];
+const lugarDe = (v) => ({ codigoPostal: cpDe(v), ...LUGAR[cpDe(v)] });
 
 async function cuenta(req, env, path) {
   const db = env.DB;
@@ -161,13 +166,14 @@ async function cuenta(req, env, path) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usuario)) return json({ error: "Escriba un correo válido como usuario." }, 400);
     if (String(b.password || "").length < 8) return json({ error: "La contraseña debe tener al menos 8 caracteres." }, 400);
     if (!s(b.nombre, 120)) return json({ error: "Escriba su nombre." }, 400);
-    if (!cpOk(b.codigoPostal)) return json({ error: "Escriba su código postal (5 números)." }, 400);
+    if (!cpOk(b.codigoPostal)) return json({ error: "Escoja su provincia, cantón y distrito." }, 400);
+    if (!s(b.direccion, 400)) return json({ error: "Escriba su dirección exacta." }, 400);
     if (!b.acepta) return json({ error: "Debe aceptar el uso de sus datos para crear la cuenta." }, 400);
     const id = await clienteId(usuario);
     if (await getDoc(db, "clientes", id)) return json({ error: "Ya existe una cuenta con ese correo. Inicie sesión." }, 409);
     const { hash, salt } = await hashPassword(String(b.password));
     const now = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
-    const c = { usuario, nombre: s(b.nombre, 120), telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), codigoPostal: cpDe(b.codigoPostal), hash, salt, creado: now, acepta: now };
+    const c = { usuario, nombre: s(b.nombre, 120), telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), ...lugarDe(b.codigoPostal), hash, salt, creado: now, acepta: now };
     await putDoc(db, "clientes", id, c);
     return json({ ok: true, cliente: publicCustomer(c) }, 200, { "set-cookie": custCookie(await custSession(env, id), 60 * 86400) });
   }
@@ -193,8 +199,9 @@ async function cuenta(req, env, path) {
   }
   if (path === "/api/cuenta" && req.method === "PUT") {
     const { id, ...rest } = c;
-    if (!cpOk(b.codigoPostal)) return json({ error: "Escriba su código postal (5 números)." }, 400);
-    const upd = { ...rest, nombre: s(b.nombre, 120) || rest.nombre, telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), codigoPostal: cpDe(b.codigoPostal) };
+    if (!cpOk(b.codigoPostal)) return json({ error: "Escoja su provincia, cantón y distrito." }, 400);
+    if (!s(b.direccion, 400)) return json({ error: "Escriba su dirección exacta." }, 400);
+    const upd = { ...rest, nombre: s(b.nombre, 120) || rest.nombre, telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), ...lugarDe(b.codigoPostal) };
     if (b.password) {
       if (String(b.password).length < 8) return json({ error: "La contraseña debe tener al menos 8 caracteres." }, 400);
       Object.assign(upd, await hashPassword(String(b.password)));
@@ -247,11 +254,13 @@ async function createOrder(req, env) {
   // solo compran clientes registrados
   if (!cli) return json({ error: "Para comprar debe ingresar o crear su cuenta.", cuenta: true }, 401);
   const codigoPostal = cpDe(b.codigoPostal || cli.codigoPostal);
-  if (!cpOk(codigoPostal)) return json({ error: "Falta el código postal (5 números)." }, 400);
+  if (!cpOk(codigoPostal)) return json({ error: "Escoja la provincia, el cantón y el distrito de entrega." }, 400);
+  const direccion = s(b.direccion, 400) || s(cli.direccion, 400);
+  if (!direccion) return json({ error: "Escriba la dirección exacta de entrega." }, 400);
   const now = new Date(Date.now() - 6 * 3600e3); // Costa Rica (UTC-6)
   const pedido = {
     codigo, fecha: now.toISOString().slice(0, 10), estado: "nuevo", canal: "Catálogo",
-    cliente: s(b.cliente, 120), telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), codigoPostal, notas: s(b.notas, 400),
+    cliente: s(b.cliente, 120), telefono: s(b.telefono, 40), direccion, ...lugarDe(codigoPostal), notas: s(b.notas, 400),
     correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.correo, 120)) ? s(b.correo, 120).toLowerCase() : (cli ? cli.usuario : ""),
     cedula: s(b.cedula, 20).replace(/[^\dA-Za-z]/g, ""), facturaNombre: s(b.facturaNombre, 120),
     envio: env0.n, envioCosto: num(env0.c), pago, items: lines, origen: "web",
