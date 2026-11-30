@@ -309,7 +309,7 @@ const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"]
 const PLATAFORMAS=["Facebook/Instagram","Instagram","Facebook","TikTok","WhatsApp","Google","Influencer","Volantes","Otro"];
 const CATG=["Internet y teléfono","Transporte y envíos","Empaque","Alquiler","Sueldos y comisiones","Herramientas digitales","Impuestos y trámites","Otros"];
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
-const DEFAULT_CFG={nombre:"Pegasus Hyper",iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
+const DEFAULT_CFG={nombre:"Pegasus Hyper",fijos:0,ventasMes:0,fijosLista:[{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0},{n:"Dominio pegasushyper.com",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
 const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],proveedores:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
 let readOnly=false;
@@ -331,16 +331,16 @@ function toast(msg){const r=$("#toast-root");r.innerHTML='<div class="toast" rol
 function calcProducto(p,cfg=S.cfg){
   const costo=n(p.costo), emp=p.empaque===""||p.empaque==null?cfg.empaque:n(p.empaque), env=p.envio===""||p.envio==null?cfg.envio:n(p.envio), otros=n(p.otros);
   const costoTotal=costo+emp+env+otros;
-  const den=1-cfg.margen-cfg.publicidad-cfg.comision;
+  const fij=n(cfg.fijos);const den=1-cfg.margen-cfg.publicidad-cfg.comision-fij;
   const sugSinIva=den>0?costoTotal/den:0;
   const red=cfg.redondeo>0?cfg.redondeo:1;
   const sugerido=Math.ceil(sugSinIva*(cfg.iva?1+cfg.ivaTasa:1)/red)*red;
   const precio=n(p.precio)>0?n(p.precio):sugerido;
   const iva=cfg.iva?precio-precio/(1+cfg.ivaTasa):0;
-  const neto=precio-iva, com=neto*cfg.comision, pub=neto*cfg.publicidad;
-  const util=neto-com-pub-costoTotal, margen=neto?util/neto:0;
+  const neto=precio-iva, com=neto*cfg.comision, pub=neto*cfg.publicidad, fijo=neto*fij;
+  const util=neto-com-pub-fijo-costoTotal, margen=neto?util/neto:0;
   const estado=margen>=cfg.margen-1e-4?"good":margen>=cfg.margenMin?"warn":"bad";
-  return{costoTotal,sugerido,precio,iva,neto,com,pub,util,margen,markup:costoTotal?(neto-costoTotal)/costoTotal:0,estado,usaSugerido:!(n(p.precio)>0)};
+  return{costoTotal,sugerido,precio,iva,neto,com,pub,fijo,util,margen,markup:costoTotal?(neto-costoTotal)/costoTotal:0,estado,usaSugerido:!(n(p.precio)>0)};
 }
 const ESTADO={good:["Rentable","good"],warn:["Margen bajo","warn"],bad:["No rentable","bad"]};
 function calcVenta(v,cfg=S.cfg){
@@ -488,7 +488,7 @@ function vInicio(){
 
 function splitBar(c){
   const tot=Math.max(c.precio,1);
-  const seg=[["c-costo",c.costoTotal],["c-com",c.com],["c-pub",c.pub],["c-iva",c.iva],[c.util<0?"c-loss":"c-util",Math.abs(c.util)]];
+  const seg=[["c-costo",c.costoTotal],["c-com",c.com],["c-pub",c.pub+(c.fijo||0)],["c-iva",c.iva],[c.util<0?"c-loss":"c-util",Math.abs(c.util)]];
   const sum=seg.reduce((a,s)=>a+s[1],0)||1;
   return '<div class="split" aria-hidden="true">'+seg.map(s=>s[1]>0?'<i class="'+s[0]+'" style="width:'+(s[1]/sum*100)+'%"></i>':"").join("")+'</div>';
 }
@@ -552,12 +552,14 @@ function vAjustes(){
    row("s-margen","Utilidad neta objetivo (%)","Lo que quiere que le quede limpio de cada venta",(c.margen*100).toFixed(1))+
    row("s-margenMin","Margen mínimo aceptable (%)","Por debajo de esto el producto sale como no rentable",(c.margenMin*100).toFixed(1))+
    row("s-publicidad","Reserva para publicidad (%)","Parte de cada venta que guarda para anuncios",(c.publicidad*100).toFixed(1))+
+   row("s-fijos","Gastos fijos del negocio (%)","Parte de cada venta para pagar factura electrónica, contador y otros gastos del mes",(n(c.fijos)*100).toFixed(1))+
    row("s-comision","Comisión de tarjeta o link (%)","Lo que le cobra el banco o la plataforma. SINPE no cobra",(c.comision*100).toFixed(1))+
    row("s-empaque","Empaque por pedido (₡)","Bolsa, caja, burbuja",c.empaque)+
    row("s-envio","Envío que paga usted (₡)","0 si el cliente paga el envío",c.envio)+
    row("s-redondeo","Redondear precios a (₡)","500 convierte ₡12.340 en ₡12.500",c.redondeo)+
    row("s-roas","Retorno mínimo de anuncios (x)","Ventas por cada ₡1 invertido para escalar un anuncio",c.roas)+
    '</div></div>'+
+   vFijos()+
    '<div class="panel"><h2>Pedidos y catálogo</h2><div class="setgrid">'+
    '<label class="setrow" for="s-wa"><span class="t">WhatsApp para pedidos</span><span class="m">Número con código de país, ej. 50688887777</span><input id="s-wa" inputmode="tel" value="'+esc(c.whatsapp||"")+'"></label>'+
    '<label class="setrow" for="s-pref"><span class="t">Prefijo de pedidos</span><span class="m">Así empieza cada número de pedido</span><input id="s-pref" value="'+esc(c.prefijo||"PH")+'"></label>'+
@@ -719,6 +721,30 @@ function formBorrarTodo(){
         closeSheet();toast("Listo: se borraron "+ids.length+" productos");await reload()}catch(e){if(e.code!=="auth"){toast("Se cortó a medio camino. Toque otra vez para terminar.");go.disabled=false;go.textContent="Reintentar";await reload()}}});
   });
 }
+function fijosCalc(lista,ventas){const tot=lista.reduce((a,x)=>a+n(x.c),0);return{tot,pct:ventas>0?tot/ventas:0}}
+function vFijos(){
+  const c=S.cfg,lista=(c.fijosLista&&c.fijosLista.length?c.fijosLista:DEFAULT_CFG.fijosLista),ventas=n(c.ventasMes);
+  const meses=[...new Set(S.gastos.map(g=>mkey(g.fecha)))].sort().slice(-3);
+  const prom=meses.length?S.gastos.filter(g=>meses.includes(mkey(g.fecha))).reduce((a,g)=>a+n(g.monto),0)/meses.length:0;
+  const ventasReal=(()=>{const ms=[...new Set(S.ventas.map(v=>mkey(v.fecha)))].sort().slice(-3);return ms.length?S.ventas.filter(v=>ms.includes(mkey(v.fecha))).reduce((a,v)=>a+calcVenta(v).total,0)/ms.length:0})();
+  return '<div class="panel" style="display:grid;gap:12px" id="fijos-panel"><h2 style="margin:0">Calcular el porcentaje de gastos fijos</h2>'+
+   '<p class="muted" style="margin:0;font-size:13.5px">Anote lo que paga cada mes para operar, aunque no venda. El panel lo reparte entre las ventas que espera hacer y le da el porcentaje que se suma al precio de cada producto.</p>'+
+   '<label class="f" for="fj-lista">Gastos del mes <span class="hint">uno por línea: nombre = monto en colones</span><textarea id="fj-lista" rows="5">'+esc(lista.map(x=>x.n+" = "+n(x.c)).join("\n"))+'</textarea></label>'+
+   '<label class="f" for="fj-ventas">Ventas que espera hacer al mes (₡) <span class="hint">'+(ventasReal?'sus ventas reales promedian '+crc(ventasReal)+' al mes':'póngase una meta realista')+'</span><input id="fj-ventas" inputmode="decimal" value="'+(ventas||"")+'" placeholder="Ej. 400000"></label>'+
+   (prom?'<p class="muted" style="margin:0;font-size:13px">Referencia: en Gastos tiene registrado un promedio de '+crc(prom)+' al mes.</p>':'')+
+   '<div class="calc" id="fj-res"></div><div class="toolbar"><button class="btn primary" id="fj-usar">Usar este porcentaje</button></div></div>';
+}
+function bindFijos(m){
+  const L=m.querySelector("#fj-lista");if(!L)return;
+  const read=()=>({lista:L.value.split("\n").map(l=>{const i=l.lastIndexOf("=");return i<0?{n:l.trim(),c:0}:{n:l.slice(0,i).trim(),c:parseCRC(l.slice(i+1))}}).filter(x=>x.n),ventas:n(m.querySelector("#fj-ventas").value)});
+  const upd=()=>{const d=read(),r=fijosCalc(d.lista,d.ventas);
+    m.querySelector("#fj-res").innerHTML='<div class="row"><span>Total de gastos fijos</span><span class="num">'+crc(r.tot)+' al mes</span></div>'+(d.ventas?'<div class="row big"><span>Porcentaje para cada producto</span><span class="num">'+pct(r.pct)+'</span></div><div class="tip">Por cada '+crc(10000)+' que venda, '+crc(10000*r.pct)+' se guardan para estos gastos.'+(r.pct>0.12?' Es alto: si puede, suba la meta de ventas o baje algún gasto, porque encarece los precios.':'')+'</div>':'<div class="tip">Escriba cuánto espera vender al mes para calcular el porcentaje.</div>')};
+  m.querySelectorAll("#fj-lista,#fj-ventas").forEach(x=>x.addEventListener("input",upd));upd();
+  m.querySelector("#fj-usar").addEventListener("click",()=>{const d=read(),r=fijosCalc(d.lista,d.ventas);if(!d.ventas){toast("Escriba primero las ventas que espera al mes.");return}
+    const c={...S.cfg,fijos:Math.round(r.pct*1000)/1000,fijosLista:d.lista,ventasMes:d.ventas};
+    if(c.margen+c.publicidad+c.comision+c.fijos>=0.95){toast("Con ese porcentaje los precios no dan. Baje gastos o suba la meta de ventas.");return}
+    saveCfg(c);toast("Listo: "+pct(c.fijos)+" de gastos fijos en cada precio sugerido")});
+}
 /* ---------- sheets (forms) ---------- */
 function openSheet(title,body,foot,onMount){
   $("#sheet-root").innerHTML='<div class="scrim" data-close="1"><div class="sheet" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="sheet-h"><h2>'+esc(title)+'</h2><button class="iconbtn" data-close="1" aria-label="Cerrar">✕</button></div><div class="sheet-b">'+body+'</div><div class="sheet-f">'+foot+'</div></div></div>';
@@ -772,7 +798,7 @@ function formProducto(p){
       const comp=n(d.competencia)>0?'<div class="tip">'+(c.precio<=n(d.competencia)?'Está '+crc(n(d.competencia)-c.precio)+' más barato que la competencia.':'Está '+crc(c.precio-n(d.competencia))+' más caro que la competencia. Si no vende, revise el costo o el margen.')+'</div>':'';
       $("#p-calc").innerHTML='<div class="row"><span>Costo total por unidad</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row"><span><b>Precio sugerido</b></span><span class="num"><b>'+crc(c.sugerido)+'</b></span></div>'+splitBar(c)+
        '<div class="row"><span>Precio de venta'+(c.usaSugerido?' (sugerido)':'')+'</span><span class="num">'+crc(c.precio)+'</span></div>'+(S.cfg.iva?'<div class="row muted"><span>− IVA incluido</span><span class="num">'+crc(c.iva)+'</span></div>':'')+
-       '<div class="row muted"><span>− Costo del producto</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row muted"><span>− Comisión de pago ('+pct(S.cfg.comision)+')</span><span class="num">'+crc(c.com)+'</span></div><div class="row muted"><span>− Reserva publicidad ('+pct(S.cfg.publicidad)+')</span><span class="num">'+crc(c.pub)+'</span></div>'+
+       '<div class="row muted"><span>− Costo del producto</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row muted"><span>− Comisión de pago ('+pct(S.cfg.comision)+')</span><span class="num">'+crc(c.com)+'</span></div><div class="row muted"><span>− Reserva publicidad ('+pct(S.cfg.publicidad)+')</span><span class="num">'+crc(c.pub)+'</span></div>'+(c.fijo?'<div class="row muted"><span>− Gastos fijos del negocio ('+pct(S.cfg.fijos)+')</span><span class="num">'+crc(c.fijo)+'</span></div>':'')+
        '<div class="row big"><span>Le queda limpio</span><span class="num" style="color:'+(c.util<0?'var(--bad)':'var(--good)')+'">'+crc(c.util)+'</span></div><div class="row"><span>Margen '+pct(c.margen)+' · gana '+pct(c.markup)+' sobre el costo</span><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+comp};
     document.querySelectorAll("#sheet-root input").forEach(i=>i.addEventListener("input",upd));upd();
     $("#p-save").addEventListener("click",async()=>{const d=read();if(!d.nombre){toast("Escriba el nombre del producto.");$("#p-nombre").focus();return}if(!(d.costo>0)){toast("Escriba el costo del proveedor.");$("#p-costo").focus();return}
@@ -1633,15 +1659,15 @@ function bindView(){
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
-  if(S.view==="ajustes"){bindFacturacion(m);}
+  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);}
   if(S.view==="operar"){bindOperar(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
     else if(a==="newVenta")formVenta(); else if(a==="borrarTodo")formBorrarTodo(); else if(a==="logout"){fetch("/api/logout",{method:"POST"}).finally(()=>{location.href="/"})} else if(a==="exportar"){const data={cfg:S.cfg};COLS.forEach(c=>data[c]=S[c]);const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+today()+".json";document.body.appendChild(l);l.click();l.remove();saveCfg({...S.cfg,ultimoRespaldo:today()});setTimeout(()=>URL.revokeObjectURL(u),2000)} else if(a==="goImport"){location.hash="#ajustes"} else if(a==="goPedidos"){location.hash="#pedidos"} else if(a==="newProd")formProducto(); else if(a==="newCamp")formCamp(); else if(a==="newGasto")formGasto();
-    else if(a==="saveCfg"){const pc=id=>n(val(id))/100;const c={...S.cfg,nombre:val("s-nombre")||"Pegasus Hyper",iva:val("s-iva")==="si",ivaTasa:pc("s-ivaTasa"),margen:pc("s-margen"),margenMin:pc("s-margenMin"),publicidad:pc("s-publicidad"),comision:pc("s-comision"),empaque:n(val("s-empaque")),envio:n(val("s-envio")),redondeo:n(val("s-redondeo"))||1,roas:n(val("s-roas"))||1,whatsapp:val("s-wa").replace(/[^\d]/g,""),prefijo:(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH",
+    else if(a==="saveCfg"){const pc=id=>n(val(id))/100;const c={...S.cfg,nombre:val("s-nombre")||"Pegasus Hyper",iva:val("s-iva")==="si",ivaTasa:pc("s-ivaTasa"),margen:pc("s-margen"),margenMin:pc("s-margenMin"),publicidad:pc("s-publicidad"),comision:pc("s-comision"),fijos:pc("s-fijos"),empaque:n(val("s-empaque")),envio:n(val("s-envio")),redondeo:n(val("s-redondeo"))||1,roas:n(val("s-roas"))||1,whatsapp:val("s-wa").replace(/[^\d]/g,""),prefijo:(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH",
       envios:(document.getElementById("s-envios").value||"").split("\n").map(l=>{const [a,b]=l.split("=");return{n:(a||"").trim(),c:parseCRC(b||"0")}}).filter(e=>e.n),pagos:val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean)};
-      if(c.margen+c.publicidad+c.comision>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
+      if(c.margen+c.publicidad+c.comision+c.fijos>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
       saveCfg(c);toast("Ajustes guardados")}}));
   m.querySelectorAll("[data-edit-prod]").forEach(b=>b.addEventListener("click",()=>formProducto(S.productos.find(p=>p.id===b.dataset.editProd))));
   m.querySelectorAll("[data-edit-venta]").forEach(b=>b.addEventListener("click",()=>formVenta(S.ventas.find(p=>p.id===b.dataset.editVenta))));

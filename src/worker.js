@@ -5,7 +5,7 @@
 
 const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores"];
 const DEFAULT_CFG = {
-  nombre: "Pegasus Hyper", iva: false, ivaTasa: 0.13, comision: 0.04, publicidad: 0.10, margen: 0.30,
+  nombre: "Pegasus Hyper", fijos: 0, iva: false, ivaTasa: 0.13, comision: 0.04, publicidad: 0.10, margen: 0.30,
   margenMin: 0.15, empaque: 300, envio: 0, redondeo: 500, roas: 3, whatsapp: "50661611731", prefijo: "PH",
   envios: [{ n: "Correos de Costa Rica", c: 2500 }, { n: "Mensajero (GAM)", c: 2000 }, { n: "Retiro en persona", c: 0 }],
   pagos: ["SINPE Móvil", "Transferencia", "Efectivo contra entrega"],
@@ -49,7 +49,7 @@ function precioDe(p, c) {
   const blank = (v) => v === "" || v == null;
   if (num(p.precio) > 0) return num(p.precio);
   const costo = num(p.costo) + (blank(p.empaque) ? c.empaque : num(p.empaque)) + (blank(p.envio) ? c.envio : num(p.envio)) + num(p.otros);
-  const den = 1 - c.margen - c.publicidad - c.comision;
+  const den = 1 - c.margen - c.publicidad - c.comision - num(c.fijos);
   const red = c.redondeo > 0 ? c.redondeo : 1;
   return den > 0 ? Math.ceil((costo / den) * (c.iva ? 1 + c.ivaTasa : 1) / red) * red : 0;
 }
