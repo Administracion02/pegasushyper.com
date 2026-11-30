@@ -90,6 +90,12 @@ async function setAdminPass(env, pw) {
   // subir la versión cierra las sesiones abiertas con la contraseña anterior
   await putDoc(env.DB, "sistema", "adminpass", { ...a, ...h, ver: (a.ver || 0) + 1, cambiada: new Date().toISOString() });
 }
+// El panel se abre con correo y contraseña. El correo es el del secreto ADMIN_EMAIL de Cloudflare o el que se guarde en Ajustes → Seguridad.
+async function adminCorreos(env) {
+  const c = await getCfg(env.DB), ok = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  return new Set([normUser(env.ADMIN_EMAIL), normUser(c.adminCorreo)].filter(ok));
+}
+async function esAdminLogin(env, correo, pw) { return (await adminCorreos(env)).has(normUser(correo)) && (await adminPassOk(env, pw)); }
 const claveValida = (pw) => String(pw || "").length >= 10 ? "" : "La contraseña debe tener al menos 10 caracteres.";
 async function makeSession(env) {
   const exp = Date.now() + SESSION_DAYS * 864e5, v = (await adminPass(env)).ver || 0;
@@ -164,12 +170,8 @@ async function cuenta(req, env, path) {
   if (path === "/api/cuenta/login" && req.method === "POST") {
     const usuario = normUser(b.usuario);
     // the store owner signs in from the same window with the admin user and the ADMIN_PASSWORD secret
-    // el usuario del panel: el que esté en ADMIN_USER, "admin" o "administracionpegasushyper" (sin importar mayúsculas)
-    const adminUsers = new Set([normUser(env.ADMIN_USER || "admin"), "admin", "administracionpegasushyper"]);
-    if (adminUsers.has(usuario.replace(/\s+/g, ""))) {
-      if (!(await adminPassOk(env, b.password))) { await new Promise((r) => setTimeout(r, 1200)); return json({ error: "Correo o contraseña incorrectos." }, 401); }
-      return json({ ok: true, admin: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
-    }
+    // la dueña entra con su correo de administradora y su contraseña, desde la misma ventana
+    if (await esAdminLogin(env, usuario, b.password)) return json({ ok: true, admin: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
     const id = await clienteId(usuario);
     const c = await getDoc(db, "clientes", id);
     const ok = c && safeEqual((await hashPassword(String(b.password || ""), c.salt)).hash, c.hash);
@@ -237,6 +239,8 @@ async function createOrder(req, env) {
   const pago = (c.pagos || []).includes(b.pago) ? b.pago : (c.pagos || [""])[0];
   const codigo = /^[A-Z]{1,5}-\d{4}-\d{3}$/.test(String(b.codigo || "")) ? b.codigo : (c.prefijo || "PH") + "-" + Date.now().toString().slice(-7);
   const cli = await currentCustomer(req, env);
+  // solo compran clientes registrados
+  if (!cli) return json({ error: "Para comprar debe ingresar o crear su cuenta.", cuenta: true }, 401);
   const now = new Date(Date.now() - 6 * 3600e3); // Costa Rica (UTC-6)
   const pedido = {
     codigo, fecha: now.toISOString().slice(0, 10), estado: "nuevo", canal: "Catálogo",
@@ -394,8 +398,7 @@ async function recuperar(req, env, path, url) {
   const entrar = async () => json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
   if (path === "/api/recuperar/inicio") {
     // ¿la cuenta es la del panel o la de un cliente? decide qué opciones ver
-    const u = normUser(b.usuario).replace(/\s+/g, "");
-    const esAdmin = new Set([normUser(env.ADMIN_USER || "admin"), "admin", "administracionpegasushyper"]).has(u);
+    const esAdmin = (await adminCorreos(env)).has(normUser(b.usuario));
     return json({ tipo: esAdmin ? "admin" : "cliente" });
   }
   if (path === "/api/recuperar/codigo") {
@@ -408,7 +411,7 @@ async function recuperar(req, env, path, url) {
     return await entrar();
   }
   if (path === "/api/recuperar/correo") {
-    const c = await getCfg(env.DB), to = c.adminCorreo || c.informeCorreo;
+    const c = await getCfg(env.DB), to = c.adminCorreo || normUser(env.ADMIN_EMAIL) || c.informeCorreo;
     const prev = await getDoc(env.DB, "sistema", "reset");
     // como mucho un enlace cada 2 minutos
     if (env.CORREO && to && !(prev && Date.now() - prev.creado < 120000)) {
@@ -530,9 +533,9 @@ export default {
       if (path === "/api/login" && req.method === "POST") {
         if (!env.ADMIN_PASSWORD) return json({ error: "Falta configurar ADMIN_PASSWORD en Cloudflare" }, 503);
         let b = {}; try { b = await req.json(); } catch {}
-        if (!(await adminPassOk(env, b.password))) {
+        if (!(await esAdminLogin(env, b.correo, b.password))) {
           await new Promise((r) => setTimeout(r, 1200));
-          return json({ error: "Contraseña incorrecta" }, 401);
+          return json({ error: (await adminCorreos(env)).size ? "Correo o contraseña incorrectos." : "Falta configurar el correo de administradora (ADMIN_EMAIL) en Cloudflare." }, 401);
         }
         return json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
       }

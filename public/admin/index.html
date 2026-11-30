@@ -437,15 +437,15 @@ async function saveCfg(cfg){
   try{await api("/api/admin/config",{method:"PUT",body:JSON.stringify(cfg)})}catch(e){if(e.code!=="auth")toast("No se pudieron guardar los ajustes.")}
 }
 function vLogin(){
-  return '<div class="panel" style="max-width:420px;margin:40px auto;display:grid;gap:14px"><h1 style="font-size:24px">Administración</h1><p class="sub" style="margin:0">Escriba su contraseña para entrar al panel de la tienda.</p>'+
-   '<form id="loginf" style="display:grid;gap:12px"><label class="f" for="pw">Contraseña de administrador<input id="pw" type="password" autocomplete="current-password" required></label><div id="loginerr" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="loginb">Entrar</button></form>'+
+  return '<div class="panel" style="max-width:420px;margin:40px auto;display:grid;gap:14px"><h1 style="font-size:24px">Administración</h1><p class="sub" style="margin:0">Escriba su correo y su contraseña para entrar al panel de la tienda.</p>'+
+   '<form id="loginf" style="display:grid;gap:12px"><label class="f" for="lg-c">Correo<input id="lg-c" type="email" autocomplete="username" required></label><label class="f" for="pw">Contraseña<input id="pw" type="password" autocomplete="current-password" required></label><div id="loginerr" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="loginb">Entrar</button></form>'+
    '<button type="button" class="btn" id="forgot" style="justify-self:start">¿Olvidó su contraseña?</button><a href="/" class="muted" style="font-size:13px">← Volver al catálogo</a></div>';
 }
 function bindLogin(){
-  const f=$("#loginf");if(!f)return;$("#pw").focus();
+  const f=$("#loginf");if(!f)return;$("#lg-c").focus();
   $("#forgot").addEventListener("click",()=>{S.mode="recuperar";render()});
   f.addEventListener("submit",async e=>{e.preventDefault();const b=$("#loginb");b.disabled=true;b.textContent="Entrando…";$("#loginerr").textContent="";
-    try{await api("/api/login",{method:"POST",body:JSON.stringify({password:$("#pw").value})});S.mode="loading";render();await reload();startPoll()}
+    try{await api("/api/login",{method:"POST",body:JSON.stringify({correo:$("#lg-c").value,password:$("#pw").value})});S.mode="loading";render();await reload();startPoll()}
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
@@ -1010,7 +1010,7 @@ function vSeguridad(){
    '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Código de recuperación</b><span class="muted" style="font-size:13.5px">Si olvida la contraseña, con este código entra y pone una nueva desde “¿Olvidó su contraseña?”. Sirve una sola vez. Guárdelo fuera del celular o la compu (en papel o en un gestor de contraseñas).</span>'+
    '<span style="font-size:13.5px">'+(sg.codigo?'Tiene un código activo, creado el '+fmtDate(sg.codigo.slice(0,10))+'. Si genera otro, el anterior deja de servir.':'<b style="color:var(--bad)">Todavía no tiene un código.</b>')+'</span>'+
    '<div><button class="btn" data-act="sgCode">'+(sg.codigo?'Generar un código nuevo':'Generar código')+'</button></div></div>'+
-   '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Correo de recuperación</b><span class="muted" style="font-size:13.5px">Adonde llega el enlace para cambiar la contraseña. '+(sg.correo?'El envío de correos está activo.':'Funciona cuando active el envío de correos (Para operar → Informe por correo).')+'</span>'+
+   '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Correo de acceso y recuperación</b><span class="muted" style="font-size:13.5px">Con este correo y su contraseña entra al panel, y aquí le llega el enlace si olvida la contraseña. Si lo cambia, desde ese momento entra con el nuevo. '+(sg.correo?'El envío de correos está activo.':'Funciona cuando active el envío de correos (Para operar → Informe por correo).')+'</span>'+
    '<div class="toolbar"><input class="search" id="sg-mail" type="email" value="'+esc(S.cfg.adminCorreo||S.cfg.informeCorreo||"")+'" placeholder="correo@ejemplo.com"><button class="btn" data-act="sgMail">Guardar</button></div></div></div>';
 }
 async function bindSeguridad(m){
@@ -1021,7 +1021,7 @@ async function bindSeguridad(m){
     b.disabled=true;try{const r=await api("/api/admin/codigo",{method:"POST"});S.seg=null;
       openSheet("Su código de recuperación",'<p style="margin:0">Anótelo y guárdelo en un lugar seguro. <b>No se vuelve a mostrar.</b></p><div class="calc" style="text-align:center"><b class="num" style="font-size:22px;letter-spacing:.06em;user-select:all">'+esc(r.codigo)+'</b></div><p class="muted" style="margin:0">Si olvida la contraseña: en el panel toque “¿Olvidó su contraseña?”, escriba este código y ponga una contraseña nueva. Sirve una sola vez.</p>','<div class="right"><button class="btn" id="cd-cp">Copiar</button><button class="btn primary" data-close="1">Ya lo guardé</button></div>',()=>{$("#cd-cp").addEventListener("click",()=>copyText(r.codigo,"Código copiado"))});render()}
     catch(e){if(e.code!=="auth")toast("No se pudo generar el código.")}b.disabled=false});
-  m.querySelector('[data-act="sgMail"]').addEventListener("click",()=>{const e=val("sg-mail").toLowerCase();if(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){toast("Revise el correo.");return}saveCfg({...S.cfg,adminCorreo:e});toast("Correo de recuperación guardado")});
+  m.querySelector('[data-act="sgMail"]').addEventListener("click",()=>{const e=val("sg-mail").toLowerCase();if(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){toast("Revise el correo.");return}if(!e){toast("Escriba un correo: es con el que entra al panel.");return}saveCfg({...S.cfg,adminCorreo:e});toast("Listo: desde ahora entra con "+e)});
   if(!S.seg){try{S.seg=await api("/api/admin/seguridad");if(S.view==="ajustes"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
 }
 
