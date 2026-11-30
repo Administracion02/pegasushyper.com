@@ -164,8 +164,9 @@ async function cuenta(req, env, path) {
   if (path === "/api/cuenta/login" && req.method === "POST") {
     const usuario = normUser(b.usuario);
     // the store owner signs in from the same window with the admin user and the ADMIN_PASSWORD secret
-    const adminUser = normUser(env.ADMIN_USER || "admin");
-    if (usuario === adminUser) {
+    // el usuario del panel: el que esté en ADMIN_USER, "admin" o "administracionpegasushyper" (sin importar mayúsculas)
+    const adminUsers = new Set([normUser(env.ADMIN_USER || "admin"), "admin", "administracionpegasushyper"]);
+    if (adminUsers.has(usuario.replace(/\s+/g, ""))) {
       if (!(await adminPassOk(env, b.password))) { await new Promise((r) => setTimeout(r, 1200)); return json({ error: "Correo o contraseña incorrectos." }, 401); }
       return json({ ok: true, admin: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
     }
