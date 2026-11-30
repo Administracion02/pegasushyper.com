@@ -215,6 +215,8 @@ async function createOrder(req, env) {
   const pedido = {
     codigo, fecha: now.toISOString().slice(0, 10), estado: "nuevo", canal: "Catálogo",
     cliente: s(b.cliente, 120), telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), notas: s(b.notas, 400),
+    correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.correo, 120)) ? s(b.correo, 120).toLowerCase() : (cli ? cli.usuario : ""),
+    cedula: s(b.cedula, 20).replace(/[^\dA-Za-z]/g, ""), facturaNombre: s(b.facturaNombre, 120),
     envio: env0.n, envioCosto: num(env0.c), pago, items: lines, origen: "web",
     ...(cli ? { clienteId: cli.id, clienteUsuario: cli.usuario } : {}),
   };
@@ -264,6 +266,20 @@ async function evento(req, env) {
   return done;
 }
 const EV_COLS = ["ts", "vid", "sid", "tipo", "prod", "q", "ref", "monto", "disp", "so", "nav", "pais", "region", "ciudad", "cid"];
+// Busca en el catálogo CABYS oficial de Hacienda (api.hacienda.go.cr) para asignar códigos a los productos
+async function cabys(url) {
+  const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+  if (q.length < 3) return json({ resultados: [] });
+  const u = /^\d{13}$/.test(q) ? "https://api.hacienda.go.cr/fe/cabys?codigo=" + q : "https://api.hacienda.go.cr/fe/cabys?top=25&q=" + encodeURIComponent(q);
+  try {
+    const r = await fetch(u, { headers: { accept: "application/json" }, cf: { cacheTtl: 86400 } });
+    if (!r.ok) return json({ error: "Hacienda no respondió (" + r.status + "). Intente de nuevo en un rato." }, 502);
+    const d = await r.json();
+    const arr = Array.isArray(d) ? d : (d.cabys || []);
+    return json({ resultados: arr.slice(0, 25).map((x) => ({ codigo: String(x.codigo || ""), descripcion: String(x.descripcion || ""), impuesto: Number(x.impuesto ?? 13) })) });
+  } catch { return json({ error: "No se pudo consultar el catálogo de Hacienda. Intente de nuevo." }, 502); }
+}
+
 async function eventosAdmin(env, url) {
   const dias = Math.max(1, Math.min(400, parseInt(url.searchParams.get("dias") || "30", 10) || 30));
   const desde = Date.now() - dias * 864e5;
@@ -371,6 +387,7 @@ export default {
         if (!(await isAdmin(req, env))) return json({ error: "Sesión vencida" }, 401);
         if (path === "/api/admin/ping") return json({ ok: true });
         if (path === "/api/admin/eventos" && req.method === "GET") return await eventosAdmin(env, url);
+        if (path === "/api/admin/cabys" && req.method === "GET") return await cabys(url);
         return await admin(req, env, path);
       }
       return json({ error: "Ruta no encontrada" }, 404);
