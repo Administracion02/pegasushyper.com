@@ -299,6 +299,10 @@ td.pos,.pos{color:var(--good)}
 #fy{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;font-weight:700}
 @media (max-width:760px){.cgrid{grid-template-columns:1fr}.cbox{height:230px}.cbox.tall{height:260px}}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(12px);opacity:.6}}}
+.pw-wrap{position:relative;display:block;width:100%}
+.pw-wrap>input{width:100%;padding-right:44px!important}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:0;background:none;color:#6B6B76;cursor:pointer;border-radius:8px;padding:0}
+.pw-eye:hover{color:#141416;background:rgba(0,0,0,.05)}
 </style>
 </head>
 <body>
@@ -1959,6 +1963,21 @@ function bindView(){
 document.addEventListener("click",e=>{const c=e.target.closest(".sheet-f [data-close]");if(c)closeSheet()});
 
 boot();
+})();
+</script>
+<script>
+/* botón para ver u ocultar la contraseña en todos los campos de contraseña */
+(function(){
+  const OJO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const TAPADO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 7 10 7a18.6 18.6 0 0 1-2.16 3.19M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></svg>';
+  function poner(inp){
+    if(inp.dataset.ojo)return;inp.dataset.ojo="1";
+    const w=document.createElement("span");w.className="pw-wrap";inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+    const b=document.createElement("button");b.type="button";b.className="pw-eye";b.setAttribute("aria-label","Mostrar contraseña");b.innerHTML=OJO;w.appendChild(b);
+    b.addEventListener("click",()=>{const ver=inp.type==="password";inp.type=ver?"text":"password";b.innerHTML=ver?TAPADO:OJO;b.setAttribute("aria-label",ver?"Ocultar contraseña":"Mostrar contraseña");inp.focus()});
+  }
+  const todo=()=>document.querySelectorAll('input[type="password"]:not([data-ojo])').forEach(poner);
+  new MutationObserver(todo).observe(document.body,{childList:true,subtree:true});todo();
 })();
 </script>
 </body>
