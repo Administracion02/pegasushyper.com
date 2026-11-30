@@ -176,6 +176,17 @@ label.f .hint{font-weight:500;font-size:12px}
 @media (max-width:1023px){.gsearch input{background:#1A1A20;border-color:#2A2A33;color:#fff}.topbar .brand small{display:none}}
 @media (max-width:560px){.topbar .brand .logo{width:110px}}
 @media (min-width:1024px){.gsearch{flex:none;max-width:none}.gsearch input{background:#16161C;border-color:#2A2A33;color:#fff}}
+/* para operar */
+.opgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.opcard{display:grid;gap:12px;align-content:start}
+.optasks{display:grid;gap:2px}
+.optask{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+.optask input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--iris,#5B5BD6)}
+.optask input:disabled{cursor:default}
+.optask>span{display:grid;gap:2px;min-width:0}
+.optask.done .tt{color:var(--muted);text-decoration:line-through}
+.opauto{font-size:12px}
+@media (max-width:420px){.opgrid{grid-template-columns:1fr}}
 /* proveedores */
 a.btn{text-decoration:none;color:var(--ink)}a.btn.primary{color:var(--on-accent)}
 label.f textarea{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font:inherit;font-size:14px;font-weight:500;color:var(--ink);width:100%;min-width:0;resize:vertical}
@@ -278,6 +289,7 @@ td.pos,.pos{color:var(--good)}
 (function(){
 "use strict";
 const ICONS={
+ operar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
  finanzas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/><path d="M20 7v4h-4" transform="translate(0 -4)"/></svg>',
  clientes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c2 .7 3.3 2.4 3.3 5.2"/></svg>',
  pedidos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',
@@ -290,7 +302,7 @@ const ICONS={
  gastos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>',
  ajustes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'
 };
-const VIEWS=[["inicio","Inicio"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["proveedores","Proveedores"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
+const VIEWS=[["inicio","Inicio"],["operar","Para operar"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["proveedores","Proveedores"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
 const TABS=VIEWS.filter(v=>v[0]!=="ajustes");
 const CANALES=["Catálogo","WhatsApp","Instagram","Facebook","TikTok","Marketplace","Referido","Otro"];
 const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"];
@@ -425,7 +437,7 @@ function render(){
   $("#gear").hidden=false;$("#gsearch").hidden=false;
   let banner="";
   if(S.stale) banner='<div class="banner">No se pudo conectar con el servidor. Lo que ve puede estar desactualizado.</div>';
-  const V={proveedores:vProveedores,finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
+  const V={operar:vOperar,proveedores:vProveedores,finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
   $("#main").innerHTML=banner+(S.mode==="loading"?'<div class="panel empty"><b>Cargando su tienda…</b><span>Productos, ventas y números del mes aparecen aquí en un momento.</span></div>':V());
   bindView();
 }
@@ -461,6 +473,7 @@ function vInicio(){
   const al=[];
   const pn=S.pedidos.filter(p=>p.estado==="nuevo").length,pp=S.pedidos.filter(p=>p.estado==="pagado").length,plst=S.pedidos.filter(p=>p.estado==="listo").length;
   if(pn)al.push(["neutral",pn+" por cobrar","Pedidos nuevos esperando el pago"]);if(pp)al.push(["warn",pp+" por comprar","Pedidos pagados: revise la lista de compras"]);if(plst)al.push(["warn",plst+" por despachar","Pedidos listos para enviar"]);
+  {const[d,t]=opProgreso();if(d<t)al.push(["neutral","Para operar: "+d+" de "+t,"Revise lo que falta para vender en regla · menú Para operar"])}
   {const fp=S.pedidos.filter(feNecesita).length;if(fp)al.push(["warn",fp+" factura"+(fp>1?"s":"")+" pendiente"+(fp>1?"s":""),"Pedidos pagados que todavía no tienen factura electrónica"])}
   (S.proveedores||[]).filter(p=>p.proximo&&p.proximo<=today()&&!['descartado','activo'].includes(p.estado)).forEach(p=>al.push(["neutral","Llamar proveedor",p.nombre+" · seguimiento del "+fmtDate(p.proximo)]));
   if(S.ev){const ca=carritos(7).list.filter(r=>r.cli&&!r.contactado).length;if(ca)al.push(["warn",ca+" carrito"+(ca>1?"s":"")+" por recuperar","Clientes con cuenta que no terminaron su pedido · Visitas → Carritos"])}
@@ -608,6 +621,83 @@ function ticoTxt(p){
     return "• "+i.nombre+"\n  CABYS: "+(c?c.codigo:"(falta asignar)")+" · Cantidad: "+i.cantidad+" · Precio unitario sin IVA: "+crc(Math.round(unit*100)/100)+" · IVA "+Math.round(t*100)+"% · Total línea: "+crc(n(i.precio)*i.cantidad)});
   if(n(p.envioCosto)>0){const c=(S.cfg.cabysCat||{}).__envio,t=tasa(c);L.push("• Envío: "+(p.envio||"")+"\n  CABYS: "+(c?c.codigo:"(falta asignar)")+" · Cantidad: 1 · Precio sin IVA: "+crc(Math.round(n(p.envioCosto)/(1+t)*100)/100)+" · IVA "+Math.round(t*100)+"% · Total: "+crc(n(p.envioCosto)))}
   return "FACTURA · Pedido "+p.codigo+"\n\nCliente: "+(p.facturaNombre||p.cliente||"")+"\n"+(p.cedula?"Cédula: "+p.cedula+"\n":"Sin cédula (tiquete electrónico)\n")+(p.correo?"Correo: "+p.correo+"\n":"")+"Teléfono: "+(p.telefono||"")+"\n\n"+L.join("\n")+"\n\nTotal: "+crc(totalP(p))+"\nForma de pago: "+(p.pago||"")+"\nCondición: contado";
+}
+
+/* ---------- Para operar: checklist del negocio ---------- */
+function opAreas(){
+  const f=feCfg(),cc=S.cfg.cabysCat||{},vis=S.productos.filter(p=>p.visible!==false);
+  const sinCab=vis.filter(p=>!cabysDe(p)).length,factPend=S.pedidos.filter(feNecesita).length;
+  const porContactar=(S.proveedores||[]).filter(p=>p.estado==="contactar").length;
+  const conStock=vis.filter(p=>n(p.stockInicial)+n(p.entradas)>0).length;
+  const malMargen=vis.filter(p=>calcProducto(p).estado==="bad").length;
+  const sinDesc=vis.filter(p=>!String(descDe(p)||"").trim()).length;
+  const ult=S.cfg.ultimoRespaldo||"",diasResp=ult?Math.floor((Date.parse(today())-Date.parse(ult))/864e5):null;
+  // a: tarea automática (se marca sola con los datos del panel); m: tarea que usted marca
+  return [
+   {k:"legal",t:"Legal y Hacienda",r:"Inscribirse en Hacienda es gratis y obligatorio para vender. Primero confirme con un contador qué régimen le conviene.",go:["ajustes","Ajustes"],tasks:[
+     {id:"contador",m:1,t:"Consultar con un contador el régimen (tradicional o simplificado) y la actividad económica"},
+     {id:"tribu",a:f.inscrita,t:"Inscribirse en TRIBU-CR con la actividad de venta por internet",h:"Al terminar, marque “Sí” en Ajustes → Factura electrónica"},
+     {id:"llave",m:1,t:"Generar en TRIBU-CR la llave criptográfica y su PIN, y guardarlos en un lugar seguro"},
+     {id:"emisor",a:!!(f.nombre&&f.cedula&&f.actividad),t:"Anotar sus datos de emisor (nombre, cédula y código de actividad) en Ajustes"},
+     {id:"fechas",m:1,t:"Anotar con el contador las fechas de sus declaraciones (IVA y renta)"}]},
+   {k:"fe",t:"Factura electrónica",r:"Cada venta pagada lleva factura. Mientras no esté conectada la automática, se hace en Tico Factura con el botón “Copiar para Tico Factura” del pedido.",go:["ajustes","Ajustes"],tasks:[
+     {id:"cabys",a:vis.length>0&&sinCab===0,t:"Asignar código CABYS a todas las categorías",h:sinCab?sinCab+" productos sin código":"Todos tienen código"},
+     {id:"cabysenv",a:!!(cc.__envio&&cc.__envio.codigo),t:"Asignar el código CABYS del envío"},
+     {id:"almendro",m:1,t:"Crear cuenta en Almendro (plan gratis) y preguntar si su plan le envía la factura al correo del cliente"},
+     {id:"token",m:1,t:"Guardar el token de la API como secreto en Cloudflare y avisarle a Claude para conectarlo"},
+     {id:"factpend",a:f.inscrita&&factPend===0,t:"Tener al día las facturas de los pedidos pagados",h:f.inscrita?(factPend?factPend+" pendientes":"Al día"):"Se activa cuando esté inscrita"}]},
+   {k:"cobro",t:"Cobros",r:"Tenga claro cómo le pagan y separe la plata del negocio de la personal desde el primer día.",go:["ajustes","Ajustes"],tasks:[
+     {id:"wa",a:!!S.cfg.whatsapp,t:"Configurar el WhatsApp que recibe los pedidos"},
+     {id:"pagos",a:(S.cfg.pagos||[]).length>0,t:"Definir las formas de pago que acepta"},
+     {id:"cuenta",m:1,t:"Usar una cuenta o SINPE Móvil solo para el negocio"},
+     {id:"comision",m:1,t:"Revisar en Ajustes la comisión real de tarjeta o link de pago"}]},
+   {k:"envios",t:"Envíos",r:"Un envío bien hecho evita devoluciones y reclamos.",go:["ajustes","Ajustes"],tasks:[
+     {id:"tarifas",m:1,t:"Confirmar las tarifas de Correos y del mensajero, y actualizarlas en Ajustes"},
+     {id:"empaque",m:1,t:"Tener cajas, burbuja y cinta para empacar"},
+     {id:"prueba",m:1,t:"Hacer un envío de prueba para conocer el proceso y el tiempo de entrega"}]},
+   {k:"catalogo",t:"Catálogo",r:"Fotos claras, buena descripción y precio con margen sano venden más.",go:["productos","Productos"],tasks:[
+     {id:"fotos",m:1,t:"Terminar de cambiar las fotos por las oficiales de cada marca"},
+     {id:"desc",a:vis.length>0&&sinDesc===0,t:"Todos los productos con descripción",h:sinDesc?sinDesc+" sin descripción":""},
+     {id:"margen",a:vis.length>0&&malMargen===0,t:"Ningún producto con margen por debajo del mínimo",h:malMargen?malMargen+" con margen bajo":""},
+     {id:"respaldoprod",m:1,t:"Aplicar el respaldo con los productos eliminados cuando termine de revisarlos"}]},
+   {k:"inv",t:"Inventario",r:"Si anota lo que tiene, el panel le avisa qué se está acabando y qué comprar.",go:["productos","Productos"],tasks:[
+     {id:"stock",a:conStock>0,t:"Cargar el stock de los productos que tiene en mano",h:conStock?conStock+" productos con stock":"Ninguno todavía"},
+     {id:"stockmin",m:1,t:"Poner “Avisarme cuando queden” en los productos que más se venden"}]},
+   {k:"prov",t:"Proveedores",r:"Tener más de un proveedor le da mejores precios y le evita quedarse sin producto.",go:["proveedores","Proveedores"],tasks:[
+     {id:"contactar",a:(S.proveedores||[]).length>0&&porContactar===0,t:"Contactar a los proveedores pendientes",h:porContactar?porContactar+" por contactar":""},
+     {id:"comparar",m:1,t:"Comparar precios de mayorista con los de Planet Group en los productos que más vende"},
+     {id:"garantia",m:1,t:"Confirmar con cada proveedor cómo funciona la garantía"}]},
+   {k:"mkt",t:"Ventas y publicidad",r:"Lleve gente a la tienda y mida qué funciona.",go:["publicidad","Anuncios"],tasks:[
+     {id:"redes",m:1,t:"Poner el link de la tienda en Instagram, Facebook y WhatsApp Business"},
+     {id:"google",m:1,t:"Crear el perfil del negocio en Google"},
+     {id:"anuncio",a:(S.campanas||[]).length>0,t:"Hacer el primer anuncio con su link de seguimiento y registrarlo en Anuncios"},
+     {id:"queventa",m:1,t:"Revisar “Qué vender” en Productos al menos una vez por semana"}]},
+   {k:"seg",t:"Respaldo y seguridad",r:"Un respaldo al mes y una contraseña que solo usted conoce.",go:["ajustes","Ajustes"],tasks:[
+     {id:"respaldo",a:diasResp!=null&&diasResp<=31,t:"Descargar un respaldo este mes",h:ult?"Último: "+fmtDate(ult):"Nunca"},
+     {id:"politicas",m:1,t:"Leer las políticas de compra, garantía y privacidad de la tienda"},
+     {id:"clave",m:1,t:"Guardar la contraseña del panel en un lugar seguro y no compartirla"}]}
+  ];
+}
+const OP_RUTINA=[["Todos los días",["Revisar pedidos nuevos y responder WhatsApp","Marcar como pagado cada pedido cobrado y hacer su factura","Despachar los pedidos listos"]],
+ ["Cada semana",["Revisar “Qué vender” y los carritos por recuperar","Ver la lista de compras y hacer el pedido al proveedor","Registrar los gastos de la semana"]],
+ ["Cada mes",["Declarar el IVA con el contador","Revisar Finanzas: ventas, ganancia y anuncios","Descargar un respaldo"]]];
+function opDone(t){return t.a!==undefined?!!t.a:!!((S.cfg.checklist||{})[t.id])}
+function opProgreso(){const all=opAreas().flatMap(a=>a.tasks);return [all.filter(opDone).length,all.length]}
+function vOperar(){
+  const areas=opAreas(),[d,tot]=opProgreso(),pc=Math.round(d/tot*100);
+  const next=areas.flatMap(a=>a.tasks.map(t=>({...t,area:a.t}))).filter(t=>!opDone(t)).slice(0,3);
+  const head='<div class="panel" style="display:grid;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Su avance</h2><span class="num" style="font-size:22px;font-weight:600">'+d+' de '+tot+'</span></div>'+
+   '<div style="height:10px;border-radius:99px;background:var(--line);overflow:hidden"><div style="height:100%;width:'+pc+'%;background:var(--iris,#5B5BD6);border-radius:99px"></div></div>'+
+   (next.length?'<div style="display:grid;gap:6px"><b style="font-size:13.5px">Lo siguiente</b>'+next.map(t=>'<div style="font-size:14px">→ '+esc(t.t)+' <span class="muted" style="font-size:12.5px">· '+esc(t.area)+'</span></div>').join("")+'</div>':'<b style="color:var(--good)">¡Todo listo! Siga con la rutina.</b>')+'</div>';
+  const cards='<div class="opgrid">'+areas.map(a=>{const dn=a.tasks.filter(opDone).length,ok=dn===a.tasks.length;
+    return '<div class="panel opcard"><div class="head" style="margin:0"><h2 style="margin:0">'+esc(a.t)+'</h2><span class="pill '+(ok?'good':dn?'warn':'neutral')+'">'+dn+'/'+a.tasks.length+'</span></div><p class="muted" style="margin:0;font-size:13.5px">'+esc(a.r)+'</p>'+
+     '<div class="optasks">'+a.tasks.map(t=>{const done=opDone(t);return '<label class="optask'+(done?' done':'')+'"><input type="checkbox" '+(done?'checked ':'')+(t.a!==undefined?'disabled ':'data-op="'+t.id+'" ')+'><span><span class="tt">'+esc(t.t)+'</span>'+(t.a!==undefined?'<span class="muted opauto">Se marca solo'+(t.h?' · '+esc(t.h):'')+'</span>':'')+'</span></label>'}).join("")+'</div>'+
+     '<div><a class="btn small" href="#'+a.go[0]+'">Ir a '+esc(a.go[1])+'</a></div></div>'}).join("")+'</div>';
+  const rut='<div class="panel" style="display:grid;gap:12px"><h2 style="margin:0">Rutina</h2><div class="opgrid" style="gap:16px">'+OP_RUTINA.map(([t,xs])=>'<div><b style="font-size:14px">'+t+'</b><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px;font-size:13.5px">'+xs.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>').join("")+'</div></div>';
+  return header("Para operar","Todo lo que necesita para vender en regla, con lo que falta en cada parte")+head+cards+rut;
+}
+function bindOperar(m){
+  m.querySelectorAll("[data-op]").forEach(c=>c.addEventListener("change",()=>{const ck={...(S.cfg.checklist||{})};if(c.checked)ck[c.dataset.op]=today();else delete ck[c.dataset.op];saveCfg({...S.cfg,checklist:ck})}));
 }
 
 /* ---------- sheets (forms) ---------- */
@@ -1525,10 +1615,11 @@ function bindView(){
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
   if(S.view==="ajustes"){bindFacturacion(m);}
+  if(S.view==="operar"){bindOperar(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
-    else if(a==="newVenta")formVenta(); else if(a==="logout"){fetch("/api/logout",{method:"POST"}).finally(()=>{location.href="/"})} else if(a==="exportar"){const data={cfg:S.cfg};COLS.forEach(c=>data[c]=S[c]);const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+today()+".json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)} else if(a==="goImport"){location.hash="#ajustes"} else if(a==="goPedidos"){location.hash="#pedidos"} else if(a==="newProd")formProducto(); else if(a==="newCamp")formCamp(); else if(a==="newGasto")formGasto();
+    else if(a==="newVenta")formVenta(); else if(a==="logout"){fetch("/api/logout",{method:"POST"}).finally(()=>{location.href="/"})} else if(a==="exportar"){const data={cfg:S.cfg};COLS.forEach(c=>data[c]=S[c]);const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+today()+".json";document.body.appendChild(l);l.click();l.remove();saveCfg({...S.cfg,ultimoRespaldo:today()});setTimeout(()=>URL.revokeObjectURL(u),2000)} else if(a==="goImport"){location.hash="#ajustes"} else if(a==="goPedidos"){location.hash="#pedidos"} else if(a==="newProd")formProducto(); else if(a==="newCamp")formCamp(); else if(a==="newGasto")formGasto();
     else if(a==="saveCfg"){const pc=id=>n(val(id))/100;const c={...S.cfg,nombre:val("s-nombre")||"Pegasus Hyper",iva:val("s-iva")==="si",ivaTasa:pc("s-ivaTasa"),margen:pc("s-margen"),margenMin:pc("s-margenMin"),publicidad:pc("s-publicidad"),comision:pc("s-comision"),empaque:n(val("s-empaque")),envio:n(val("s-envio")),redondeo:n(val("s-redondeo"))||1,roas:n(val("s-roas"))||1,whatsapp:val("s-wa").replace(/[^\d]/g,""),prefijo:(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH",
       envios:(document.getElementById("s-envios").value||"").split("\n").map(l=>{const [a,b]=l.split("=");return{n:(a||"").trim(),c:parseCRC(b||"0")}}).filter(e=>e.n),pagos:val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean)};
       if(c.margen+c.publicidad+c.comision>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
