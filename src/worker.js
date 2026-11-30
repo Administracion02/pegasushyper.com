@@ -5,6 +5,7 @@
 
 import { informePDF, enviarInforme, informeMensual } from "./informe.js";
 import { CR } from "./cr.js";
+import { equipo, adminEquipo, loginEmpleado } from "./equipo.js";
 // código postal → { provincia, canton, distrito }
 const LUGAR = {};
 for (const [prov, cants] of CR) for (const [cant, dists] of cants) for (const [cp, dist] of dists) LUGAR[cp] = { provincia: prov, canton: cant, distrito: dist };
@@ -182,6 +183,9 @@ async function cuenta(req, env, path) {
     // the store owner signs in from the same window with the admin user and the ADMIN_PASSWORD secret
     // la dueña entra con su correo de administradora y su contraseña, desde la misma ventana
     if (await esAdminLogin(env, usuario, b.password)) return json({ ok: true, admin: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
+    // los empleados entran desde la misma ventana y van a su panel
+    const ckE = await loginEmpleado(env, usuario, b.password);
+    if (ckE) return json({ ok: true, equipo: true }, 200, { "set-cookie": ckE });
     const id = await clienteId(usuario);
     const c = await getDoc(db, "clientes", id);
     const ok = c && safeEqual((await hashPassword(String(b.password || ""), c.salt)).hash, c.hash);
@@ -526,7 +530,11 @@ async function feed(env, url) {
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
 }
 
-export { listCol, getCfg, getDoc, putDoc, num, precioDe };
+function costoTotalDe(p, c) {
+  const blank = (v) => v === "" || v == null;
+  return num(p.costo) + (blank(p.empaque) ? num(c.empaque) : num(p.empaque)) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros);
+}
+export { listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
 
 export default {
   async scheduled(event, env, ctx) {
@@ -556,11 +564,13 @@ export default {
         return json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
       }
       if (path === "/api/logout") return json({ ok: true }, 200, { "set-cookie": cookie("", 0) });
+      if (path.startsWith("/api/equipo/")) return await equipo(req, env, path, url);
       if (path.startsWith("/api/recuperar") && req.method === "POST") return await recuperar(req, env, path, url);
       if (path.startsWith("/api/cuenta")) return await cuenta(req, env, path);
       if (path.startsWith("/api/admin/")) {
         if (!(await isAdmin(req, env))) return json({ error: "Sesión vencida" }, 401);
         if (path === "/api/admin/ping") return json({ ok: true });
+        if (path.startsWith("/api/admin/empleados")) { const r = await adminEquipo(req, env, path); if (r) return r; }
         if (path === "/api/admin/eventos" && req.method === "GET") return await eventosAdmin(env, url);
         if (path === "/api/admin/cabys" && req.method === "GET") return await cabys(url);
         if (path === "/api/admin/clave" && req.method === "POST") {

@@ -611,7 +611,7 @@ function vAjustes(){
    '<label class="setrow" for="s-envios" style="grid-template-columns:1fr"><span class="t">Opciones de envío</span><span class="m">Una por línea: nombre = costo</span><textarea id="s-envios" rows="4" style="grid-row:auto;grid-column:1;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font:inherit;color:var(--ink);width:100%">'+esc(envios().map(e=>e.n+" = "+e.c).join("\n"))+'</textarea></label>'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
    '</div></div><div><button class="btn primary" data-act="saveCfg">Guardar ajustes</button></div>'+
-   vSeguridad()+vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
+   vEquipo()+vSeguridad()+vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
    '<div class="panel" style="display:grid;gap:10px;border-color:var(--bad-bg)"><h2 style="margin:0">Empezar el catálogo de cero</h2><p class="muted" style="margin:0">Borra todos los productos ('+S.productos.length+') y sus fotos subidas. Sus pedidos, ventas, clientes y ajustes no se tocan. Antes de borrar se descarga un respaldo automáticamente.</p><div><button class="btn danger" data-act="borrarTodo"'+(S.productos.length?'':' disabled')+'>Borrar todos los productos</button></div></div>';
 }
 
@@ -1052,6 +1052,35 @@ function bindLugar(px,onChange){
   D.addEventListener("change",fin);
 }
 const lugarVal=px=>{const D=document.getElementById(px+"-ds");return D?D.value:""};
+
+/* ---------- equipo: usuarios para empleados ---------- */
+const AREAS_EQ={pedidos:["Pedidos y envíos","Ve y atiende pedidos, cambia estados, copia etiquetas y avisa a los clientes. Registra pedidos tomados por WhatsApp."],inventario:["Inventario y productos","Ve y ajusta stock, entradas de mercadería, fotos, descripciones y si se muestra en la tienda. No ve costos ni puede cambiar precios."],publicidad:["Publicidad y visitas","Ve las visitas de la tienda, registra anuncios y saca los links para anuncios."],clientes:["Clientes y carritos","Ve los clientes con cuenta y los carritos abandonados para escribirles."]};
+function vEquipo(){
+  const L=S.emp;
+  const chk=(px,sel)=>'<div style="display:grid;gap:8px">'+Object.entries(AREAS_EQ).map(([k,[t,d]])=>'<label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer"><input type="checkbox" data-area="'+px+'" value="'+k+'" style="margin-top:3px"'+(sel.includes(k)?' checked':'')+'><span><b>'+t+'</b><br><span class="muted" style="font-size:12.5px">'+d+'</span></span></label>').join("")+'</div>';
+  return '<div class="panel" style="display:grid;gap:14px" id="eq-panel"><h2 style="margin:0">Equipo</h2>'+
+   '<p class="muted" style="margin:0;font-size:13.5px">Cree un usuario para cada empleado. Entran en la tienda con <b>Ingresar</b> (su correo y contraseña) y llegan a un panel aparte que solo muestra sus áreas. Nunca ven costos, proveedores, márgenes, finanzas, gastos ni ajustes, y cada cambio queda con su nombre.</p>'+
+   (L==null?'<p class="muted" style="margin:0">Cargando…</p>':L.length?'<div class="list">'+L.map(e=>'<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><span class="t">'+esc(e.nombre)+(e.activo?'':' <span class="pill bad">Desactivado</span>')+'</span><button class="btn small" data-eq="'+esc(e.id)+'">Editar</button><span class="m">'+esc(e.correo)+' · '+e.areas.map(a=>(AREAS_EQ[a]||[a])[0]).join(", ")+(e.ultimo?' · último ingreso '+fmtDate(e.ultimo.slice(0,10)):' · todavía no ha entrado')+'</span></div>').join("")+'</div>':'<p class="muted" style="margin:0">Todavía no hay empleados.</p>')+
+   '<details><summary class="btn" style="display:inline-flex;list-style:none">+ Agregar empleado</summary><div style="display:grid;gap:12px;margin-top:12px"><div class="fields">'+fld("eq-n","Nombre","")+fld("eq-c","Correo","",{type:"email"})+fld("eq-p","Contraseña inicial (mín. 8)","",{type:"password"})+'</div><b style="font-size:13.5px">Áreas</b>'+chk("nuevo",[])+'<div><button class="btn primary" data-act="eqAdd">Crear usuario</button></div></div></details></div>';
+}
+function formEmpleado(e){
+  const chk=Object.entries(AREAS_EQ).map(([k,[t]])=>'<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" data-earea value="'+k+'"'+(e.areas.includes(k)?' checked':'')+'> '+t+'</label>').join("");
+  openSheet(e.nombre,'<div class="fields">'+fld("ee-n","Nombre",e.nombre)+'</div><p class="muted" style="margin:0;font-size:13px">Correo: '+esc(e.correo)+'</p><b style="font-size:13.5px">Áreas</b><div style="display:grid;gap:6px">'+chk+'</div>'+
+   '<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="ee-a"'+(e.activo?' checked':'')+'> Usuario activo (si lo desmarca, se le cierra la sesión y no puede entrar)</label>'+
+   fld("ee-p","Nueva contraseña (opcional)","",{type:"password",ph:"Déjelo vacío para no cambiarla"}),
+   '<button class="btn danger" id="ee-del">Borrar usuario</button><div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="ee-s">Guardar</button></div>',()=>{
+    $("#ee-s").addEventListener("click",async()=>{const areas=[...document.querySelectorAll("[data-earea]:checked")].map(x=>x.value);const b={nombre:val("ee-n"),areas,activo:$("#ee-a").checked};const p=$("#ee-p").value;if(p)b.clave=p;
+      try{await api("/api/admin/empleados/"+e.id,{method:"PUT",body:JSON.stringify(b)});closeSheet();toast("Usuario actualizado"+(p?". Dígale la nueva contraseña.":""));S.emp=null;render()}catch(err){if(err.code!=="auth")toast(err.message)}});
+    const d=$("#ee-del");d.addEventListener("click",async()=>{if(!d.dataset.a){d.dataset.a=1;d.textContent="Toque otra vez para borrar";return}try{await api("/api/admin/empleados/"+e.id,{method:"DELETE"});closeSheet();toast("Usuario borrado");S.emp=null;render()}catch(err){toast(err.message)}});
+  });
+}
+async function bindEquipo(m){
+  const add=m.querySelector('[data-act="eqAdd"]');if(!add)return;
+  add.addEventListener("click",async()=>{const areas=[...m.querySelectorAll('[data-area="nuevo"]:checked')].map(x=>x.value);
+    try{await api("/api/admin/empleados",{method:"POST",body:JSON.stringify({nombre:val("eq-n"),correo:val("eq-c"),clave:$("#eq-p").value,areas})});toast("Usuario creado. Dele su correo y contraseña: entra por Ingresar en la tienda.");S.emp=null;render()}catch(err){if(err.code!=="auth")toast(err.message)}});
+  m.querySelectorAll("[data-eq]").forEach(b=>b.addEventListener("click",()=>formEmpleado(S.emp.find(e=>e.id===b.dataset.eq))));
+  if(S.emp==null){try{const r=await api("/api/admin/empleados");S.emp=r.empleados;if(S.view==="ajustes"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
+}
 
 /* ---------- sheets (forms) ---------- */
 function openSheet(title,body,foot,onMount){
@@ -1968,7 +1997,7 @@ function bindView(){
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
-  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);bindSeguridad(m);}
+  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);bindSeguridad(m);bindEquipo(m);}
   if(S.view==="operar"){bindOperar(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
