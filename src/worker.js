@@ -74,17 +74,35 @@ function safeEqual(a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return d === 0;
 }
+// La contraseña del panel puede cambiarse desde el panel o recuperarse: la nueva se guarda cifrada en D1.
+// El secreto ADMIN_PASSWORD de Cloudflare siempre sigue funcionando como llave maestra.
+async function adminPass(env) { return (await getDoc(env.DB, "sistema", "adminpass")) || { ver: 0 }; }
+async function adminPassOk(env, pw) {
+  pw = String(pw || "");
+  if (!pw) return false;
+  if (env.ADMIN_PASSWORD && safeEqual(pw, env.ADMIN_PASSWORD)) return true;
+  const a = await adminPass(env);
+  return !!(a.hash && safeEqual((await hashPassword(pw, a.salt)).hash, a.hash));
+}
+async function setAdminPass(env, pw) {
+  const a = await adminPass(env);
+  const h = await hashPassword(pw);
+  // subir la versión cierra las sesiones abiertas con la contraseña anterior
+  await putDoc(env.DB, "sistema", "adminpass", { ...a, ...h, ver: (a.ver || 0) + 1, cambiada: new Date().toISOString() });
+}
+const claveValida = (pw) => String(pw || "").length >= 10 ? "" : "La contraseña debe tener al menos 10 caracteres.";
 async function makeSession(env) {
-  const exp = Date.now() + SESSION_DAYS * 864e5;
-  return exp + "." + (await hmac(env.ADMIN_PASSWORD, "s:" + exp));
+  const exp = Date.now() + SESSION_DAYS * 864e5, v = (await adminPass(env)).ver || 0;
+  return exp + "." + v + "." + (await hmac(env.ADMIN_PASSWORD, "s:" + exp + ":" + v));
 }
 async function isAdmin(req, env) {
   if (!env.ADMIN_PASSWORD) return false;
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)ph_s=([^;]+)/);
   if (!m) return false;
-  const [exp, sig] = decodeURIComponent(m[1]).split(".");
+  const [exp, v, sig] = decodeURIComponent(m[1]).split(".");
   if (!exp || !sig || +exp < Date.now()) return false;
-  return safeEqual(sig, await hmac(env.ADMIN_PASSWORD, "s:" + exp));
+  if (String((await adminPass(env)).ver || 0) !== v) return false;
+  return safeEqual(sig, await hmac(env.ADMIN_PASSWORD, "s:" + exp + ":" + v));
 }
 const cookie = (v, maxAge) => `ph_s=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
@@ -148,7 +166,7 @@ async function cuenta(req, env, path) {
     // the store owner signs in from the same window with the admin user and the ADMIN_PASSWORD secret
     const adminUser = normUser(env.ADMIN_USER || "admin");
     if (usuario === adminUser) {
-      if (!safeEqual(String(b.password || ""), env.ADMIN_PASSWORD)) { await new Promise((r) => setTimeout(r, 1200)); return json({ error: "Correo o contraseña incorrectos." }, 401); }
+      if (!(await adminPassOk(env, b.password))) { await new Promise((r) => setTimeout(r, 1200)); return json({ error: "Correo o contraseña incorrectos." }, 401); }
       return json({ ok: true, admin: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
     }
     const id = await clienteId(usuario);
@@ -368,6 +386,48 @@ async function admin(req, env, path) {
   return json({ error: "Ruta no encontrada" }, 404);
 }
 
+// ---------- recuperar la contraseña del panel ----------
+async function recuperar(req, env, path, url) {
+  let b = {}; try { b = await req.json(); } catch {}
+  const espera = () => new Promise((r) => setTimeout(r, 1200));
+  const entrar = async () => json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
+  if (path === "/api/recuperar/codigo") {
+    const rc = await getDoc(env.DB, "sistema", "recuperacion");
+    const codigo = String(b.codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(.{5})(?=.)/g, "$1-");
+    if (!rc || !safeEqual((await hashPassword(codigo, rc.salt)).hash, rc.hash)) { await espera(); return json({ error: "El código no es correcto." }, 401); }
+    const e = claveValida(b.nueva); if (e) return json({ error: e }, 400);
+    await setAdminPass(env, String(b.nueva));
+    await env.DB.prepare("DELETE FROM docs WHERE col='sistema' AND id='recuperacion'").run(); // un solo uso
+    return await entrar();
+  }
+  if (path === "/api/recuperar/correo") {
+    const c = await getCfg(env.DB), to = c.adminCorreo || c.informeCorreo;
+    const prev = await getDoc(env.DB, "sistema", "reset");
+    // como mucho un enlace cada 2 minutos
+    if (env.CORREO && to && !(prev && Date.now() - prev.creado < 120000)) {
+      const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, "0")).join("");
+      await putDoc(env.DB, "sistema", "reset", { hash: await hmac(env.ADMIN_PASSWORD, "r:" + token), creado: Date.now(), exp: Date.now() + 30 * 60000 });
+      const link = url.origin + "/admin/#restablecer=" + token, from = "informes@" + url.hostname.replace(/^www\./, "");
+      const txt = "Hola,\r\n\r\nPidieron cambiar la contraseña del panel de " + (c.nombre || "Pegasus Hyper") + ".\r\nPara poner una nueva, abra este enlace (vence en 30 minutos y sirve una sola vez):\r\n\r\n" + link + "\r\n\r\nSi no fue usted, ignore este correo: su contraseña no cambia.\r\n";
+      const raw = ["From: Pegasus Hyper <" + from + ">", "To: " + to, "Subject: =?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode("Recuperar la contraseña del panel"))) + "?=", "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomUUID() + "@" + from.split("@")[1] + ">", "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", btoa(String.fromCharCode(...enc.encode(txt))).replace(/.{76}/g, "$&\r\n")].join("\r\n");
+      try { const { EmailMessage } = await import("cloudflare:email"); await env.CORREO.send(new EmailMessage(from, to, raw)); } catch {}
+    }
+    await espera();
+    // la respuesta es la misma siempre, para no revelar si hay un correo configurado
+    return json({ ok: true, mensaje: "Si el correo de recuperación está activo, le llegó un enlace. Revise también la carpeta de spam." });
+  }
+  if (path === "/api/recuperar/enlace") {
+    const r = await getDoc(env.DB, "sistema", "reset");
+    const ok = r && r.exp > Date.now() && safeEqual(r.hash, await hmac(env.ADMIN_PASSWORD, "r:" + String(b.token || "")));
+    if (!ok) { await espera(); return json({ error: "El enlace venció o ya se usó. Pida uno nuevo." }, 401); }
+    const e = claveValida(b.nueva); if (e) return json({ error: e }, 400);
+    await setAdminPass(env, String(b.nueva));
+    await env.DB.prepare("DELETE FROM docs WHERE col='sistema' AND id='reset'").run();
+    return await entrar();
+  }
+  return json({ error: "Ruta no encontrada" }, 404);
+}
+
 // ---------- automatizaciones (corren solas cada día con el Cron de Cloudflare) ----------
 const crDate = (d = new Date()) => new Date(d.getTime() - 6 * 3600e3).toISOString().slice(0, 10);
 async function automatizar(env) {
@@ -463,19 +523,39 @@ export default {
       if (path === "/api/login" && req.method === "POST") {
         if (!env.ADMIN_PASSWORD) return json({ error: "Falta configurar ADMIN_PASSWORD en Cloudflare" }, 503);
         let b = {}; try { b = await req.json(); } catch {}
-        if (!safeEqual(String(b.password || ""), env.ADMIN_PASSWORD)) {
+        if (!(await adminPassOk(env, b.password))) {
           await new Promise((r) => setTimeout(r, 1200));
           return json({ error: "Contraseña incorrecta" }, 401);
         }
         return json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
       }
       if (path === "/api/logout") return json({ ok: true }, 200, { "set-cookie": cookie("", 0) });
+      if (path.startsWith("/api/recuperar") && req.method === "POST") return await recuperar(req, env, path, url);
       if (path.startsWith("/api/cuenta")) return await cuenta(req, env, path);
       if (path.startsWith("/api/admin/")) {
         if (!(await isAdmin(req, env))) return json({ error: "Sesión vencida" }, 401);
         if (path === "/api/admin/ping") return json({ ok: true });
         if (path === "/api/admin/eventos" && req.method === "GET") return await eventosAdmin(env, url);
         if (path === "/api/admin/cabys" && req.method === "GET") return await cabys(url);
+        if (path === "/api/admin/clave" && req.method === "POST") {
+          let b = {}; try { b = await req.json(); } catch {}
+          if (!(await adminPassOk(env, b.actual))) { await new Promise((r) => setTimeout(r, 1000)); return json({ error: "La contraseña actual no es correcta." }, 400); }
+          const e = claveValida(b.nueva); if (e) return json({ error: e }, 400);
+          await setAdminPass(env, String(b.nueva));
+          return json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
+        }
+        if (path === "/api/admin/codigo" && req.method === "POST") {
+          // código de recuperación de un solo uso: se muestra una vez y se guarda cifrado
+          const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint8Array(20));
+          const codigo = [0, 5, 10, 15].map((i) => Array.from(r.slice(i, i + 5), (x) => abc[x % abc.length]).join("")).join("-");
+          const h = await hashPassword(codigo);
+          await putDoc(env.DB, "sistema", "recuperacion", { ...h, creado: new Date().toISOString() });
+          return json({ codigo });
+        }
+        if (path === "/api/admin/seguridad" && req.method === "GET") {
+          const a = await adminPass(env), rc = await getDoc(env.DB, "sistema", "recuperacion");
+          return json({ cambiada: a.cambiada || null, codigo: rc ? rc.creado : null, correo: !!env.CORREO });
+        }
         if (path === "/api/admin/auto" && req.method === "GET") return json((await getDoc(env.DB, "sistema", "auto")) || {});
         if (path === "/api/admin/auto/run" && req.method === "POST") return json(await automatizar(env));
         if (path === "/api/admin/informe" && req.method === "GET") {

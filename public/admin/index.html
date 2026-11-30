@@ -400,7 +400,7 @@ const COLS=["productos","ventas","campanas","gastos","pedidos","seguimientos","p
 let pollTimer=null, knownOrders=null;
 async function api(path,opt={}){
   const r=await fetch(path,{credentials:"same-origin",headers:{"content-type":"application/json"},...opt});
-  if(r.status===401&&path!=="/api/login"){S.mode="login";render();throw {code:"auth"}}
+  if(r.status===401&&path!=="/api/login"&&!path.startsWith("/api/recuperar")){S.mode="login";render();throw {code:"auth"}}
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw {code:"http",message:d.error||("Error "+r.status)};
   return d;
@@ -439,10 +439,11 @@ async function saveCfg(cfg){
 function vLogin(){
   return '<div class="panel" style="max-width:420px;margin:40px auto;display:grid;gap:14px"><h1 style="font-size:24px">Administración</h1><p class="sub" style="margin:0">Escriba su contraseña para entrar al panel de la tienda.</p>'+
    '<form id="loginf" style="display:grid;gap:12px"><label class="f" for="pw">Contraseña de administrador<input id="pw" type="password" autocomplete="current-password" required></label><div id="loginerr" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="loginb">Entrar</button></form>'+
-   '<a href="/" class="muted" style="font-size:13px">← Volver al catálogo</a></div>';
+   '<button type="button" class="btn" id="forgot" style="justify-self:start">¿Olvidó su contraseña?</button><a href="/" class="muted" style="font-size:13px">← Volver al catálogo</a></div>';
 }
 function bindLogin(){
   const f=$("#loginf");if(!f)return;$("#pw").focus();
+  $("#forgot").addEventListener("click",()=>{S.mode="recuperar";render()});
   f.addEventListener("submit",async e=>{e.preventDefault();const b=$("#loginb");b.disabled=true;b.textContent="Entrando…";$("#loginerr").textContent="";
     try{await api("/api/login",{method:"POST",body:JSON.stringify({password:$("#pw").value})});S.mode="loading";render();await reload();startPoll()}
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
@@ -450,13 +451,18 @@ function bindLogin(){
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
-  S.month=mkey(today());S.mode="loading";route();render();
+  S.month=mkey(today());
+  // enlace de recuperación que llega por correo: #restablecer=TOKEN
+  const mt=(location.hash||"").match(/^#restablecer=([0-9a-f]{48})$/);
+  if(mt){S.rtoken=mt[1];try{history.replaceState(null,"",location.pathname)}catch(e){}S.mode="restablecer";route();render();return}
+  if(location.hash==="#recuperar"){try{history.replaceState(null,"",location.pathname)}catch(e){}S.mode="recuperar";route();render();return}
+  S.mode="loading";route();render();
   await reload();if(S.mode==="live")startPoll();
 }
 
 /* ---------- routing ---------- */
 function route(){const h=(location.hash||"").slice(1);S.view=VIEWS.some(v=>v[0]===h)?h:"inicio"}
-window.addEventListener("hashchange",()=>{route();render();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{const mt=(location.hash||"").match(/^#restablecer=([0-9a-f]{48})$/);if(mt){S.rtoken=mt[1];try{history.replaceState(null,"",location.pathname)}catch(e){}S.mode="restablecer"}route();render();window.scrollTo(0,0)});
 
 /* ---------- render ---------- */
 function render(){
@@ -464,7 +470,7 @@ function render(){
   
   $("#tabs").innerHTML=TABS.map(([k,l])=>'<a class="tab" href="#'+k+'" '+(S.view===k?'aria-current="page"':'')+'>'+ICONS[k]+'<span>'+l+'</span></a>').join("");
   document.querySelectorAll(".tab").forEach(a=>a.style.textDecoration="none");
-  if(S.mode==="login"){$("#tabs").innerHTML="";$("#gear").hidden=true;$("#gsearch").hidden=true;$("#main").innerHTML=vLogin();bindLogin();return}
+  if(["login","recuperar","restablecer"].includes(S.mode)){$("#tabs").innerHTML="";$("#gear").hidden=true;$("#gsearch").hidden=true;$("#main").innerHTML=S.mode==="recuperar"?vRecuperar():S.mode==="restablecer"?vRestablecer():vLogin();(S.mode==="recuperar"?bindRecuperar:S.mode==="restablecer"?bindRestablecer:bindLogin)();return}
   $("#gear").hidden=false;$("#gsearch").hidden=false;
   let banner="";
   if(S.stale) banner='<div class="banner">No se pudo conectar con el servidor. Lo que ve puede estar desactualizado.</div>';
@@ -597,7 +603,7 @@ function vAjustes(){
    '<label class="setrow" for="s-envios" style="grid-template-columns:1fr"><span class="t">Opciones de envío</span><span class="m">Una por línea: nombre = costo</span><textarea id="s-envios" rows="4" style="grid-row:auto;grid-column:1;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font:inherit;color:var(--ink);width:100%">'+esc(envios().map(e=>e.n+" = "+e.c).join("\n"))+'</textarea></label>'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
    '</div></div><div><button class="btn primary" data-act="saveCfg">Guardar ajustes</button></div>'+
-   vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
+   vSeguridad()+vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
    '<div class="panel" style="display:grid;gap:10px;border-color:var(--bad-bg)"><h2 style="margin:0">Empezar el catálogo de cero</h2><p class="muted" style="margin:0">Borra todos los productos ('+S.productos.length+') y sus fotos subidas. Sus pedidos, ventas, clientes y ajustes no se tocan. Antes de borrar se descarga un respaldo automáticamente.</p><div><button class="btn danger" data-act="borrarTodo"'+(S.productos.length?'':' disabled')+'>Borrar todos los productos</button></div></div>';
 }
 
@@ -961,6 +967,62 @@ function bindInforme(m){
   m.querySelector('[data-act="infSend"]').addEventListener("click",async ev=>{const b=ev.currentTarget;b.disabled=true;b.textContent="Enviando…";
     try{const r=await api("/api/admin/informe/enviar",{method:"POST",body:JSON.stringify({mes:val("inf-mes"),correo:val("inf-correo")})});toast("Informe enviado a "+r.a)}catch(e){if(e.code!=="auth")toast(e.message||"No se pudo enviar")}
     b.disabled=false;b.textContent="Enviar ahora"});
+}
+
+/* ---------- recuperar y cambiar la contraseña del panel ---------- */
+function vRecuperar(){
+  return '<div class="panel" style="max-width:480px;margin:40px auto;display:grid;gap:16px"><h1 style="font-size:24px;margin:0">Recuperar el acceso</h1>'+
+   '<form id="rc-f" style="display:grid;gap:10px"><b>Con su código de recuperación</b><span class="muted" style="font-size:13.5px">Es el código que generó en Ajustes → Seguridad y guardó aparte.</span>'+
+   '<label class="f" for="rc-c">Código<input id="rc-c" autocomplete="off" autocapitalize="characters" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" required></label>'+
+   '<label class="f" for="rc-n">Contraseña nueva (mínimo 10 caracteres)<input id="rc-n" type="password" autocomplete="new-password" minlength="10" required></label>'+
+   '<label class="f" for="rc-n2">Repita la contraseña nueva<input id="rc-n2" type="password" autocomplete="new-password" minlength="10" required></label>'+
+   '<div id="rc-e" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="rc-b">Cambiar contraseña y entrar</button></form>'+
+   '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Por correo</b><span class="muted" style="font-size:13.5px">Le enviamos un enlace al correo de recuperación (funciona cuando el envío de correos está activo).</span><div><button class="btn" id="rc-mail">Enviarme un enlace</button></div><div id="rc-m" class="muted" style="font-size:13px"></div></div>'+
+   '<div style="display:grid;gap:6px;border-top:1px solid var(--line);padding-top:14px"><b>Si no tiene ninguno de los dos</b><span class="muted" style="font-size:13.5px">En Cloudflare: Workers &amp; Pages → pegasushyper-com → Settings → Variables and Secrets → edite ADMIN_PASSWORD y póngale una contraseña nueva. Esa siempre funciona.</span></div>'+
+   '<button class="btn" id="rc-back" style="justify-self:start">← Volver a entrar</button></div>';
+}
+function bindRecuperar(){
+  const f=$("#rc-f");if(!f)return;$("#rc-c").focus();
+  $("#rc-back").addEventListener("click",()=>{S.mode="login";render()});
+  f.addEventListener("submit",async e=>{e.preventDefault();const er=$("#rc-e");er.textContent="";
+    if($("#rc-n").value!==$("#rc-n2").value){er.textContent="Las dos contraseñas no coinciden.";return}
+    const b=$("#rc-b");b.disabled=true;b.textContent="Revisando…";
+    try{await api("/api/recuperar/codigo",{method:"POST",body:JSON.stringify({codigo:$("#rc-c").value,nueva:$("#rc-n").value})});toast("Contraseña cambiada. El código ya no sirve: genere uno nuevo en Ajustes → Seguridad.");S.mode="loading";render();await reload();startPoll()}
+    catch(err){er.textContent=err.message||"No se pudo.";b.disabled=false;b.textContent="Cambiar contraseña y entrar"}});
+  $("#rc-mail").addEventListener("click",async ev=>{const b=ev.currentTarget;b.disabled=true;b.textContent="Enviando…";try{const r=await api("/api/recuperar/correo",{method:"POST"});$("#rc-m").textContent=r.mensaje}catch(e){$("#rc-m").textContent="No se pudo. Intente de nuevo en unos minutos."}b.textContent="Enviarme un enlace";setTimeout(()=>{b.disabled=false},120000)});
+}
+function vRestablecer(){
+  return '<div class="panel" style="max-width:440px;margin:40px auto;display:grid;gap:14px"><h1 style="font-size:24px;margin:0">Nueva contraseña</h1><p class="sub" style="margin:0">Escriba la contraseña nueva del panel.</p>'+
+   '<form id="rs-f" style="display:grid;gap:10px"><label class="f" for="rs-n">Contraseña nueva (mínimo 10 caracteres)<input id="rs-n" type="password" autocomplete="new-password" minlength="10" required></label><label class="f" for="rs-n2">Repítala<input id="rs-n2" type="password" autocomplete="new-password" minlength="10" required></label><div id="rs-e" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="rs-b">Guardar y entrar</button></form></div>';
+}
+function bindRestablecer(){
+  const f=$("#rs-f");if(!f)return;$("#rs-n").focus();
+  f.addEventListener("submit",async e=>{e.preventDefault();const er=$("#rs-e");er.textContent="";if($("#rs-n").value!==$("#rs-n2").value){er.textContent="Las dos contraseñas no coinciden.";return}
+    const b=$("#rs-b");b.disabled=true;
+    try{await api("/api/recuperar/enlace",{method:"POST",body:JSON.stringify({token:S.rtoken,nueva:$("#rs-n").value})});S.rtoken=null;toast("Contraseña cambiada");S.mode="loading";render();await reload();startPoll()}
+    catch(err){er.textContent=err.message||"No se pudo.";b.disabled=false}});
+}
+function vSeguridad(){
+  const sg=S.seg||{};
+  return '<div class="panel" style="display:grid;gap:14px" id="seg-panel"><h2 style="margin:0">Seguridad del panel</h2>'+
+   '<div style="display:grid;gap:10px"><b>Cambiar la contraseña</b>'+(sg.cambiada?'<span class="muted" style="font-size:13px">Última vez: '+fmtDate(sg.cambiada.slice(0,10))+'</span>':'')+
+   '<div class="fields">'+fld("sg-a","Contraseña actual","",{type:"password"})+fld("sg-n","Contraseña nueva (mín. 10)","",{type:"password"})+fld("sg-n2","Repita la nueva","",{type:"password"})+'</div><div><button class="btn primary" data-act="sgPass">Cambiar contraseña</button></div></div>'+
+   '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Código de recuperación</b><span class="muted" style="font-size:13.5px">Si olvida la contraseña, con este código entra y pone una nueva desde “¿Olvidó su contraseña?”. Sirve una sola vez. Guárdelo fuera del celular o la compu (en papel o en un gestor de contraseñas).</span>'+
+   '<span style="font-size:13.5px">'+(sg.codigo?'Tiene un código activo, creado el '+fmtDate(sg.codigo.slice(0,10))+'. Si genera otro, el anterior deja de servir.':'<b style="color:var(--bad)">Todavía no tiene un código.</b>')+'</span>'+
+   '<div><button class="btn" data-act="sgCode">'+(sg.codigo?'Generar un código nuevo':'Generar código')+'</button></div></div>'+
+   '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Correo de recuperación</b><span class="muted" style="font-size:13.5px">Adonde llega el enlace para cambiar la contraseña. '+(sg.correo?'El envío de correos está activo.':'Funciona cuando active el envío de correos (Para operar → Informe por correo).')+'</span>'+
+   '<div class="toolbar"><input class="search" id="sg-mail" type="email" value="'+esc(S.cfg.adminCorreo||S.cfg.informeCorreo||"")+'" placeholder="correo@ejemplo.com"><button class="btn" data-act="sgMail">Guardar</button></div></div></div>';
+}
+async function bindSeguridad(m){
+  const p=m.querySelector('[data-act="sgPass"]');if(!p)return;
+  p.addEventListener("click",async()=>{const a=val("sg-a"),n1=val("sg-n"),n2=val("sg-n2");if(n1!==n2){toast("Las dos contraseñas nuevas no coinciden.");return}if(n1.length<10){toast("La contraseña nueva debe tener al menos 10 caracteres.");return}
+    p.disabled=true;try{await api("/api/admin/clave",{method:"POST",body:JSON.stringify({actual:a,nueva:n1})});toast("Contraseña cambiada. Las otras sesiones abiertas se cerraron.");S.seg=null;render()}catch(e){if(e.code!=="auth")toast(e.message||"No se pudo cambiar")}p.disabled=false});
+  m.querySelector('[data-act="sgCode"]').addEventListener("click",async ev=>{const b=ev.currentTarget;if(S.seg&&S.seg.codigo&&!b.dataset.armed){b.dataset.armed="1";b.textContent="Toque otra vez: el código anterior dejará de servir";return}
+    b.disabled=true;try{const r=await api("/api/admin/codigo",{method:"POST"});S.seg=null;
+      openSheet("Su código de recuperación",'<p style="margin:0">Anótelo y guárdelo en un lugar seguro. <b>No se vuelve a mostrar.</b></p><div class="calc" style="text-align:center"><b class="num" style="font-size:22px;letter-spacing:.06em;user-select:all">'+esc(r.codigo)+'</b></div><p class="muted" style="margin:0">Si olvida la contraseña: en el panel toque “¿Olvidó su contraseña?”, escriba este código y ponga una contraseña nueva. Sirve una sola vez.</p>','<div class="right"><button class="btn" id="cd-cp">Copiar</button><button class="btn primary" data-close="1">Ya lo guardé</button></div>',()=>{$("#cd-cp").addEventListener("click",()=>copyText(r.codigo,"Código copiado"))});render()}
+    catch(e){if(e.code!=="auth")toast("No se pudo generar el código.")}b.disabled=false});
+  m.querySelector('[data-act="sgMail"]').addEventListener("click",()=>{const e=val("sg-mail").toLowerCase();if(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){toast("Revise el correo.");return}saveCfg({...S.cfg,adminCorreo:e});toast("Correo de recuperación guardado")});
+  if(!S.seg){try{S.seg=await api("/api/admin/seguridad");if(S.view==="ajustes"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
 }
 
 /* ---------- sheets (forms) ---------- */
@@ -1877,7 +1939,7 @@ function bindView(){
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
-  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);}
+  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);bindSeguridad(m);}
   if(S.view==="operar"){bindOperar(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
