@@ -467,7 +467,7 @@ function bindLogin(){
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1796179928";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1796180444";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -1228,11 +1228,11 @@ function formEgreso(g){
   const isNew=!g;g=g||{fecha:today(),concepto:"",categoria:"Otros",monto:"",proveedor:"",factura:"",metodo:"SINPE Móvil",adjuntos:[]};
   const st={list:[...(g.adjuntos||[])],quitar:[],nuevos:[]};
   const cats=CATG.includes(g.categoria)?CATG:CATG.concat([g.categoria]);
-  const body='<div class="fields">'+fld("g-concepto","Concepto",g.concepto,{wide:1,ph:"Ej. Recarga del celular"})+sel("g-cat","Categoría",cats,g.categoria)+fld("g-monto","Monto (₡)",g.monto,{num:1})+fld("g-fecha","Fecha",g.fecha,{type:"date"})+sel("g-met","Cómo pagó",METODOS,g.metodo||"SINPE Móvil")+fld("g-prov","Proveedor o comercio",g.proveedor,{ph:"Ej. ICE, CDC Internacional"})+fld("g-fact","N.º de factura",g.factura,{ph:"Opcional"})+adjBox(st.list)+'</div>'+
+  const body='<div class="fields">'+fld("g-concepto","Concepto",g.concepto,{wide:1,ph:"Ej. Recarga del celular"})+sel("g-cat","Categoría",cats,g.categoria)+fld("g-monto","Monto (₡)",g.monto,{num:1})+fld("g-fecha","Fecha",g.fecha,{type:"date"})+sel("g-met","Cómo pagó",METODOS,g.metodo||"SINPE Móvil")+fld("g-prov","Proveedor o comercio",g.proveedor,{ph:"Ej. ICE, CDC Internacional"})+fld("g-fact","N.º de factura",g.factura,{ph:"Opcional"})+sel("g-iva","¿La factura trae IVA?",[["no","No, o no sé"],["si","Sí, 13 % incluido en el monto"]],g.conIva?"si":"no")+sel("g-ded","¿Es gasto del negocio?",[["si","Sí, es deducible"],["no","No (pago de renta o IVA, multa, gasto personal)"]],g.noDeducible?"no":"si")+adjBox(st.list)+'</div>'+
    (g.auto?'<p class="muted" style="margin:0;font-size:12.5px">Este gasto lo anotó el sistema (gasto fijo o planilla). Puede adjuntarle la factura.</p>':'');
   const foot=(isNew?'':delButton())+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="g-save">Guardar</button></div>';
   openSheet(isNew?"Nuevo egreso":"Editar egreso",body,foot,()=>{bindAdj(st);
-    $("#g-save").addEventListener("click",async()=>{const d={...g,concepto:val("g-concepto"),categoria:val("g-cat"),monto:n(val("g-monto")),fecha:val("g-fecha")||today(),metodo:val("g-met"),proveedor:val("g-prov"),factura:val("g-fact"),adjuntos:st.list};if(!d.concepto||!d.monto){toast("Escriba el concepto y el monto.");return}if(await saveDoc("gastos",g.id,d)){adjLimpiar(st);closeSheet();toast("Egreso guardado")}});
+    $("#g-save").addEventListener("click",async()=>{const d={...g,concepto:val("g-concepto"),categoria:val("g-cat"),monto:n(val("g-monto")),fecha:val("g-fecha")||today(),metodo:val("g-met"),proveedor:val("g-prov"),factura:val("g-fact"),conIva:val("g-iva")==="si",noDeducible:val("g-ded")==="no",adjuntos:st.list};if(!d.concepto||!d.monto){toast("Escriba el concepto y el monto.");return}if(await saveDoc("gastos",g.id,d)){adjLimpiar(st);closeSheet();toast("Egreso guardado")}});
     if(!isNew)armDelete(async()=>{const ok=await delDoc("gastos",g.id);if(ok)(g.adjuntos||[]).concat(st.nuevos.map(id=>({id}))).forEach(a=>api("/api/admin/adjunto/"+encodeURIComponent(a.id),{method:"DELETE"}).catch(()=>{}));return ok});
   });
 }
@@ -1428,7 +1428,10 @@ function eventosPago(desde,hasta){const E=[],c=plCfg(),hayP=activos().length>0||
       const pk=m===0?(y-1)+"-12":y+"-"+String(m).padStart(2,"0"),pr=planillaDe(pk);
       if(pr&&pr.totales&&pr.totales.renta>0)E.push({k:"ret-"+mk,f:mk+"-15",t:"Declarar y pagar la renta retenida de salarios de "+prev,m:crc(pr.totales.renta)+" · Hacienda",cat:"Hacienda",go:"planilla"});
       if(m===11)E.push({k:"agui-"+y,f:y+"-12-20",t:"Último día para pagar el aguinaldo",m:"Total calculado en Aguinaldo",cat:"Planilla",go:"aguinaldo",done:!!((S.planillas||[]).find(x=>x.id==="aguinaldo-"+y)||{}).pagado})}
-    if(S.cfg.iva)E.push({k:"iva-"+mk,f:mk+"-15",t:"Declarar y pagar el IVA de "+prev,m:"Hacienda · día 15",cat:"Hacienda",go:"libro"});
+    const fc=fisCfg();
+    if(S.cfg.iva&&fc.inscrita){const iv=contaMeses([shiftMonth(mk,-1)]).ivaPagar;E.push({k:"iva-"+mk,f:siguienteHabil(mk+"-15"),t:"Declarar y pagar el IVA de "+prev,m:(iv>0?crc(iv)+" estimado · ":"")+"Hacienda (TRIBU-CR)",cat:"Hacienda",go:"contab"})}
+    if(fc.inscrita&&[5,8,11].includes(m))E.push({k:"parcial-"+y+"-"+(m+1),f:ymd(ultimoHabil(y,m)),t:"Pago parcial de renta",m:crc(Math.round(fc.impAnterior*0.25))+" · 25 % del impuesto del año anterior",cat:"Hacienda",go:"contab",done:!!fc.pagados["parcial-"+y+"-"+(m+1)]});
+    if(fc.inscrita&&m===2)E.push({k:"d101-"+(y-1),f:siguienteHabil(y+"-03-15"),t:"Declaración anual de renta "+(y-1),m:"Hacienda (TRIBU-CR)",cat:"Hacienda",go:"contab"});
     (S.recordatorios||[]).filter(r=>!String(r.id).startsWith("_")).forEach(r=>{const dia=Math.min(n(r.dia)||1,ult.getDate());if(r.frecuencia==="anual"&&n(r.mes)!==m+1)return;E.push({k:"r-"+r.id+"-"+mk,f:mk+"-"+String(dia).padStart(2,"0"),t:r.nombre,m:(n(r.monto)?crc(n(r.monto)):"")+(r.nota?(n(r.monto)?" · ":"")+r.nota:""),cat:r.frecuencia==="anual"?"Anual":"Mensual",rid:r.id})})}
   (S.personal||[]).filter(p=>p.estado!=="baja").forEach(p=>{if(p.tipoContrato!=="indefinido"&&p.fechaFin)E.push({k:"fin-"+p.id+p.fechaFin,f:p.fechaFin,t:"Vence el contrato de "+p.nombre,m:"Renuévelo por escrito o prepare la liquidación",cat:"Contratos",go:"contratos"});if(p.fechaIngreso){const pr=addMeses(p.fechaIngreso,3);E.push({k:"prueba-"+p.id,f:pr,t:"Termina el período de prueba de "+p.nombre,m:"Después de esta fecha el despido sin causa paga preaviso y cesantía",cat:"Contratos",go:"contratos"})}});
   const hechos=new Set(((S.recordatorios||[]).find(r=>r.id==="_hechos")||{}).keys||[]);
@@ -1454,13 +1457,15 @@ function alertasOficina(){const hoy=today(),E=eventosPago(ymd(new Date(Date.now(
   return E.map(e=>{const d=diasHasta(e.f);return[d<0?"bad":d<=1?"warn":"neutral",d<0?"Atrasado":d===0?"Vence hoy":"En "+d+" día"+(d===1?"":"s"),e.t+" · Administración → Fechas de pago"]})}
 
 /* ---------- vista principal ---------- */
-const OF_TABS=[["libro","Ingresos y egresos"],["planilla","Planilla"],["aguinaldo","Aguinaldo"],["contratos","Contratos"],["fechas","Fechas de pago"]];
-function vOficina(){const ov=OF_TABS.some(x=>x[0]===S.ov)?S.ov:"libro";
+const OF_TABS=[["contab","Contabilidad e impuestos"],["libro","Ingresos y egresos"],["planilla","Planilla"],["aguinaldo","Aguinaldo"],["contratos","Contratos"],["fechas","Fechas de pago"]];
+function vOficina(){const ov=OF_TABS.some(x=>x[0]===S.ov)?S.ov:"contab";
   const tabs='<div class="seg" role="tablist" style="flex-wrap:wrap">'+OF_TABS.map(([k,l])=>'<button type="button" role="tab" data-ov="'+k+'" aria-selected="'+(ov===k)+'">'+l+'</button>').join("")+'</div>';
-  const body={libro:vLibro,planilla:vPlanilla,aguinaldo:vAguinaldo,contratos:vContratos,fechas:vFechas}[ov]();
+  const body={contab:vContab,libro:vLibro,planilla:vPlanilla,aguinaldo:vAguinaldo,contratos:vContratos,fechas:vFechas}[ov]();
   return header("Administración","Plata que entra y sale, planilla, aguinaldo, contratos y fechas de pago")+tabs+body}
 function bindOficina(m){
   m.querySelectorAll("[data-ov]").forEach(b=>b.addEventListener("click",()=>{S.ov=b.dataset.ov;render()}));
+  m.querySelectorAll("[data-cper]").forEach(b=>b.addEventListener("click",()=>{S.cper=b.dataset.cper;render()}));
+  m.querySelectorAll("[data-pagado]").forEach(b=>b.addEventListener("click",async()=>{const k=b.dataset.pagado;if(k.startsWith("parcial-")){const f=S.cfg.fiscal||{},pg={...(f.pagados||{})};pg[k]?delete pg[k]:pg[k]=today();await saveCfg({...S.cfg,fiscal:{...f,pagados:pg}})}else await marcarHecho(k)}));
   m.querySelectorAll("[data-lf]").forEach(b=>b.addEventListener("click",()=>{S.lf=b.dataset.lf;render()}));
   m.querySelectorAll("[data-mov]").forEach(r=>r.addEventListener("click",()=>{const[t,id]=r.dataset.mov.split(/:(.+)/);
     if(t==="gasto")formEgreso(S.gastos.find(x=>x.id===id));else if(t==="ingreso")formIngreso((S.ingresos||[]).find(x=>x.id===id));else if(t==="venta")formVenta(S.ventas.find(x=>x.id===id));else if(t==="camp"){location.hash="#publicidad"}}));
@@ -1472,9 +1477,95 @@ function bindOficina(m){
   m.querySelectorAll("[data-of]").forEach(b=>b.addEventListener("click",async()=>{const a=b.dataset.of;
     if(a==="newEgr")formEgreso();else if(a==="newIng")formIngreso();else if(a==="csv")csvMes();else if(a==="newPer")formPersona();else if(a==="newRec")formRec();else if(a==="recFijos")recDeFijos();
     else if(a==="plGuardar"){if(await guardarPlanilla({}))toast("Planilla guardada")}else if(a==="plPagar")pagarPlanilla();else if(a==="plReabrir")reabrirPlanilla();else if(a==="plDesglose"){if(document.getElementById("pl-panel"))await guardarPlanilla({});desgloseCCSS()}else if(a==="plBoletas"){if(document.getElementById("pl-panel")&&!(planillaDe(S.month||mkey(today()))||{}).pagada)await guardarPlanilla({});boletas()}
+    else if(a==="paquete")paqueteContador();else if(a==="fcGuardar"){const f=S.cfg.fiscal||{};await saveCfg({...S.cfg,fiscal:{...f,inscrita:val("fc-ins")==="si",tipo:val("fc-tipo"),impAnterior:n(val("fc-ant")),ivaCompras:val("fc-ivac")!=="no",hijos:n(val("fc-hijos")),conyuge:val("fc-cony")==="si"}});toast("Guardado")}
     else if(a==="agPagar")pagarAguinaldo(true);else if(a==="agReabrir")pagarAguinaldo(false);
     else if(a==="plCfg"){const c={...S.cfg,planilla:{...(S.cfg.planilla||{}),patrono:{nombre:val("pc-nombre"),cedula:val("pc-ced"),domicilio:val("pc-dom")},frecuencia:val("pc-frec"),rt:n(val("pc-rt")),ina:val("pc-ina")}};await saveCfg(c);toast("Datos de la planilla guardados")}}));
 }
+
+/* ---------- contabilidad, impuestos y cierre fiscal ---------- */
+/* Impuesto sobre las utilidades 2026 (Decreto 45333-H): período fiscal del 1 de enero al 31 de diciembre. */
+const UTIL={fisica:{tramos:[[6244000,0],[8329000,0.10],[10414000,0.15],[20872000,0.20],[Infinity,0.25]],hijo:20520,conyuge:31080},
+  pyme:[[5621000,0.05],[8433000,0.10],[11243000,0.15],[Infinity,0.20]],topePyme:119174000,general:0.30};
+const GRAVABLES=["Venta fuera de la tienda","Otro ingreso"];
+function fisCfg(){const f=S.cfg.fiscal||{};return{tipo:f.tipo||"fisica",inscrita:f.inscrita!=null?!!f.inscrita:feCfg().inscrita,ivaCompras:f.ivaCompras!==false,impAnterior:n(f.impAnterior),hijos:n(f.hijos),conyuge:!!f.conyuge,pagados:f.pagados||{}}}
+function tramosCalc(base,T){let r=0,prev=0;for(const[tope,t]of T){if(base>prev)r+=(Math.min(base,tope)-prev)*t;prev=tope}return r}
+function rentaUtilidades(neta,bruta){const f=fisCfg();if(neta<=0)return 0;
+  if(f.tipo==="juridica")return Math.round(bruta<=UTIL.topePyme?tramosCalc(neta,UTIL.pyme):neta*UTIL.general);
+  const r=tramosCalc(neta,UTIL.fisica.tramos);return Math.max(0,Math.round(r-(r>0?f.hijos*UTIL.fisica.hijo+(f.conyuge?UTIL.fisica.conyuge:0):0)))}
+const ivaDe=m=>m*13/113;
+function contaMeses(ms){const set=new Set(ms),f=fisCfg(),cobraIva=!!S.cfg.iva,credito=cobraIva&&f.inscrita;
+  const vs=S.ventas.filter(v=>set.has(mkey(v.fecha))).map(v=>calcVenta(v));
+  const ventas=vs.reduce((a,c)=>a+c.total,0),ivaV=vs.reduce((a,c)=>a+c.iva,0),costo=vs.reduce((a,c)=>a+c.costo,0),com=vs.reduce((a,c)=>a+c.com,0);
+  const ing=(S.ingresos||[]).filter(i=>set.has(mkey(i.fecha)));const otros=ing.filter(i=>GRAVABLES.includes(i.categoria)).reduce((a,i)=>a+n(i.monto),0),noGrav=ing.filter(i=>!GRAVABLES.includes(i.categoria)).reduce((a,i)=>a+n(i.monto),0);
+  const pub=S.campanas.filter(c=>set.has(mkey(c.inicio))).reduce((a,c)=>a+n(c.inversion),0);
+  const ivaCostos=credito&&f.ivaCompras?ivaDe(costo):0;
+  const G=S.gastos.filter(g=>set.has(mkey(g.fecha)));const porCat={};let gastosDed=0,noDed=0,ivaG=0,sinComp=0,sinCompN=0;
+  G.forEach(g=>{const m=n(g.monto),iv=credito&&g.conIva?ivaDe(m):0;ivaG+=iv;if(g.noDeducible){noDed+=m;return}const neto=m-iv;gastosDed+=neto;const c=g.categoria||"Otros";porCat[c]=(porCat[c]||0)+neto;if(!g.auto&&!(g.adjuntos||[]).length){sinComp+=m;sinCompN++}});
+  const ventasNetas=ventas-ivaV,costoNeto=costo-ivaCostos;
+  const utilidad=ventasNetas+otros-costoNeto-com-pub-gastosDed;
+  const ivaPagar=cobraIva?ivaV-ivaCostos-ivaG:0;
+  return{ventas,ivaV,ventasNetas,otros,noGrav,costo,costoNeto,ivaCostos,ivaG,com,pub,gastosDed,noDed,porCat,sinComp,sinCompN,utilidad,ivaPagar,bruta:ventasNetas+otros}}
+function mesesAnio(y){const hoy=mkey(today()),out=[];for(let m=1;m<=12;m++){const k=y+"-"+String(m).padStart(2,"0");if(k<=hoy)out.push(k)}return out}
+function ultimoHabil(y,m){const d=new Date(y,m+1,0);while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()-1);return d}
+function siguienteHabil(f){const d=new Date(f+"T12:00");while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);return ymd(d)}
+function proyAnio(y){const ms=mesesAnio(y),a=contaMeses(ms),hoy=new Date(),cur=y===hoy.getFullYear();
+  const trans=cur?(hoy.getMonth()+hoy.getDate()/new Date(y,hoy.getMonth()+1,0).getDate()):12,fac=trans>0?12/trans:1;
+  const utilP=a.utilidad*fac,brutaP=a.bruta*fac;return{a,trans,fac,utilP,brutaP,rentaHoy:rentaUtilidades(a.utilidad,a.bruta),rentaP:rentaUtilidades(utilP,brutaP)}}
+function obligaciones(){const f=fisCfg(),hoy=today(),y=+hoy.slice(0,4),mk=mkey(hoy),pm=shiftMonth(mk,-1),O=[];const hechos=new Set(((S.recordatorios||[]).find(r=>r.id==="_hechos")||{}).keys||[]);
+  if(S.cfg.iva&&f.inscrita){const ip=contaMeses([pm]).ivaPagar,ic=contaMeses([mk]).ivaPagar;
+    O.push({t:"IVA de "+monthLabel(pm).toLowerCase(),f:siguienteHabil(mk+"-15"),m:Math.max(0,ip),nota:ip<0?"Saldo a favor de "+crc(-ip):"IVA cobrado menos el de sus compras",k:"iva-"+mk});
+    O.push({t:"IVA de "+monthLabel(mk).toLowerCase()+" (va sumando)",f:siguienteHabil(shiftMonth(mk,1)+"-15"),m:Math.max(0,ic),nota:"Cambia con cada venta y cada compra",k:"iva-"+shiftMonth(mk,1)})}
+  if(f.inscrita){const parc=Math.round(f.impAnterior*0.25);[[5,"Primer"],[8,"Segundo"],[11,"Tercer"]].forEach(([m,nom])=>{const fd=ymd(ultimoHabil(y,m)),k="parcial-"+y+"-"+(m+1);
+      O.push({t:nom+" pago parcial de renta "+y,f:fd,m:parc,nota:f.impAnterior?"25 % del impuesto del período anterior":"Primer año: si no declaró renta antes, no hay parcial",k,pagado:!!f.pagados[k]})});
+    const p=proyAnio(y),parcPag=[5,8,11].filter(m=>f.pagados["parcial-"+y+"-"+(m+1)]||hechos.has("parcial-"+y+"-"+(m+1))).length*parc;
+    O.push({t:"Declaración anual de renta "+y,f:siguienteHabil((y+1)+"-03-15"),m:Math.max(0,p.rentaP-parcPag),nota:"Estimado al ritmo actual, menos los parciales pagados",k:"d101-"+y})}
+  const pl=planillaDe(mk)||planillaDe(pm);if(pl&&pl.totales){const t=pl.totales,mm=pl.id;
+    O.push({t:"CCSS de "+monthLabel(mm).toLowerCase(),f:shiftMonth(mm,1)+"-20",m:t.patronal+t.obrero,nota:"Patrono y trabajadores",k:"ccss-"+mm});
+    if(t.renta>0)O.push({t:"Renta retenida de salarios de "+monthLabel(mm).toLowerCase(),f:siguienteHabil(shiftMonth(mm,1)+"-15"),m:t.renta,nota:"Hacienda",k:"ret-"+mm})}
+  const Y=anioAguinaldo(),agr=(S.planillas||[]).find(x=>x.id==="aguinaldo-"+Y);if((S.personal||[]).length&&hoy>=Y+"-11-01"&&hoy<=Y+"-12-20"){const tot=(S.personal||[]).reduce((s,p)=>s+aguinaldoDe(p,Y).aguinaldo,0);O.push({t:"Aguinaldo "+Y,f:Y+"-12-20",m:tot,nota:"Sin cargas ni renta",k:"agui-"+Y,pagado:!!(agr&&agr.pagado)})}
+  return O.map(o=>({...o,pagado:o.pagado||hechos.has(o.k)})).filter(o=>o.f>=ymd(new Date(Date.now()-20*864e5))).sort((a,b)=>a.f.localeCompare(b.f))}
+function barras(items,total){const mx=Math.max(1,...items.map(x=>Math.abs(x[1])));return '<div style="display:grid;gap:8px">'+items.map(([l,v,col])=>'<div style="display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13.5px"><span>'+esc(l)+'</span><span style="height:10px;border-radius:5px;background:var(--line);overflow:hidden"><span style="display:block;height:100%;width:'+Math.max(1,Math.abs(v)/mx*100)+'%;background:'+(col||"var(--ink,#0A0A0C)")+';border-radius:5px"></span></span><span class="num">'+crc(v)+(total?' <span class="muted">· '+pctx(total?v/total:0)+'</span>':'')+'</span></div>').join("")+'</div>'}
+function vContab(){const f=fisCfg(),hoy=today(),y=+hoy.slice(0,4),mk=mkey(hoy),per=S.cper||"anio";
+  const ms=per==="mes"?[mk]:per==="mesant"?[shiftMonth(mk,-1)]:per==="ant"?mesesAnio(y-1):mesesAnio(y);
+  const lab=per==="mes"?monthLabel(mk):per==="mesant"?monthLabel(shiftMonth(mk,-1)):per==="ant"?"Año fiscal "+(y-1):"Año fiscal "+y+" (1 ene – hoy)";
+  const a=contaMeses(ms),py=proyAnio(per==="ant"?y-1:y),O=obligaciones(),prox=O.filter(o=>!o.pagado&&diasHasta(o.f)<=30),totProx=prox.reduce((s,o)=>s+o.m,0);
+  const chips='<div class="chips" role="tablist">'+[["mes","Este mes"],["mesant","Mes anterior"],["anio","Año fiscal "+y],["ant","Año fiscal "+(y-1)]].map(([k,l])=>'<button class="chip" data-cper="'+k+'" aria-pressed="'+(per===k)+'">'+l+'</button>').join("")+'</div>';
+  const aviso=!f.inscrita?'<div class="banner" style="background:var(--warn-bg,#fff6d6);color:inherit;border-radius:12px;padding:12px 14px">Todavía no está inscrita en Hacienda. Los impuestos que ve aquí son lo que pagaría si ya lo estuviera, para que sepa cuánto apartar. Cuando se inscriba, márquelo abajo y aparecen las fechas reales.</div>':'';
+  const kp='<div class="kpis"><div class="kpi"><span class="lab">Ventas sin IVA</span><span class="val">'+crc(a.ventasNetas)+'</span><span class="note">'+esc(lab)+'</span></div><div class="kpi"><span class="lab">Utilidad antes de impuestos</span><span class="val" style="color:'+(a.utilidad<0?'var(--bad)':'var(--good)')+'">'+crc(a.utilidad)+'</span></div><div class="kpi"><span class="lab">Renta estimada '+(per==="ant"?y-1:y)+'</span><span class="val">'+crc(py.rentaP)+'</span><span class="note">Al ritmo actual, al 31 de diciembre</span></div><div class="kpi"><span class="lab">Por pagar en 30 días</span><span class="val">'+crc(totProx)+'</span><span class="note">'+prox.length+' pago'+(prox.length===1?'':'s')+'</span></div></div>';
+  const por=O.length?'<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">Cuánto tiene que pagar y cuándo</h2><div class="list">'+O.map(o=>{const d=diasHasta(o.f),cls=o.pagado?"good":d<0?"bad":d<=7?"warn":"neutral",l=o.pagado?"Pagado":d<0?"Atrasado":d===0?"Hoy":"En "+d+" días";
+      return '<div class="item" style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between"><span class="t" style="flex:1 1 240px;min-width:0">'+esc(o.t)+'<br><span class="m">Vence el '+fmtDate(o.f)+' · '+esc(o.nota)+'</span></span><span class="num" style="font-weight:700">'+crc(o.m)+'</span><span style="display:flex;gap:6px;align-items:center"><span class="pill '+cls+'">'+l+'</span><button class="btn small" data-pagado="'+esc(o.k)+'">'+(o.pagado?'Deshacer':'Pagado')+'</button></span></div>'}).join("")+'</div><p class="muted" style="margin:0;font-size:12.5px">Los montos se recalculan solos con cada venta, gasto y planilla. Son estimados para apartar la plata; la declaración la confirma su contador.</p></div>':'';
+  const fila=(l,v,o={})=>'<tr'+(o.b?' style="font-weight:700"':'')+'><td'+(o.sub?' style="padding-left:22px" class="muted"':'')+'>'+l+'</td><td class="r num"'+(o.c?' style="color:'+o.c+'"':'')+'>'+(v==null?'':crc(v))+'</td><td class="r num muted">'+(v==null||!a.ventasNetas?'':pctx(Math.abs(v)/a.ventasNetas))+'</td></tr>';
+  const cats=Object.entries(a.porCat).sort((x,z)=>z[1]-x[1]);
+  const er='<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">Estado de resultados · '+esc(lab)+'</h2><div class="tablewrap"><table><thead><tr><th>Concepto</th><th class="r">Monto</th><th class="r">% de ventas</th></tr></thead><tbody>'+
+   fila("Ventas cobradas",a.ventas)+(a.ivaV?fila("− IVA cobrado (es de Hacienda)",-a.ivaV,{sub:1}):'')+fila("Ventas netas",a.ventasNetas,{b:1})+(a.otros?fila("+ Otros ingresos del negocio",a.otros):'')+
+   fila("− Costo del producto vendido",-a.costoNeto)+(a.ivaCostos?fila("IVA de esas compras, que se descuenta del IVA a pagar: "+crc(a.ivaCostos),null,{sub:1}):'')+fila("Utilidad bruta",a.ventasNetas+a.otros-a.costoNeto,{b:1})+
+   fila("− Comisiones de pago",-a.com)+fila("− Publicidad",-a.pub)+cats.map(([c,v])=>fila("− "+esc(c),-v)).join("")+
+   fila("Utilidad antes de impuestos",a.utilidad,{b:1,c:a.utilidad<0?'var(--bad)':'var(--good)'})+fila("− Impuesto de renta estimado",-(per==="mes"||per==="mesant"?Math.round(py.rentaP*(a.utilidad>0&&py.utilP>0?a.utilidad/py.utilP:0)):py.rentaHoy))+
+   fila("Utilidad neta estimada",a.utilidad-(per==="mes"||per==="mesant"?Math.round(py.rentaP*(a.utilidad>0&&py.utilP>0?a.utilidad/py.utilP:0)):py.rentaHoy),{b:1})+'</tbody></table></div>'+
+   (a.noGrav?'<p class="muted" style="margin:0;font-size:12.5px">No se cuentan como ingreso: aportes de capital, préstamos y reembolsos ('+crc(a.noGrav)+').</p>':'')+(a.noDed?'<p class="muted" style="margin:0;font-size:12.5px">Egresos marcados como no deducibles: '+crc(a.noDed)+'.</p>':'')+
+   (a.sinCompN?'<div class="tip" style="color:var(--bad)">'+a.sinCompN+' egreso(s) por '+crc(a.sinComp)+' no tienen factura adjunta. Sin factura electrónica Hacienda puede no aceptarlos como gasto.</div>':'')+'</div>';
+  const base=a.ventasNetas||1,impP=per==="mes"||per==="mesant"?Math.round(py.rentaP*(a.utilidad>0&&py.utilP>0?a.utilidad/py.utilP:0)):py.rentaHoy;
+  const reparto=[["Producto (proveedor)",a.costoNeto,"#6B6A78"],["Publicidad",a.pub,"#B88A2C"],["Comisiones de pago",a.com,"#A35C00"]].concat(cats.map(([c,v])=>[c,v,"#8E8AA8"])).concat([["Impuesto de renta",impP,"#B23A3A"],["Le queda a usted",a.utilidad-impP,"#1F7A4C"]]);
+  const rep='<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">A dónde se va lo que vende</h2><p class="muted" style="margin:0;font-size:13px">De '+crc(a.ventasNetas)+' en ventas netas ('+esc(lab.toLowerCase())+'):</p>'+(a.ventasNetas?barras(reparto,base):'<p style="margin:0">Todavía no hay ventas en este período.</p>')+'</div>';
+  const ivaT=S.cfg.iva?'<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">IVA mes a mes '+y+'</h2><div class="tablewrap"><table><thead><tr><th>Mes</th><th class="r">IVA cobrado</th><th class="r">IVA de compras</th><th class="r">A pagar</th><th>Vence</th></tr></thead><tbody>'+mesesAnio(y).map(k=>{const c=contaMeses([k]);return '<tr><td>'+monthLabel(k)+'</td><td class="r num">'+crc(c.ivaV)+'</td><td class="r num">'+crc(c.ivaCostos+c.ivaG)+'</td><td class="r num"><b>'+crc(c.ivaPagar)+'</b></td><td class="num">'+fmtDate(siguienteHabil(shiftMonth(k,1)+"-15"))+'</td></tr>'}).join("")+'</tbody></table></div></div>':'';
+  const inv=S.productos.reduce((s,p)=>{const st=stockDe(p).actual;return s+(st>0?st*n(p.costo):0)},0),porCobrar=S.pedidos.filter(p=>p.estado==="nuevo").reduce((s,p)=>s+totalP(p),0),feP=S.pedidos.filter(feNecesita).length;
+  const plSin=mesesAnio(y).filter(k=>activos(k+"-15").length&&!(planillaDe(k)||{}).pagada).length,agP=!!((S.planillas||[]).find(x=>x.id==="aguinaldo-"+y)||{}).pagado;
+  const chk=[[!a.sinCompN,"Todos los egresos con su factura",a.sinCompN?a.sinCompN+" sin comprobante este período":"Listo"],[!feP,"Facturas electrónicas de ventas al día",feP?feP+" pedido(s) sin factura":"Listo"],[!plSin,"Planillas del año pagadas",plSin?plSin+" mes(es) sin marcar como pagada":"Listo"],[!(S.personal||[]).length||agP,"Aguinaldo pagado antes del 20 de diciembre",(S.personal||[]).length?(agP?"Listo":"Pendiente"):"Sin trabajadores"],[true,"Inventario al 31 de diciembre",crc(inv)+" a costo · cuente lo físico y compare"],[!porCobrar,"Cuentas por cobrar",porCobrar?crc(porCobrar)+" en pedidos sin pagar":"Nada pendiente"]];
+  const cierre='<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">Cierre fiscal '+y+' · 31 de diciembre</h2><div class="list">'+chk.map(([ok,t,m])=>'<div class="item" style="grid-template-columns:auto minmax(0,1fr);align-items:center"><span class="pill '+(ok?'good':'warn')+'">'+(ok?'✓':'!')+'</span><span class="t">'+t+'<br><span class="m">'+esc(m)+'</span></span></div>').join("")+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-of="paquete">Descargar paquete para el contador</button></div><p class="muted" style="margin:0;font-size:12.5px">El paquete trae el estado de resultados mes a mes, los gastos por categoría, el IVA y la planilla del año, en un archivo que abre en Excel.</p></div>';
+  const cfgP='<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">Su situación ante Hacienda</h2><div class="fields">'+sel("fc-ins","¿Ya está inscrita?",[["no","Todavía no"],["si","Sí, régimen tradicional"]],f.inscrita?"si":"no")+sel("fc-tipo","Cómo está inscrita",[["fisica","Persona física con actividad lucrativa"],["juridica","Sociedad (persona jurídica)"]],f.tipo)+fld("fc-ant","Impuesto de renta del año pasado (₡)",f.impAnterior||"",{num:1,hint:"para los pagos parciales · 0 si es su primer año"})+sel("fc-ivac","¿Sus compras de producto traen IVA?",[["si","Sí, la factura del proveedor trae IVA"],["no","No"]],f.ivaCompras?"si":"no")+(f.tipo==="fisica"?fld("fc-hijos","Hijos (crédito de renta)",f.hijos||0,{num:1})+sel("fc-cony","¿Cónyuge a cargo?",[["no","No"],["si","Sí"]],f.conyuge?"si":"no"):'')+'</div><div><button class="btn primary" data-of="fcGuardar">Guardar</button></div>'+
+   '<p class="muted" style="margin:0;font-size:12.5px">'+(f.tipo==="juridica"?'Sociedades con ingresos brutos hasta ₡119.174.000 al año: 5 %, 10 %, 15 % y 20 % por tramos; arriba de eso, 30 %.':'Persona física 2026, sobre la utilidad del año: exento hasta ₡6.244.000; luego 10 %, 15 %, 20 % y 25 % por tramos.')+' Período fiscal: 1 de enero al 31 de diciembre. Si cobra IVA, se activa en Productos → Precios y márgenes.</p></div>';
+  return chips+aviso+kp+por+er+rep+ivaT+cierre+cfgP+'<p class="muted" style="margin:0;font-size:12.5px">Todo se calcula con lo que está registrado en el panel. Revise los números con su contador antes de declarar.</p>'}
+function paqueteContador(){const y=+today().slice(0,4),ms=mesesAnio(y),q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',R=[];
+  const C=ms.map(k=>contaMeses([k])),cats=[...new Set(C.flatMap(c=>Object.keys(c.porCat)))].sort();
+  R.push(["ESTADO DE RESULTADOS "+y].map(q).join(";"));R.push(["Concepto"].concat(ms.map(monthLabel),["Total"]).map(q).join(";"));
+  const lin=(l,f)=>{const v=C.map(f);R.push([l].concat(v.map(Math.round),[Math.round(v.reduce((a,b)=>a+b,0))]).map(q).join(";"))};
+  lin("Ventas cobradas",c=>c.ventas);lin("IVA cobrado",c=>c.ivaV);lin("Ventas netas",c=>c.ventasNetas);lin("Otros ingresos",c=>c.otros);lin("Costo del producto vendido (sin IVA acreditable)",c=>c.costoNeto);lin("Comisiones de pago",c=>c.com);lin("Publicidad",c=>c.pub);cats.forEach(k=>lin("Gasto: "+k,c=>c.porCat[k]||0));lin("Utilidad antes de impuestos",c=>c.utilidad);
+  R.push("");R.push(["IVA"].map(q).join(";"));lin("IVA cobrado",c=>c.ivaV);lin("IVA de compras de producto",c=>c.ivaCostos);lin("IVA de otros gastos",c=>c.ivaG);lin("IVA a pagar",c=>c.ivaPagar);
+  R.push("");R.push(["PLANILLA"].map(q).join(";"));R.push(["Mes","Salarios brutos","CCSS patrono","CCSS trabajador","Renta retenida","INS","Pagada"].map(q).join(";"));
+  ms.forEach(k=>{const p=planillaDe(k);if(p&&p.totales)R.push([monthLabel(k),p.totales.bruto,p.totales.patronal,p.totales.obrero,p.totales.renta,p.totales.rt,p.pagada?"Sí":"No"].map(q).join(";"))});
+  R.push("");R.push(["EGRESOS DEL AÑO"].map(q).join(";"));R.push(["Fecha","Concepto","Categoría","Proveedor","N.º factura","Monto","Trae IVA","No deducible","Adjuntos"].map(q).join(";"));
+  S.gastos.filter(g=>String(g.fecha).startsWith(y+"-")).sort((a,b)=>String(a.fecha).localeCompare(b.fecha)).forEach(g=>R.push([g.fecha,g.concepto,g.categoria,g.proveedor||"",g.factura||"",Math.round(n(g.monto)),g.conIva?"Sí":"",g.noDeducible?"Sí":"",(g.adjuntos||[]).map(a=>a.nombre).join(" | ")].map(q).join(";")));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+R.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="pegasus-contador-"+y+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 
 /* ---------- sheets (forms) ---------- */
 function openSheet(title,body,foot,onMount){
