@@ -709,6 +709,14 @@ function opAreas(){
      {id:"inf-routing",m:1,t:"En Cloudflare, abrir pegasushyper.com → Email → Email Routing y activarlo (agrega solo los registros que necesita)"},
      {id:"inf-verif",m:1,t:"En Email Routing → Destination addresses, agregar el correo de Pegasus y confirmarlo con el enlace que le llega"},
      {id:"inf-claude",a:!!S.correoActivo,t:"Avisarle a Claude para activar el envío (se marca sola cuando quede activo)"}]},
+   {k:"pagos",t:"Pagos en línea",r:"Con una pasarela de pago el cliente paga con tarjeta o SINPE Móvil en la tienda y el pedido se marca pagado solo. Se recomienda ONVO Pay (comisión más baja); Tilopay si quiere ofrecer Tasa Cero. Requiere estar inscrita en Hacienda.",go:["ajustes","Ajustes"],tasks:[
+     {id:"pg-hacienda",a:!!feCfg().inscrita,t:"Estar inscrita en Hacienda (la pasarela pide el RUT)",h:feCfg().inscrita?"Listo":"Marque Sí en Ajustes → Factura electrónica al inscribirse"},
+     {id:"pg-comparar",m:1,t:"Revisar las comisiones vigentes de ONVO Pay y Tilopay y escoger una"},
+     {id:"pg-cuenta",m:1,t:"Abrir la cuenta en la pasarela y subir los documentos (RUT y cuenta bancaria del negocio)"},
+     {id:"pg-aprob",m:1,t:"Esperar la aprobación del banco para cobrar con tarjeta"},
+     {id:"pg-llaves",m:1,t:"Guardar las llaves de la API como secretos en Cloudflare (Workers → pegasushyper-com → Settings → Variables and Secrets). No las mande por chat"},
+     {id:"pg-claude",m:1,t:"Avisarle a Claude para conectar “Pagar en línea” y probarlo en modo de pruebas"},
+     {id:"pg-comision",m:1,t:"Poner la comisión real de la pasarela en Ajustes → Cómo calcular precios"}]},
    {k:"cobro",t:"Cobros",r:"Tenga claro cómo le pagan y separe la plata del negocio de la personal desde el primer día.",go:["ajustes","Ajustes"],tasks:[
      {id:"wa",a:!!S.cfg.whatsapp,t:"Configurar el WhatsApp que recibe los pedidos"},
      {id:"pagos",a:(S.cfg.pagos||[]).length>0,t:"Definir las formas de pago que acepta"},
