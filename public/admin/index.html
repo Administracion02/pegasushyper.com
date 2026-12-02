@@ -327,6 +327,7 @@ td.pos,.pos{color:var(--good)}
 (function(){
 "use strict";
 const ICONS={
+ equipo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 3.5a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/><path d="M19 8h4M21 6v4"/></svg>',
  control:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20a8 8 0 1 1 8-8"/><path d="M12 12l4-4"/><path d="M20 20h-4"/></svg>',
  operar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
  finanzas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/><path d="M20 7v4h-4" transform="translate(0 -4)"/></svg>',
@@ -341,7 +342,7 @@ const ICONS={
  gastos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>',
  ajustes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'
 };
-const VIEWS=[["inicio","Inicio"],["control","Control"],["operar","Para operar"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["proveedores","Proveedores"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
+const VIEWS=[["inicio","Inicio"],["control","Control"],["operar","Para operar"],["equipo","Equipo"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["proveedores","Proveedores"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
 const TABS=VIEWS.filter(v=>v[0]!=="ajustes");
 const CANALES=["Catálogo","WhatsApp","Instagram","Facebook","TikTok","Marketplace","Referido","Otro"];
 const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"];
@@ -470,7 +471,7 @@ async function boot(){
 
 /* ---------- routing ---------- */
 function route(){const h=(location.hash||"").slice(1);S.view=VIEWS.some(v=>v[0]===h)?h:"inicio"}
-window.addEventListener("hashchange",()=>{if((location.hash||"")==="#ajustes"){S.bit=null;S.emp=null}const mt=(location.hash||"").match(/^#restablecer=([0-9a-f]{48})$/);if(mt){S.rtoken=mt[1];try{history.replaceState(null,"",location.pathname)}catch(e){}S.mode="restablecer"}route();render();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{if((location.hash||"")==="#equipo"){S.bit=null;S.emp=null}const mt=(location.hash||"").match(/^#restablecer=([0-9a-f]{48})$/);if(mt){S.rtoken=mt[1];try{history.replaceState(null,"",location.pathname)}catch(e){}S.mode="restablecer"}route();render();window.scrollTo(0,0)});
 
 /* ---------- render ---------- */
 function render(){
@@ -482,7 +483,7 @@ function render(){
   $("#gear").hidden=false;$("#gsearch").hidden=false;
   let banner="";
   if(S.stale) banner='<div class="banner">No se pudo conectar con el servidor. Lo que ve puede estar desactualizado.</div>';
-  const V={control:vControl,operar:vOperar,proveedores:vProveedores,finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
+  const V={equipo:vEquipoView,control:vControl,operar:vOperar,proveedores:vProveedores,finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
   $("#main").innerHTML=banner+(S.mode==="loading"?'<div class="panel empty"><b>Cargando su tienda…</b><span>Productos, ventas y números del mes aparecen aquí en un momento.</span></div>':V());
   bindView();
 }
@@ -613,7 +614,7 @@ function vAjustes(){
    '<b style="font-size:13.5px">Peso de cada tamaño (kg, con empaque)</b><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("tm-"+k,t,kgTam(k,S.cfg.tams),{num:1})).join("")+'</div><p class="muted" style="margin:0;font-size:12.5px">El tamaño de cada producto se escoge en el producto. Si no tiene, se toma uno según su categoría.</p></div><div class="panel"><div class="setgrid">'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
    '</div></div><div><button class="btn primary" data-act="saveCfg">Guardar ajustes</button></div>'+
-   vEquipo()+vMovimientos()+vSeguridad()+vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
+   vSeguridad()+vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
    '<div class="panel" style="display:grid;gap:10px;border-color:var(--bad-bg)"><h2 style="margin:0">Empezar el catálogo de cero</h2><p class="muted" style="margin:0">Borra todos los productos ('+S.productos.length+') y sus fotos subidas. Sus pedidos, ventas, clientes y ajustes no se tocan. Antes de borrar se descarga un respaldo automáticamente.</p><div><button class="btn danger" data-act="borrarTodo"'+(S.productos.length?'':' disabled')+'>Borrar todos los productos</button></div></div>';
 }
 
@@ -1032,7 +1033,7 @@ async function bindSeguridad(m){
       openSheet("Su código de recuperación",'<p style="margin:0">Anótelo y guárdelo en un lugar seguro. <b>No se vuelve a mostrar.</b></p><div class="calc" style="text-align:center"><b class="num" style="font-size:22px;letter-spacing:.06em;user-select:all">'+esc(r.codigo)+'</b></div><p class="muted" style="margin:0">Si olvida la contraseña: en el panel toque “¿Olvidó su contraseña?”, escriba este código y ponga una contraseña nueva. Sirve una sola vez.</p>','<div class="right"><button class="btn" id="cd-cp">Copiar</button><button class="btn primary" data-close="1">Ya lo guardé</button></div>',()=>{$("#cd-cp").addEventListener("click",()=>copyText(r.codigo,"Código copiado"))});render()}
     catch(e){if(e.code!=="auth")toast("No se pudo generar el código.")}b.disabled=false});
   m.querySelector('[data-act="sgMail"]').addEventListener("click",()=>{const e=val("sg-mail").toLowerCase();if(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){toast("Revise el correo.");return}if(!e){toast("Escriba un correo: es con el que entra al panel.");return}saveCfg({...S.cfg,adminCorreo:e});toast("Listo: desde ahora entra con "+e)});
-  if(!S.seg){try{S.seg=await api("/api/admin/seguridad");if(S.view==="ajustes"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
+  if(!S.seg){try{S.seg=await api("/api/admin/seguridad");if(S.view==="equipo"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
 }
 
 /* provincia → cantón → distrito (DTA 2026, fuente PostalCR, licencia MIT). El código postal sale del distrito. */
@@ -1062,7 +1063,7 @@ function vEquipo(){
   const chk=(px,sel)=>'<div style="display:grid;gap:8px">'+Object.entries(AREAS_EQ).map(([k,[t,d]])=>'<label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer"><input type="checkbox" data-area="'+px+'" value="'+k+'" style="margin-top:3px"'+(sel.includes(k)?' checked':'')+'><span><b>'+t+'</b><br><span class="muted" style="font-size:12.5px">'+d+'</span></span></label>').join("")+'</div>';
   return '<div class="panel" style="display:grid;gap:14px" id="eq-panel"><h2 style="margin:0">Equipo</h2>'+
    '<p class="muted" style="margin:0;font-size:13.5px">Cree un usuario para cada empleado. Entran en la tienda con <b>Ingresar</b> (su correo y contraseña) y llegan a un panel aparte que solo muestra sus áreas. Nunca ven costos, proveedores, márgenes, finanzas, gastos ni ajustes, y cada cambio queda con su nombre.</p>'+
-   (L==null?'<p class="muted" style="margin:0">Cargando…</p>':L.length?'<div class="list">'+L.map(e=>'<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><span class="t">'+esc(e.nombre)+(e.activo?'':' <span class="pill bad">Desactivado</span>')+'</span><button class="btn small" data-eq="'+esc(e.id)+'">Editar</button><span class="m">'+esc(e.correo)+' · '+e.areas.map(a=>(AREAS_EQ[a]||[a])[0]).join(", ")+(e.ultimo?' · último ingreso '+fmtDate(e.ultimo.slice(0,10)):' · todavía no ha entrado')+'</span></div>').join("")+'</div>':'<p class="muted" style="margin:0">Todavía no hay empleados.</p>')+
+   (L==null?'<p class="muted" style="margin:0">Cargando…</p>':L.length?'<div class="list">'+L.map(e=>'<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><span class="t">'+esc(e.nombre)+(e.activo?'':' <span class="pill bad">Desactivado</span>')+'</span><button class="btn small" data-eq="'+esc(e.id)+'">Editar</button><span class="m">'+esc(e.correo)+' · '+e.areas.map(a=>(AREAS_EQ[a]||[a])[0]).join(", ")+(e.ultimo?' · último ingreso '+new Date(e.ultimo).toLocaleString("es-CR",{dateStyle:"short",timeStyle:"short"}):' · todavía no ha entrado')+'</span></div>').join("")+'</div>':'<p class="muted" style="margin:0">Todavía no hay empleados.</p>')+
    '<details><summary class="btn" style="display:inline-flex;list-style:none">+ Agregar empleado</summary><div style="display:grid;gap:12px;margin-top:12px"><div class="fields">'+fld("eq-n","Nombre","")+fld("eq-c","Correo","",{type:"email"})+fld("eq-p","Contraseña inicial (mín. 8)","",{type:"password"})+'</div><b style="font-size:13.5px">Áreas</b>'+chk("nuevo",[])+'<div><button class="btn primary" data-act="eqAdd">Crear usuario</button></div></div></details></div>';
 }
 function formEmpleado(e){
@@ -1081,7 +1082,7 @@ async function bindEquipo(m){
   add.addEventListener("click",async()=>{const areas=[...m.querySelectorAll('[data-area="nuevo"]:checked')].map(x=>x.value);
     try{await api("/api/admin/empleados",{method:"POST",body:JSON.stringify({nombre:val("eq-n"),correo:val("eq-c"),clave:$("#eq-p").value,areas})});toast("Usuario creado. Dele su correo y contraseña: entra por Ingresar en la tienda.");S.emp=null;render()}catch(err){if(err.code!=="auth")toast(err.message)}});
   m.querySelectorAll("[data-eq]").forEach(b=>b.addEventListener("click",()=>formEmpleado(S.emp.find(e=>e.id===b.dataset.eq))));
-  if(S.emp==null){try{const r=await api("/api/admin/empleados");S.emp=r.empleados;if(S.view==="ajustes"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
+  if(S.emp==null){try{const r=await api("/api/admin/empleados");S.emp=r.empleados;if(S.view==="equipo"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
 }
 
 /* envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad) */
@@ -1097,6 +1098,14 @@ function envRows(){return envios().map((e,i)=>envRow(e,i)).join("")}
 function envRow(e,i){return '<div class="fields env-row" style="grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr)) auto;align-items:end">'+fld("en-n"+i,"Opción",e.n)+fld("en-c"+i,"Precio base (₡)",e.c,{num:1})+fld("en-i"+i,"Kg incluidos",e.inc==null?1:e.inc,{num:1})+fld("en-k"+i,"₡ por kg adicional",e.kg||0,{num:1})+'<button type="button" class="iconbtn" data-env-rm aria-label="Quitar opción">✕</button></div>'}
 function leerEnvios(){return [...document.querySelectorAll(".env-row")].map(r=>{const g=k=>r.querySelector('[id^="en-'+k+'"]').value;return{n:g("n").trim(),c:n(g("c")),inc:n(g("i")),kg:n(g("k"))}}).filter(e=>e.n)}
 function leerTams(){const t={};Object.keys(TAM_N).forEach(k=>{const v=n(val("tm-"+k));if(v>0)t[k]=v});return t}
+function vEquipoView(){
+  const E=S.emp||[],act=E.filter(e=>e.activo).length,hoy=today();
+  const movHoy=(S.bit||[]).filter(m=>new Date(m.ts-6*3600e3).toISOString().slice(0,10)===hoy&&m.empleadoId!=="duena").length;
+  const k=(l,v,n)=>'<div class="kpi"><span class="lab">'+l+'</span><span class="val">'+v+'</span>'+(n?'<span class="note">'+n+'</span>':'')+'</div>';
+  return header("Equipo","Usuarios de sus empleados, sus áreas y todo lo que hacen")+
+   '<div class="kpis">'+k("Empleados activos",S.emp==null?"…":act,S.emp==null?"":(E.length-act)+" desactivados")+k("Movimientos hoy",S.bit==null?"…":movHoy,"ingresos y cambios del equipo")+k("Último ingreso",S.emp==null?"…":(E.filter(e=>e.ultimo).sort((a,b)=>b.ultimo.localeCompare(a.ultimo))[0]||{}).nombre||"—",(()=>{const u=E.filter(e=>e.ultimo).sort((a,b)=>b.ultimo.localeCompare(a.ultimo))[0];return u?new Date(u.ultimo).toLocaleString("es-CR",{dateStyle:"short",timeStyle:"short"}):""})())+'</div>'+
+   vEquipo()+vMovimientos();
+}
 /* ---------- movimientos del equipo (bitácora) ---------- */
 const CAMPO_N={nombre:"Título",modelo:"Modelo",marca:"Marca",categoria:"Categoría",descripcion:"Descripción",visible:"Se muestra en la tienda",agotado:"Agotado",stockInicial:"Stock inicial",entradas:"Entradas",stockMin:"Avisar cuando queden",conexiones:"Conexión",tam:"Tamaño para envío",estado:"Estado",guia:"Número de guía",notas:"Notas",telefono:"Teléfono",direccion:"Dirección exacta",codigoPostal:"Código postal",provincia:"Provincia",canton:"Cantón",distrito:"Distrito",inversion:"Inversión",ingresos:"Ingresos",ventas:"Ventas",mensajes:"Mensajes",alcance:"Alcance",plataforma:"Plataforma",inicio:"Inicio",fin:"Fin",producto:"Producto",fotoSubida:"Foto subida",cliente:"Cliente",items:"Productos",envio:"Envío",envioCosto:"Costo de envío",pago:"Pago"};
 const valTxt=v=>{const t=String(v==null?"":v).replace(/^"|"$/g,"");return t===""||t==="null"?"(vacío)":t==="true"?"Sí":t==="false"?"No":EST[t]?EST[t][0]:t};
@@ -1109,7 +1118,7 @@ function vMovimientos(){
 }
 async function cargarBit(mas){
   const q="/api/admin/bitacora?limite=60"+(S.bitEmp?"&empleado="+encodeURIComponent(S.bitEmp):"")+(mas&&S.bit&&S.bit.length?"&antes="+encodeURIComponent(S.bit[S.bit.length-1].id):"");
-  try{const r=await api(q);S.bit=mas?(S.bit||[]).concat(r.movimientos):r.movimientos;if(S.view==="ajustes"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}
+  try{const r=await api(q);S.bit=mas?(S.bit||[]).concat(r.movimientos):r.movimientos;if(S.view==="equipo"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}
 }
 function bindMovimientos(m){
   const f=m.querySelector("#bit-emp");if(!f)return;
@@ -2038,8 +2047,9 @@ function bindView(){
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
-  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);bindSeguridad(m);bindEquipo(m);bindMovimientos(m);}
+  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);bindSeguridad(m);}
   if(S.view==="operar"){bindOperar(m);}
+  if(S.view==="equipo"){bindEquipo(m);bindMovimientos(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
   m.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.act;
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
