@@ -349,7 +349,7 @@ const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"]
 const PLATAFORMAS=["Facebook/Instagram","Instagram","Facebook","TikTok","WhatsApp","Google","Influencer","Volantes","Otro"];
 const CATG=["Gastos fijos","Internet y teléfono","Transporte y envíos","Empaque","Alquiler","Sueldos y comisiones","Herramientas digitales","Impuestos y trámites","Otros"];
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
-const DEFAULT_CFG={nombre:"Pegasus Hyper",fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
+const DEFAULT_CFG={nombre:"Pegasus Hyper",fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Claude Pro (USD 20 al mes + IVA)",c:10300},{n:"Electricidad",c:0},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
 const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],proveedores:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
 let readOnly=false;
@@ -539,7 +539,8 @@ function splitBar(c){
   return '<div class="split" aria-hidden="true">'+seg.map(s=>s[1]>0?'<i class="'+s[0]+'" style="width:'+(s[1]/sum*100)+'%"></i>':"").join("")+'</div>';
 }
 function vProductos(){
-  const pv=S.pv||"catalogo";const ptabs='<div class="seg" role="tablist">'+[["catalogo","Catálogo y precios"],["enfoque","Qué vender"]].map(([k,l])=>'<button type="button" role="tab" data-pv="'+k+'" aria-selected="'+(pv===k)+'">'+l+'</button>').join("")+'</div>';
+  const pv=["catalogo","enfoque","precios"].includes(S.pv)?S.pv:"catalogo";const ptabs='<div class="seg" role="tablist">'+[["catalogo","Catálogo"],["enfoque","Qué vender"],["precios","Precios y márgenes"]].map(([k,l])=>'<button type="button" role="tab" data-pv="'+k+'" aria-selected="'+(pv===k)+'">'+l+'</button>').join("")+'</div>';
+  if(pv==="precios")return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+ptabs+vPreciosCfg();
   if(pv==="enfoque")return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+ptabs+vEnfoque();
   const q=S.q.toLowerCase();
   const ps=S.productos.filter(p=>!q||[p.nombre,p.categoria,p.modelo,p.marca,p.codigo,p.id].join(" ").toLowerCase().includes(q)).sort((a,b)=>String(a.nombre).localeCompare(b.nombre));
@@ -561,7 +562,7 @@ function vVentas(){
   const rows=vs.map(v=>{const c=calcVenta(v);return '<tr data-edit-venta="'+esc(v.id)+'"><td class="num">'+fmtDate(v.fecha)+'</td><td>'+esc(v.nombre)+'<div class="muted" style="font-size:12.5px">'+esc(v.cliente||"")+'</div></td><td class="r num">'+n(v.cantidad)+'</td><td class="r num">'+crc(c.total)+'</td><td class="r num" style="color:'+(c.util<0?'var(--bad)':'var(--good)')+'">'+crc(c.util)+'</td><td>'+esc(v.canal||"")+'</td><td class="muted">'+esc(v.pago||"")+'</td></tr>'}).join("");
   const table=vs.length?'<div class="panel"><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Producto</th><th class="r">Cant.</th><th class="r">Cobrado</th><th class="r">Ganancia</th><th>Canal</th><th>Pago</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'
    :'<div class="panel empty"><b>Todavía no hay ventas registradas</b><span>Cada venta descuenta el inventario y suma a sus números del mes.</span><button class="btn primary" data-act="newVenta">+ Registrar venta</button></div>';
-  return header("Ventas","Toque una venta para corregirla o borrarla",'<button class="btn primary" data-act="newVenta">+ Registrar venta</button>')+kp+table;
+  return header("Ventas","Toque una venta para corregirla o borrarla",'<button class="btn primary" data-act="newVenta">+ Registrar venta</button>')+kp+table+vFacturacion();
 }
 
 function vPublicidad(){
@@ -583,15 +584,27 @@ function vGastos(){
   const rows=gs.map(g=>'<tr data-edit-gasto="'+esc(g.id)+'"><td class="num">'+fmtDate(g.fecha)+'</td><td>'+esc(g.concepto)+'</td><td class="muted">'+esc(g.categoria||"")+'</td><td class="r num">'+crc(n(g.monto))+'</td></tr>').join("");
   const table=gs.length?'<div class="panel"><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th class="r">Monto</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'
    :'<div class="panel empty"><b>Sin gastos registrados</b><span>Internet, transporte, empaque: todo lo que paga para que la tienda funcione.</span><button class="btn primary" data-act="newGasto">+ Nuevo gasto</button></div>';
-  return header("Gastos del negocio","Lo que no es producto ni publicidad",'<button class="btn primary" data-act="newGasto">+ Nuevo gasto</button>')+kp+table;
+  return header("Gastos del negocio","Lo que no es producto ni publicidad",'<button class="btn primary" data-act="newGasto">+ Nuevo gasto</button>')+kp+vFijos()+table;
 }
 
 function vAjustes(){
   const c=S.cfg;
   const row=(id,t,m,val,type)=>'<label class="setrow" for="'+id+'"><span class="t">'+t+'</span><span class="m">'+m+'</span>'+(type==="sel"?'<select id="'+id+'"><option value="no"'+(!val?' selected':'')+'>No</option><option value="si"'+(val?' selected':'')+'>Sí</option></select>':'<input id="'+id+'" inputmode="decimal" value="'+esc(val)+'">')+'</label>';
-  return header("Ajustes","Cambie un valor y todos los precios y números se recalculan")+
-   '<div class="panel"><h2>Su negocio</h2><div class="setgrid">'+
-   '<label class="setrow" for="s-nombre"><span class="t">Nombre de la tienda</span><span class="m">Aparece arriba en la app</span><input id="s-nombre" value="'+esc(c.nombre)+'" style="text-align:left;font-family:var(--f-body)"></label>'+
+  return header("Ajustes","Configuración general del programa: datos de la tienda, seguridad, automatizaciones y respaldos")+
+   '<div class="panel"><h2>Datos de la tienda</h2><div class="setgrid">'+
+   '<label class="setrow" for="s-nombre"><span class="t">Nombre de la tienda</span><span class="m">Aparece arriba en la app, en mensajes e informes</span><input id="s-nombre" value="'+esc(c.nombre)+'" style="text-align:left;font-family:var(--f-body)"></label>'+
+   '<label class="setrow" for="s-wa"><span class="t">WhatsApp para pedidos</span><span class="m">Número con código de país, ej. 50688887777</span><input id="s-wa" inputmode="tel" value="'+esc(c.whatsapp||"")+'"></label>'+
+   '<label class="setrow" for="s-pref"><span class="t">Prefijo de pedidos</span><span class="m">Así empieza cada número de pedido</span><input id="s-pref" value="'+esc(c.prefijo||"PH")+'"></label>'+
+   '</div></div>'+'<div><button class="btn primary" data-act="saveCfg">Guardar datos de la tienda</button></div>'+
+
+   vSeguridad()+vInforme()+vAuto()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
+   '<div class="panel" style="display:grid;gap:10px;border-color:var(--bad-bg)"><h2 style="margin:0">Empezar el catálogo de cero</h2><p class="muted" style="margin:0">Borra todos los productos ('+S.productos.length+') y sus fotos subidas. Sus pedidos, ventas, clientes y ajustes no se tocan. Antes de borrar se descarga un respaldo automáticamente.</p><div><button class="btn danger" data-act="borrarTodo"'+(S.productos.length?'':' disabled')+'>Borrar todos los productos</button></div></div>';
+}
+function vPreciosCfg(){
+  const c=S.cfg;
+  const row=(id,t,m,val,type)=>'<label class="setrow" for="'+id+'"><span class="t">'+t+'</span><span class="m">'+m+'</span>'+(type==="sel"?'<select id="'+id+'"><option value="no"'+(!val?' selected':'')+'>No</option><option value="si"'+(val?' selected':'')+'>Sí</option></select>':'<input id="'+id+'" inputmode="decimal" value="'+esc(val)+'">')+'</label>';
+  return '<p class="muted" style="margin:0">Cambie un valor y todos los precios sugeridos y márgenes se recalculan.</p>'+
+   '<div class="panel"><h2>IVA</h2><div class="setgrid">'+
    row("s-iva","¿Cobra IVA?","Sí, si está inscrita en Hacienda y le toca cobrarlo",c.iva,"sel")+
    row("s-ivaTasa","Tasa de IVA (%)","13% es la tarifa general en Costa Rica",(c.ivaTasa*100).toFixed(1))+'</div></div>'+
    '<div class="panel"><h2>Cómo calcular precios</h2><div class="setgrid">'+
@@ -604,18 +617,16 @@ function vAjustes(){
    row("s-redondeo","Redondear precios a (₡)","500 convierte ₡12.340 en ₡12.500",c.redondeo)+
    row("s-roas","Retorno mínimo de anuncios (x)","Ventas por cada ₡1 invertido para escalar un anuncio",c.roas)+
    '</div></div>'+
-   vFijos()+
-   '<div class="panel"><h2>Pedidos y catálogo</h2><div class="setgrid">'+
-   '<label class="setrow" for="s-wa"><span class="t">WhatsApp para pedidos</span><span class="m">Número con código de país, ej. 50688887777</span><input id="s-wa" inputmode="tel" value="'+esc(c.whatsapp||"")+'"></label>'+
-   '<label class="setrow" for="s-pref"><span class="t">Prefijo de pedidos</span><span class="m">Así empieza cada número de pedido</span><input id="s-pref" value="'+esc(c.prefijo||"PH")+'"></label>'+
-   '</div></div><div class="panel" style="display:grid;gap:12px" id="env-panel"><h2 style="margin:0">Envíos</h2><p class="muted" style="margin:0;font-size:13.5px">El costo de envío se calcula con el <b>peso total</b> del pedido: cada producto pesa según su tamaño, multiplicado por la cantidad. Precio base = lo que cobra hasta los kg incluidos; después se suma el precio por cada kg adicional. Use las tarifas reales de Correos o de su mensajero. Para una opción gratis, deje todo en 0.</p>'+
+   '<div><button class="btn primary" data-act="saveCfg">Guardar precios y márgenes</button></div>';
+}
+function vEnviosCfg(){
+  const c=S.cfg;
+  return '<div class="panel" style="display:grid;gap:12px" id="env-panel"><h2 style="margin:0">Envíos</h2><p class="muted" style="margin:0;font-size:13.5px">El costo de envío se calcula con el <b>peso total</b> del pedido: cada producto pesa según su tamaño, multiplicado por la cantidad. Precio base = lo que cobra hasta los kg incluidos; después se suma el precio por cada kg adicional. Use las tarifas reales de Correos o de su mensajero. Para una opción gratis, deje todo en 0.</p>'+
    '<div id="env-list" style="display:grid;gap:10px">'+envRows()+'</div><div><button type="button" class="btn small" data-act="envAdd">+ Agregar opción</button></div>'+
    '<b style="font-size:13.5px">Costo de embalaje por producto según su tamaño (₡)</b><p class="muted" style="margin:0;font-size:12.5px">Caja, burbuja o espuma, cinta y etiqueta. Se suma al costo de cada producto, así el precio sugerido lo cubre. Si un producto necesita otro monto, póngalo en el campo Empaque del producto.</p><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("em-"+k,t,(S.cfg.empaqueTam&&n(S.cfg.empaqueTam[k]))||EMP_TAM[k],{num:1})).join("")+'</div>'+
-   '<b style="font-size:13.5px">Peso de cada tamaño (kg, con empaque)</b><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("tm-"+k,t,kgTam(k,S.cfg.tams),{num:1})).join("")+'</div><p class="muted" style="margin:0;font-size:12.5px">El tamaño de cada producto se escoge en el producto. Si no tiene, se toma uno según su categoría.</p></div><div class="panel"><div class="setgrid">'+
+   '<b style="font-size:13.5px">Peso de cada tamaño (kg, con empaque)</b><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("tm-"+k,t,kgTam(k,S.cfg.tams),{num:1})).join("")+'</div><p class="muted" style="margin:0;font-size:12.5px">El tamaño de cada producto se escoge en el producto. Si no tiene, se toma uno según su categoría.</p></div><div class="panel"><h2>Formas de pago</h2><div class="setgrid">'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
-   '</div></div><div><button class="btn primary" data-act="saveCfg">Guardar ajustes</button></div>'+
-   vSeguridad()+vInforme()+vAuto()+vFacturacion()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
-   '<div class="panel" style="display:grid;gap:10px;border-color:var(--bad-bg)"><h2 style="margin:0">Empezar el catálogo de cero</h2><p class="muted" style="margin:0">Borra todos los productos ('+S.productos.length+') y sus fotos subidas. Sus pedidos, ventas, clientes y ajustes no se tocan. Antes de borrar se descarga un respaldo automáticamente.</p><div><button class="btn danger" data-act="borrarTodo"'+(S.productos.length?'':' disabled')+'>Borrar todos los productos</button></div></div>';
+   '</div></div>'+'<div><button class="btn primary" data-act="saveCfg">Guardar envíos y pagos</button></div>';
 }
 
 /* ---------- factura electrónica (preparación) ---------- */
@@ -685,21 +696,21 @@ function opAreas(){
   const ult=[S.cfg.ultimoRespaldo||"",(S.auto&&S.auto.hoy)||""].sort().pop(),diasResp=ult?Math.floor((Date.parse(today())-Date.parse(ult))/864e5):null;
   // a: tarea automática (se marca sola con los datos del panel); m: tarea que usted marca
   return [
-   {k:"legal",t:"Legal y Hacienda",r:"Inscribirse en Hacienda es gratis y obligatorio para vender. Primero confirme con un contador qué régimen le conviene.",go:["ajustes","Ajustes"],tasks:[
+   {k:"legal",t:"Legal y Hacienda",r:"Inscribirse en Hacienda es gratis y obligatorio para vender. Primero confirme con un contador qué régimen le conviene.",go:["ventas","Ventas"],tasks:[
      {id:"contador",m:1,t:"Consultar con un contador el régimen (tradicional o simplificado) y la actividad económica"},
-     {id:"tribu",a:f.inscrita,t:"Inscribirse en TRIBU-CR con la actividad de venta por internet",h:"Al terminar, marque “Sí” en Ajustes → Factura electrónica"},
+     {id:"tribu",a:f.inscrita,t:"Inscribirse en TRIBU-CR con la actividad de venta por internet",h:"Al terminar, marque “Sí” en Ventas → Factura electrónica"},
      {id:"llave",m:1,t:"Generar en TRIBU-CR la llave criptográfica y su PIN, y guardarlos en un lugar seguro"},
      {id:"emisor",a:!!(f.nombre&&f.cedula&&f.actividad),t:"Anotar sus datos de emisor (nombre, cédula y código de actividad) en Ajustes"},
      {id:"fechas",m:1,t:"Anotar con el contador las fechas de sus declaraciones (IVA y renta)"}]},
-   {k:"fe",t:"Factura electrónica",r:"Cada venta pagada lleva factura. Mientras no esté conectada la automática, se hace en Tico Factura con el botón “Copiar para Tico Factura” del pedido.",go:["ajustes","Ajustes"],tasks:[
+   {k:"fe",t:"Factura electrónica",r:"Cada venta pagada lleva factura. Mientras no esté conectada la automática, se hace en Tico Factura con el botón “Copiar para Tico Factura” del pedido.",go:["ventas","Ventas"],tasks:[
      {id:"cabys",a:vis.length>0&&sinCab===0,t:"Asignar código CABYS a todas las categorías",h:sinCab?sinCab+" productos sin código":"Todos tienen código"},
      {id:"cabysenv",a:!!(cc.__envio&&cc.__envio.codigo),t:"Asignar el código CABYS del envío"},
      {id:"factpend",a:f.inscrita&&factPend===0,t:"Tener al día las facturas de los pedidos pagados",h:f.inscrita?(factPend?factPend+" pendientes":"Al día"):"Se activa cuando esté inscrita"}]},
-   {k:"api",t:"Almendro y la API",r:"Almendro es el sistema que firma y envía sus facturas a Hacienda. Con la API, la tienda factura sola cada pedido que usted marque como pagado. Necesita estar inscrita en Hacienda primero.",go:["ajustes","Ajustes"],tasks:[
+   {k:"api",t:"Almendro y la API",r:"Almendro es el sistema que firma y envía sus facturas a Hacienda. Con la API, la tienda factura sola cada pedido que usted marque como pagado. Necesita estar inscrita en Hacienda primero.",go:["ventas","Ventas"],tasks:[
      {id:"alm-cuenta",m:1,t:"Crear su cuenta en fe.almendro.cr con el plan Gratis (10 facturas al mes, incluye API y pruebas)"},
      {id:"alm-correo",m:1,t:"Preguntar por WhatsApp a Almendro (8862 0662) si el plan Emprendedor le envía el PDF y el XML al correo del cliente, o si hace falta el plan Pyme"},
      {id:"alm-llave",m:1,t:"Subir a Almendro su llave criptográfica (archivo .p12), su PIN y el usuario y contraseña de Hacienda"},
-     {id:"alm-prov",a:/almendro/i.test(f.proveedor||""),t:"Anotar “Almendro” como proveedor en Ajustes → Factura electrónica"},
+     {id:"alm-prov",a:/almendro/i.test(f.proveedor||""),t:"Anotar “Almendro” como proveedor en Ventas → Factura electrónica"},
      {id:"alm-token",m:1,t:"Generar el token de la API en Almendro (Configuración → Token API). Se muestra una sola vez: cópielo de inmediato"},
      {id:"alm-secreto",m:1,t:"Guardar el token en Cloudflare como secreto ALMENDRO_TOKEN (Workers → pegasushyper-com → Settings → Variables and Secrets). No lo mande por chat"},
      {id:"alm-claude",m:1,t:"Avisarle a Claude para conectar la factura automática y probarla en el ambiente de pruebas"},
@@ -709,20 +720,20 @@ function opAreas(){
      {id:"inf-routing",m:1,t:"En Cloudflare, abrir pegasushyper.com → Email → Email Routing y activarlo (agrega solo los registros que necesita)"},
      {id:"inf-verif",m:1,t:"En Email Routing → Destination addresses, agregar el correo de Pegasus y confirmarlo con el enlace que le llega"},
      {id:"inf-claude",a:!!S.correoActivo,t:"Avisarle a Claude para activar el envío (se marca sola cuando quede activo)"}]},
-   {k:"pagos",t:"Pagos en línea",r:"Con una pasarela de pago el cliente paga con tarjeta o SINPE Móvil en la tienda y el pedido se marca pagado solo. Se recomienda ONVO Pay (comisión más baja); Tilopay si quiere ofrecer Tasa Cero. Requiere estar inscrita en Hacienda.",go:["ajustes","Ajustes"],tasks:[
-     {id:"pg-hacienda",a:!!feCfg().inscrita,t:"Estar inscrita en Hacienda (la pasarela pide el RUT)",h:feCfg().inscrita?"Listo":"Marque Sí en Ajustes → Factura electrónica al inscribirse"},
+   {k:"pagos",t:"Pagos en línea",r:"Con una pasarela de pago el cliente paga con tarjeta o SINPE Móvil en la tienda y el pedido se marca pagado solo. Se recomienda ONVO Pay (comisión más baja); Tilopay si quiere ofrecer Tasa Cero. Requiere estar inscrita en Hacienda.",go:["productos","Productos"],tasks:[
+     {id:"pg-hacienda",a:!!feCfg().inscrita,t:"Estar inscrita en Hacienda (la pasarela pide el RUT)",h:feCfg().inscrita?"Listo":"Marque Sí en Ventas → Factura electrónica al inscribirse"},
      {id:"pg-comparar",m:1,t:"Revisar las comisiones vigentes de ONVO Pay y Tilopay y escoger una"},
      {id:"pg-cuenta",m:1,t:"Abrir la cuenta en la pasarela y subir los documentos (RUT y cuenta bancaria del negocio)"},
      {id:"pg-aprob",m:1,t:"Esperar la aprobación del banco para cobrar con tarjeta"},
      {id:"pg-llaves",m:1,t:"Guardar las llaves de la API como secretos en Cloudflare (Workers → pegasushyper-com → Settings → Variables and Secrets). No las mande por chat"},
      {id:"pg-claude",m:1,t:"Avisarle a Claude para conectar “Pagar en línea” y probarlo en modo de pruebas"},
-     {id:"pg-comision",m:1,t:"Poner la comisión real de la pasarela en Ajustes → Cómo calcular precios"}]},
-   {k:"cobro",t:"Cobros",r:"Tenga claro cómo le pagan y separe la plata del negocio de la personal desde el primer día.",go:["ajustes","Ajustes"],tasks:[
+     {id:"pg-comision",m:1,t:"Poner la comisión real de la pasarela en Productos → Precios y márgenes"}]},
+   {k:"cobro",t:"Cobros",r:"Tenga claro cómo le pagan y separe la plata del negocio de la personal desde el primer día.",go:["pedidos","Pedidos"],tasks:[
      {id:"wa",a:!!S.cfg.whatsapp,t:"Configurar el WhatsApp que recibe los pedidos"},
      {id:"pagos",a:(S.cfg.pagos||[]).length>0,t:"Definir las formas de pago que acepta"},
      {id:"cuenta",m:1,t:"Usar una cuenta o SINPE Móvil solo para el negocio"},
      {id:"comision",m:1,t:"Revisar en Ajustes la comisión real de tarjeta o link de pago"}]},
-   {k:"envios",t:"Envíos",r:"Un envío bien hecho evita devoluciones y reclamos.",go:["ajustes","Ajustes"],tasks:[
+   {k:"envios",t:"Envíos",r:"Un envío bien hecho evita devoluciones y reclamos.",go:["pedidos","Pedidos"],tasks:[
      {id:"tarifas",m:1,t:"Confirmar las tarifas de Correos y del mensajero, y actualizarlas en Ajustes"},
      {id:"empaque",m:1,t:"Tener cajas, burbuja y cinta para empacar"},
      {id:"prueba",m:1,t:"Hacer un envío de prueba para conocer el proceso y el tiempo de entrega"}]},
@@ -915,7 +926,7 @@ function vControl(){
   const metaPc=D.meta?Math.min(1,D.a.ventas/D.meta):0,eqPc=D.meta&&D.equilibrio?Math.min(1,D.equilibrio/D.meta):0;
   const hero='<div class="panel ctlhero"><div class="ctlh1"><div><span class="lab">Ventas de '+mlabel(D.k)+'</span><span class="big num">'+crc(D.a.ventas)+'</span><span class="muted">Día '+D.dia+' de '+D.dim+' · proyección '+crc(D.proy)+'</span></div>'+
    '<div class="ctlsalud"><span class="pill good">'+cnt("good")+' bien</span><span class="pill warn">'+cnt("warn")+' atención</span><span class="pill bad">'+cnt("bad")+' urgente</span></div></div>'+
-   (D.meta?'<div class="ctlbar"><i style="width:'+(metaPc*100)+'%"></i>'+(eqPc&&eqPc<1?'<b style="left:'+(eqPc*100)+'%" title="Punto de equilibrio"></b>':'')+'</div><div class="ctlbl"><span>'+pctx(metaPc)+' de la meta de '+crc(D.meta)+(n(D.c.ventasMes)?'':' (su punto de equilibrio; ponga su propia meta en Ajustes)')+'</span><span>Equilibrio: '+crc(D.equilibrio)+'</span></div>':'<p class="muted" style="margin:0">Ponga su meta de ventas en Ajustes → Calcular el porcentaje de gastos fijos.</p>')+'</div>';
+   (D.meta?'<div class="ctlbar"><i style="width:'+(metaPc*100)+'%"></i>'+(eqPc&&eqPc<1?'<b style="left:'+(eqPc*100)+'%" title="Punto de equilibrio"></b>':'')+'</div><div class="ctlbl"><span>'+pctx(metaPc)+' de la meta de '+crc(D.meta)+(n(D.c.ventasMes)?'':' (su punto de equilibrio; ponga su propia meta en Ajustes)')+'</span><span>Equilibrio: '+crc(D.equilibrio)+'</span></div>':'<p class="muted" style="margin:0">Ponga su meta de ventas en Gastos → Calcular el porcentaje de gastos fijos.</p>')+'</div>';
   const prio='<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">Prioridades</h2>'+(pri.length?'<ol class="ctlpri">'+pri.map(r=>'<li><b>'+esc(r.t)+':</b> '+esc(r.tip)+'</li>').join("")+'</ol>':'<p class="muted" style="margin:0">Nada urgente. Siga con la rutina de Para operar.</p>')+'</div>';
   // apartados
   const a=D.a,neto=a.ventas-a.iva,ap=[["Reposición de producto",a.costo,"Para volver a comprar lo que vendió"],["IVA",a.iva,"Es de Hacienda: no lo gaste"],["Comisiones",a.com,"Tarjeta o link de pago"],["Gastos fijos",n(D.c.fijos)?neto*n(D.c.fijos):Math.min(D.fijos,neto),"Factura electrónica, contador…"],["Publicidad",neto*n(D.c.publicidad),"Para los próximos anuncios"]];
@@ -1306,9 +1317,9 @@ function pedidoCard(p,actions){
 }
 
 function vPedidos(){
-  const sub=S.pv||"lista";
+  const sub=["lista","comprar","enviar","config"].includes(S.pv)?S.pv:"lista";
   const cnt=k=>S.pedidos.filter(p=>p.estado===k).length;
-  const subnav='<div class="chips" role="tablist">'+[["lista","Pedidos ("+S.pedidos.filter(p=>ACTIVOS.includes(p.estado)).length+")"],["comprar","Lista de compras"],["enviar","Envíos ("+(cnt("listo")+cnt("enviado"))+")"]].map(([k,l])=>'<button class="chip" data-pv="'+k+'" aria-pressed="'+(sub===k)+'">'+l+'</button>').join("")+'</div>';
+  const subnav='<div class="chips" role="tablist">'+[["lista","Pedidos ("+S.pedidos.filter(p=>ACTIVOS.includes(p.estado)).length+")"],["comprar","Lista de compras"],["enviar","Envíos ("+(cnt("listo")+cnt("enviado"))+")"],["config","Tarifas y pagos"]].map(([k,l])=>'<button class="chip" data-pv="'+k+'" aria-pressed="'+(sub===k)+'">'+l+'</button>').join("")+'</div>';
   const acts='<div class="toolbar"><button class="btn" data-act="pasteP">Pegar pedido de WhatsApp</button><button class="btn primary" data-act="newPedido">+ Nuevo pedido</button></div>';
   let body="";
   if(sub==="lista"){
@@ -1335,6 +1346,7 @@ function vPedidos(){
     const sec=(t,ps,btn)=>'<h2 style="margin:6px 0 0">'+t+' ('+ps.length+')</h2>'+(ps.length?'<div class="pgrid">'+ps.map(p=>pedidoCard(p,'<button class="btn small" data-label="'+esc(p.id)+'">Copiar etiqueta</button>'+btn(p))).join("")+'</div>':'<p class="muted" style="margin:0">Nada por ahora.</p>');
     body=sec("Por despachar",listos,p=>'<button class="btn small primary" data-adv="'+esc(p.id)+'" data-to="enviado">Marcar enviado</button>')+sec("En camino",env,p=>'<button class="btn small primary" data-adv="'+esc(p.id)+'" data-to="entregado">Marcar entregado</button>');
   }
+  if(sub==="config")body=vEnviosCfg();
   return header("Pedidos","Del catálogo a la puerta del cliente",acts)+subnav+body;
 }
 
@@ -2057,7 +2069,9 @@ function bindView(){
   if(S.view==="clientes"){bindClientes(m);}
   if(S.view==="visitas"){bindVisitas(m);}
   if(S.view==="proveedores"){bindProveedores(m);}
-  if(S.view==="ajustes"){bindFacturacion(m);bindFijos(m);bindAuto(m);bindInforme(m);bindSeguridad(m);}
+  if(S.view==="ajustes"){bindAuto(m);bindInforme(m);bindSeguridad(m);}
+  if(S.view==="ventas"){bindFacturacion(m);}
+  if(S.view==="gastos"){bindFijos(m);}
   if(S.view==="operar"){bindOperar(m);}
   if(S.view==="equipo"){bindEquipo(m);bindMovimientos(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
@@ -2065,10 +2079,17 @@ function bindView(){
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
     else if(a==="envAdd"){const w=document.createElement("div");w.innerHTML=envRow({n:"",c:0,inc:1,kg:0},Date.now());$("#env-list").appendChild(w.firstChild)}
     else if(a==="newVenta")formVenta(); else if(a==="borrarTodo")formBorrarTodo(); else if(a==="logout"){fetch("/api/logout",{method:"POST"}).finally(()=>{location.href="/"})} else if(a==="exportar"){const data={cfg:S.cfg};COLS.forEach(c=>data[c]=S[c]);const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+today()+".json";document.body.appendChild(l);l.click();l.remove();saveCfg({...S.cfg,ultimoRespaldo:today()});setTimeout(()=>URL.revokeObjectURL(u),2000)} else if(a==="goImport"){location.hash="#ajustes"} else if(a==="goPedidos"){location.hash="#pedidos"} else if(a==="newProd")formProducto(); else if(a==="newCamp")formCamp(); else if(a==="newGasto")formGasto();
-    else if(a==="saveCfg"){const pc=id=>n(val(id))/100;const c={...S.cfg,nombre:val("s-nombre")||"Pegasus Hyper",iva:val("s-iva")==="si",ivaTasa:pc("s-ivaTasa"),margen:pc("s-margen"),margenMin:pc("s-margenMin"),publicidad:pc("s-publicidad"),comision:pc("s-comision"),fijos:pc("s-fijos"),empaque:S.cfg.empaque,envio:n(val("s-envio")),redondeo:n(val("s-redondeo"))||1,roas:n(val("s-roas"))||1,whatsapp:val("s-wa").replace(/[^\d]/g,""),prefijo:(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH",
-      envios:leerEnvios(),tams:leerTams(),empaqueTam:Object.fromEntries(Object.keys(TAM_N).map(k=>[k,n(val("em-"+k))]).filter(x=>x[1]>0)),pagos:val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean)};
-      if(c.margen+c.publicidad+c.comision+c.fijos>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
-      saveCfg(c);toast("Ajustes guardados")}}));
+    else if(a==="saveCfg"){const has=id=>!!document.getElementById(id);const pc=id=>n(val(id))/100;const c={...S.cfg};
+      // cada sección guarda solo lo que muestra
+      if(has("s-nombre"))c.nombre=val("s-nombre")||"Pegasus Hyper";
+      if(has("s-wa"))c.whatsapp=val("s-wa").replace(/[^\d]/g,"");
+      if(has("s-pref"))c.prefijo=(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH";
+      if(has("s-iva")){c.iva=val("s-iva")==="si";c.ivaTasa=pc("s-ivaTasa")}
+      if(has("s-margen")){c.margen=pc("s-margen");c.margenMin=pc("s-margenMin");c.publicidad=pc("s-publicidad");c.comision=pc("s-comision");c.fijos=pc("s-fijos");c.envio=n(val("s-envio"));c.redondeo=n(val("s-redondeo"))||1;c.roas=n(val("s-roas"))||1}
+      if(has("env-list")){c.envios=leerEnvios();c.tams=leerTams();c.empaqueTam=Object.fromEntries(Object.keys(TAM_N).map(k=>[k,n(val("em-"+k))]).filter(x=>x[1]>0))}
+      if(has("s-pagos"))c.pagos=val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean);
+      if(c.margen+c.publicidad+c.comision+n(c.fijos)>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
+      saveCfg(c);toast("Guardado")}}));
   m.querySelectorAll("[data-edit-prod]").forEach(b=>b.addEventListener("click",()=>formProducto(S.productos.find(p=>p.id===b.dataset.editProd))));
   m.querySelectorAll("[data-edit-venta]").forEach(b=>b.addEventListener("click",()=>formVenta(S.ventas.find(p=>p.id===b.dataset.editVenta))));
   m.querySelectorAll("[data-edit-camp]").forEach(b=>b.addEventListener("click",()=>formCamp(S.campanas.find(p=>p.id===b.dataset.editCamp))));

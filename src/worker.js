@@ -354,6 +354,22 @@ async function admin(req, env, path) {
   if (path === "/api/admin/all" && req.method === "GET") {
     const out = { cfg: await getCfg(db) };
     for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores"]) out[c] = await listCol(db, c);
+    // una sola vez: agregar a la lista de gastos fijos los cobros que la dueña pidió tomar en cuenta
+    const cf = await getDoc(db, "tienda", "config");
+    if (cf && Array.isArray(cf.fijosLista) && !cf.migFijos2) {
+      const tiene = (re) => cf.fijosLista.some((x) => re.test(String(x.n || "")));
+      const add = [];
+      if (!tiene(/workspace|gmail|correo/i)) add.push({ n: "Google Workspace, correo del negocio (USD 15 al mes)", c: 6900 });
+      if (!tiene(/dominio/i)) add.push({ n: "Dominio pegasushyper.com (USD 12 al año)", c: 455 });
+      else cf.fijosLista = cf.fijosLista.map((x) => (/dominio/i.test(x.n) && !(num(x.c) > 0) ? { ...x, c: 455 } : x));
+      if (!tiene(/claude/i)) add.push({ n: "Claude Pro (USD 20 al mes + IVA)", c: 10300 });
+      if (!tiene(/electric|luz/i)) add.push({ n: "Electricidad", c: 0 });
+      cf.fijosLista = add.concat(cf.fijosLista); cf.migFijos2 = true;
+      // si ya tenía meta de ventas, el porcentaje de gastos fijos se recalcula con la lista nueva
+      if (num(cf.ventasMes) > 0) cf.fijos = Math.round((cf.fijosLista.reduce((s, x) => s + num(x.c), 0) / num(cf.ventasMes)) * 1000) / 1000;
+      await putDoc(db, "tienda", "config", cf);
+      out.cfg = { ...out.cfg, fijosLista: cf.fijosLista, fijos: cf.fijos, migFijos2: true };
+    }
     out.auto = await getDoc(db, "sistema", "auto");
     out.correoActivo = !!env.CORREO;
     out.clientes = (await listCol(db, "clientes")).map(({ hash, salt, ...c }) => c);
