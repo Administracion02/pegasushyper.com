@@ -369,7 +369,7 @@ function toast(msg){const r=$("#toast-root");r.innerHTML='<div class="toast" rol
 
 /* ---------- business math (same as the Excel) ---------- */
 function calcProducto(p,cfg=S.cfg){
-  const costo=n(p.costo), emp=p.empaque===""||p.empaque==null?cfg.empaque:n(p.empaque), env=p.envio===""||p.envio==null?cfg.envio:n(p.envio), otros=n(p.otros);
+  const costo=n(p.costo), emp=empDe(p,cfg), env=p.envio===""||p.envio==null?cfg.envio:n(p.envio), otros=n(p.otros);
   const costoTotal=costo+emp+env+otros;
   const fij=n(cfg.fijos);const den=1-cfg.margen-cfg.publicidad-cfg.comision-fij;
   const sugSinIva=den>0?costoTotal/den:0;
@@ -600,7 +600,6 @@ function vAjustes(){
    row("s-publicidad","Reserva para publicidad (%)","Parte de cada venta que guarda para anuncios",(c.publicidad*100).toFixed(1))+
    row("s-fijos","Gastos fijos del negocio (%)","Parte de cada venta para pagar factura electrónica, contador y otros gastos del mes",(n(c.fijos)*100).toFixed(1))+
    row("s-comision","Comisión de tarjeta o link (%)","Lo que le cobra el banco o la plataforma. SINPE no cobra",(c.comision*100).toFixed(1))+
-   row("s-empaque","Empaque por pedido (₡)","Bolsa, caja, burbuja",c.empaque)+
    row("s-envio","Envío que paga usted (₡)","0 si el cliente paga el envío",c.envio)+
    row("s-redondeo","Redondear precios a (₡)","500 convierte ₡12.340 en ₡12.500",c.redondeo)+
    row("s-roas","Retorno mínimo de anuncios (x)","Ventas por cada ₡1 invertido para escalar un anuncio",c.roas)+
@@ -611,6 +610,7 @@ function vAjustes(){
    '<label class="setrow" for="s-pref"><span class="t">Prefijo de pedidos</span><span class="m">Así empieza cada número de pedido</span><input id="s-pref" value="'+esc(c.prefijo||"PH")+'"></label>'+
    '</div></div><div class="panel" style="display:grid;gap:12px" id="env-panel"><h2 style="margin:0">Envíos</h2><p class="muted" style="margin:0;font-size:13.5px">El costo de envío se calcula con el <b>peso total</b> del pedido: cada producto pesa según su tamaño, multiplicado por la cantidad. Precio base = lo que cobra hasta los kg incluidos; después se suma el precio por cada kg adicional. Use las tarifas reales de Correos o de su mensajero. Para una opción gratis, deje todo en 0.</p>'+
    '<div id="env-list" style="display:grid;gap:10px">'+envRows()+'</div><div><button type="button" class="btn small" data-act="envAdd">+ Agregar opción</button></div>'+
+   '<b style="font-size:13.5px">Costo de embalaje por producto según su tamaño (₡)</b><p class="muted" style="margin:0;font-size:12.5px">Caja, burbuja o espuma, cinta y etiqueta. Se suma al costo de cada producto, así el precio sugerido lo cubre. Si un producto necesita otro monto, póngalo en el campo Empaque del producto.</p><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("em-"+k,t,(S.cfg.empaqueTam&&n(S.cfg.empaqueTam[k]))||EMP_TAM[k],{num:1})).join("")+'</div>'+
    '<b style="font-size:13.5px">Peso de cada tamaño (kg, con empaque)</b><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("tm-"+k,t,kgTam(k,S.cfg.tams),{num:1})).join("")+'</div><p class="muted" style="margin:0;font-size:12.5px">El tamaño de cada producto se escoge en el producto. Si no tiene, se toma uno según su categoría.</p></div><div class="panel"><div class="setgrid">'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
    '</div></div><div><button class="btn primary" data-act="saveCfg">Guardar ajustes</button></div>'+
@@ -1094,6 +1094,8 @@ async function bindEquipo(m){
 }
 
 /* envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad) */
+const EMP_TAM={s:300,m:600,l:1500,xl:3000};
+const empDe=(p,c)=>{if(!(p.empaque===""||p.empaque==null))return n(p.empaque);const t=tamDe(p),v=c&&c.empaqueTam&&n(c.empaqueTam[t]);return v>0?v:EMP_TAM[t]};
 const TAM_N={s:"Pequeño",m:"Mediano",l:"Grande",xl:"Extra grande"};
 const TAM_KG={s:0.3,m:1,l:3,xl:6};
 const TAM_CAT={"Laptops":"l","Cables":"s","Cargadores":"s","Soportes":"s","Relojes":"s","Almacenamiento":"s","Anteojos":"s","Power banks":"s","Protectores":"s","Moto":"s","Audífonos":"m","Gaming":"m","Creadores":"m","Smart y redes":"m","Parlantes":"m","Parlantes para PC":"m","Computación":"m","Iluminación":"m"};
@@ -1167,7 +1169,7 @@ function resizeImg(file,max){return new Promise((res,rej)=>{const r=new FileRead
 function formProducto(p){
   p=p||{nombre:"",modelo:"",categoria:"",proveedor:"",costo:"",empaque:"",envio:"",otros:"",precio:"",competencia:"",stockInicial:"",entradas:0,stockMin:3};
   const body='<div class="fields">'+fld("p-nombre","Título",p.nombre,{wide:1,ph:"Ej. Audífonos inalámbricos Joyroom JR-FN3"})+fld("p-modelo","Modelo",p.modelo,{ph:"Ej. JR-FN3"})+fld("p-categoria","Categoría",p.categoria,{ph:"Audio, Cargadores…"})+fld("p-proveedor","Proveedor",p.proveedor)+sel("p-tam","Tamaño para envío",Object.entries(TAM_N).map(([k,t])=>[k,t+" · "+String(kgTam(k,S.cfg.tams)).replace(".",",")+" kg"]),tamDe(p))+'<div class="f wide" style="display:grid;gap:5px">Código CABYS <span class="hint">para la factura · si lo deja vacío usa el de la categoría</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="p-cabys" class="muted" style="font-size:13.5px;font-weight:500">'+(p.cabys&&p.cabys.codigo?cabysTxt(p.cabys):(cabysDe(p)?'De la categoría: '+cabysTxt(cabysDe(p)):'Sin código'))+'</span><button type="button" class="btn small" id="p-cabys-b">Buscar</button>'+(p.cabys&&p.cabys.codigo?'<button type="button" class="btn small" id="p-cabys-x">Usar el de la categoría</button>':'')+'</div></div>'+
-   fld("p-costo","Costo del proveedor (₡)",p.costo,{num:1})+fld("p-empaque","Empaque (₡)",p.empaque,{num:1,ph:String(S.cfg.empaque)})+fld("p-envio","Envío que paga usted (₡)",p.envio,{num:1,ph:String(S.cfg.envio)})+fld("p-otros","Otros costos (₡)",p.otros,{num:1,ph:"0"})+'</div>'+
+   fld("p-costo","Costo del proveedor (₡)",p.costo,{num:1})+fld("p-empaque","Empaque (₡)",p.empaque,{num:1,ph:String(empDe({...p,empaque:""},S.cfg))+" según tamaño"})+fld("p-envio","Envío que paga usted (₡)",p.envio,{num:1,ph:String(S.cfg.envio)})+fld("p-otros","Otros costos (₡)",p.otros,{num:1,ph:"0"})+'</div>'+
    '<div class="calc" id="p-calc"></div>'+
    '<div class="fields">'+fld("p-precio","Su precio de venta (₡)",p.precio,{num:1,hint:"vacío = usa el sugerido"})+fld("p-competencia","Precio de la competencia (₡)",p.competencia,{num:1,ph:"Opcional"})+'</div>'+
    '<div class="fields">'+fld("p-stockInicial","Stock inicial",p.stockInicial,{num:1})+fld("p-entradas","Compras / entradas",p.entradas,{num:1})+fld("p-stockMin","Avisarme cuando queden",p.stockMin,{num:1})+'</div>'+
@@ -2063,8 +2065,8 @@ function bindView(){
     if(a==="mprev"){S.month=shiftMonth(S.month,-1);render()} else if(a==="mnext"){S.month=shiftMonth(S.month,1);render()}
     else if(a==="envAdd"){const w=document.createElement("div");w.innerHTML=envRow({n:"",c:0,inc:1,kg:0},Date.now());$("#env-list").appendChild(w.firstChild)}
     else if(a==="newVenta")formVenta(); else if(a==="borrarTodo")formBorrarTodo(); else if(a==="logout"){fetch("/api/logout",{method:"POST"}).finally(()=>{location.href="/"})} else if(a==="exportar"){const data={cfg:S.cfg};COLS.forEach(c=>data[c]=S[c]);const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download="pegasus-respaldo-"+today()+".json";document.body.appendChild(l);l.click();l.remove();saveCfg({...S.cfg,ultimoRespaldo:today()});setTimeout(()=>URL.revokeObjectURL(u),2000)} else if(a==="goImport"){location.hash="#ajustes"} else if(a==="goPedidos"){location.hash="#pedidos"} else if(a==="newProd")formProducto(); else if(a==="newCamp")formCamp(); else if(a==="newGasto")formGasto();
-    else if(a==="saveCfg"){const pc=id=>n(val(id))/100;const c={...S.cfg,nombre:val("s-nombre")||"Pegasus Hyper",iva:val("s-iva")==="si",ivaTasa:pc("s-ivaTasa"),margen:pc("s-margen"),margenMin:pc("s-margenMin"),publicidad:pc("s-publicidad"),comision:pc("s-comision"),fijos:pc("s-fijos"),empaque:n(val("s-empaque")),envio:n(val("s-envio")),redondeo:n(val("s-redondeo"))||1,roas:n(val("s-roas"))||1,whatsapp:val("s-wa").replace(/[^\d]/g,""),prefijo:(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH",
-      envios:leerEnvios(),tams:leerTams(),pagos:val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean)};
+    else if(a==="saveCfg"){const pc=id=>n(val(id))/100;const c={...S.cfg,nombre:val("s-nombre")||"Pegasus Hyper",iva:val("s-iva")==="si",ivaTasa:pc("s-ivaTasa"),margen:pc("s-margen"),margenMin:pc("s-margenMin"),publicidad:pc("s-publicidad"),comision:pc("s-comision"),fijos:pc("s-fijos"),empaque:S.cfg.empaque,envio:n(val("s-envio")),redondeo:n(val("s-redondeo"))||1,roas:n(val("s-roas"))||1,whatsapp:val("s-wa").replace(/[^\d]/g,""),prefijo:(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH",
+      envios:leerEnvios(),tams:leerTams(),empaqueTam:Object.fromEntries(Object.keys(TAM_N).map(k=>[k,n(val("em-"+k))]).filter(x=>x[1]>0)),pagos:val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean)};
       if(c.margen+c.publicidad+c.comision+c.fijos>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
       saveCfg(c);toast("Ajustes guardados")}}));
   m.querySelectorAll("[data-edit-prod]").forEach(b=>b.addEventListener("click",()=>formProducto(S.productos.find(p=>p.id===b.dataset.editProd))));

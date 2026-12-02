@@ -20,6 +20,9 @@ const DEFAULT_CFG = {
 };
 const SESSION_DAYS = 30;
 // envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad)
+const EMP_TAM={s:300,m:600,l:1500,xl:3000};
+// embalaje (caja, burbuja, cinta) según el tamaño, salvo que el producto tenga el suyo
+const empDe=(p,c)=>{if(!(p.empaque===""||p.empaque==null))return +p.empaque||0;const t=tamDe(p),v=c&&c.empaqueTam&&+c.empaqueTam[t];return v>0?v:EMP_TAM[t]};
 const TAM_N={s:"Pequeño",m:"Mediano",l:"Grande",xl:"Extra grande"};
 const TAM_KG={s:0.3,m:1,l:3,xl:6};
 const TAM_CAT={"Laptops":"l","Cables":"s","Cargadores":"s","Soportes":"s","Relojes":"s","Almacenamiento":"s","Anteojos":"s","Power banks":"s","Protectores":"s","Moto":"s","Audífonos":"m","Gaming":"m","Creadores":"m","Smart y redes":"m","Parlantes":"m","Parlantes para PC":"m","Computación":"m","Iluminación":"m"};
@@ -65,7 +68,7 @@ async function putDoc(db, col, id, data) {
 function precioDe(p, c) {
   const blank = (v) => v === "" || v == null;
   if (num(p.precio) > 0) return num(p.precio);
-  const costo = num(p.costo) + (blank(p.empaque) ? c.empaque : num(p.empaque)) + (blank(p.envio) ? c.envio : num(p.envio)) + num(p.otros);
+  const costo = num(p.costo) + empDe(p, c) + (blank(p.envio) ? c.envio : num(p.envio)) + num(p.otros);
   const den = 1 - c.margen - c.publicidad - c.comision - num(c.fijos);
   const red = c.redondeo > 0 ? c.redondeo : 1;
   return den > 0 ? Math.ceil((costo / den) * (c.iva ? 1 + c.ivaTasa : 1) / red) * red : 0;
@@ -544,9 +547,9 @@ async function feed(env, url) {
 
 function costoTotalDe(p, c) {
   const blank = (v) => v === "" || v == null;
-  return num(p.costo) + (blank(p.empaque) ? num(c.empaque) : num(p.empaque)) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros);
+  return num(p.costo) + empDe(p, c) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros);
 }
-export { tamDe, kgTam, costoEnvio, listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
+export { empDe, tamDe, kgTam, costoEnvio, listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
 
 export default {
   async scheduled(event, env, ctx) {
