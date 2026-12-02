@@ -1,6 +1,6 @@
 // Informe mensual en PDF de Pegasus Hyper: se arma con los datos del panel y se envía por correo el día 1 de cada mes.
 import { PDFDocument, StandardFonts, rgb } from "./vendor/pdf-lib.esm.min.js";
-import { listCol, getCfg, getDoc, putDoc, num, precioDe, empDe, cfgCat } from "./worker.js";
+import { listCol, getCfg, getDoc, putDoc, num, precioDe, empDe, cfgCat, pubDe } from "./worker.js";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const mkey = (f) => String(f || "").slice(0, 7);
@@ -25,7 +25,7 @@ function calcProd(p, c) {
   const costoTotal = num(p.costo) + empDe(p, c) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros);
   const precio = precioDe(p, c);
   const iva = c.iva ? precio - precio / (1 + num(c.ivaTasa)) : 0, neto = precio - iva;
-  const util = neto - neto * (num(c.comision) + num(c.publicidad) + num(c.fijos)) - costoTotal;
+  const util = neto - neto * (num(c.comision) + num(c.fijos)) - pubDe(neto, c) - costoTotal;
   return { costoTotal, precio, neto, util, margen: neto ? util / neto : 0 };
 }
 

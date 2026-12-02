@@ -350,7 +350,7 @@ const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"]
 const PLATAFORMAS=["Facebook/Instagram","Instagram","Facebook","TikTok","WhatsApp","Google","Influencer","Volantes","Otro"];
 const CATG=["Gastos fijos","Internet y teléfono","Transporte y envíos","Empaque","Alquiler","Sueldos y comisiones","Herramientas digitales","Impuestos y trámites","Otros"];
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
-const DEFAULT_CFG={nombre:"Pegasus Hyper",porCat:{"Laptops":{margen:0.10,publicidad:0.04,margenMin:0.07}},igualarComp:true,fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Claude Pro (USD 20 al mes + IVA)",c:10300},{n:"Electricidad (solo uso de la PC)",c:3300},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
+const DEFAULT_CFG={nombre:"Pegasus Hyper",porCat:{"Laptops":{margen:0.10,publicidad:0.04,margenMin:0.07,pubMax:10000}},pubMax:6000,igualarComp:true,fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Claude Pro (USD 20 al mes + IVA)",c:10300},{n:"Electricidad (solo uso de la PC)",c:3300},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
 const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],proveedores:[],ingresos:[],personal:[],planillas:[],recordatorios:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
 let readOnly=false;
@@ -369,10 +369,14 @@ const shiftMonth=(k,d)=>{let[y,m]=k.split("-").map(Number);m+=d;while(m<1){m+=12
 function toast(msg){const r=$("#toast-root");r.innerHTML='<div class="toast" role="status">'+esc(msg)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(()=>r.innerHTML="",2600)}
 
 /* ---------- business math (same as the Excel) ---------- */
-function cfgCat(p,c){const pc=c.porCat||{},nk=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/s$/,"");const cat=nk(p&&p.categoria);const key=Object.keys(pc).find(k=>nk(k)===cat||(cat==="portatil"&&nk(k)==="laptop"));const o=key?pc[key]:null;if(!o)return c;const r={...c};["margen","publicidad","margenMin"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
+function cfgCat(p,c){const pc=c.porCat||{},nk=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/s$/,"");const cat=nk(p&&p.categoria);const key=Object.keys(pc).find(k=>nk(k)===cat||(cat==="portatil"&&nk(k)==="laptop"));const o=key?pc[key]:null;if(!o)return c;const r={...c};["margen","publicidad","margenMin","pubMax"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
+function pubDe(neto,c){const N=v=>Number(v)||0,p=neto*N(c.publicidad),t=N(c.pubMax);return t>0?Math.min(p,t):p}
 function precioAuto(costoTotal,competencia,c){const N=v=>Number(v)||0;const fij=N(c.fijos),ivaF=c.iva?1+N(c.ivaTasa):1,red=N(c.redondeo)>0?N(c.redondeo):1;
-  const den=1-N(c.margen)-N(c.publicidad)-N(c.comision)-fij;const sug=den>0?Math.ceil(costoTotal/den*ivaF/red)*red:0;const comp=N(competencia);
-  if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-N(c.publicidad)-fij-costoTotal/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
+  const tope=N(c.pubMax),den=1-N(c.margen)-N(c.publicidad)-N(c.comision)-fij;let net=den>0?costoTotal/den:0;
+  // publicidad con tope: arriba de cierto precio se reserva un monto fijo por unidad, no un porcentaje
+  if(tope>0&&net*N(c.publicidad)>tope){const d2=1-N(c.margen)-N(c.comision)-fij;net=d2>0?(costoTotal+tope)/d2:0}
+  const sug=net>0?Math.ceil(net*ivaF/red)*red:0;const comp=N(competencia);
+  if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-fij-(pubDe(neto,c)+costoTotal)/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
   return{precio:sug,igualado:false,sug}}
 function calcProducto(p,cfg=S.cfg){
   cfg=cfgCat(p,cfg);
@@ -382,7 +386,7 @@ function calcProducto(p,cfg=S.cfg){
   const pa=precioAuto(costoTotal,p.competencia,cfg),sugerido=pa.precio;
   const precio=n(p.precio)>0?n(p.precio):sugerido;
   const iva=cfg.iva?precio-precio/(1+cfg.ivaTasa):0;
-  const neto=precio-iva, com=neto*cfg.comision, pub=neto*cfg.publicidad, fijo=neto*fij;
+  const neto=precio-iva, com=neto*cfg.comision, pub=pubDe(neto,cfg), fijo=neto*fij;
   const util=neto-com-pub-fijo-costoTotal, margen=neto?util/neto:0;
   const estado=margen>=cfg.margen-1e-4?"good":margen>=cfg.margenMin?"warn":"bad";
   return{costoTotal,sugerido,precio,iva,neto,com,pub,fijo,util,margen,markup:costoTotal?(neto-costoTotal)/costoTotal:0,estado,usaSugerido:!(n(p.precio)>0),igualado:pa.igualado&&!(n(p.precio)>0),sinIgualar:pa.sug,cfgU:cfg};
@@ -463,7 +467,7 @@ function bindLogin(){
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1796179546";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1796179928";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -618,6 +622,7 @@ function vPreciosCfg(){
    row("s-margen","Utilidad neta objetivo (%)","Lo que quiere que le quede limpio de cada venta",(c.margen*100).toFixed(1))+
    row("s-margenMin","Margen mínimo aceptable (%)","Por debajo de esto el producto sale como no rentable",(c.margenMin*100).toFixed(1))+
    row("s-publicidad","Reserva para publicidad (%)","Parte de cada venta que guarda para anuncios",(c.publicidad*100).toFixed(1))+
+   row("s-pubMax","Tope de publicidad por unidad (₡)","Lo máximo que se aparta para anuncios por cada producto vendido. 0 = sin tope",n(c.pubMax))+
    row("s-fijos","Gastos fijos del negocio (%)","Parte de cada venta para pagar factura electrónica, contador y otros gastos del mes",(n(c.fijos)*100).toFixed(1))+
    row("s-comision","Comisión de tarjeta o link (%)","Lo que le cobra el banco o la plataforma. SINPE no cobra",(c.comision*100).toFixed(1))+
    row("s-envio","Envío que paga usted (₡)","0 si el cliente paga el envío",c.envio)+
@@ -628,10 +633,10 @@ function vPreciosCfg(){
    '<div><button class="btn primary" data-act="saveCfg">Guardar precios y márgenes</button></div>';
 }
 function catsPrecio(){const set=new Set(Object.keys(S.cfg.porCat||{}));S.productos.forEach(p=>{if(p.categoria)set.add(p.categoria)});return [...set].sort((a,b)=>a==="Laptops"?-1:b==="Laptops"?1:a.localeCompare(b,"es"))}
-function vPorCat(){const pc=S.cfg.porCat||{},f=v=>v===""||v==null?"":(v*100).toFixed(1).replace(/\.0$/,""),c=S.cfg;
-  const rows=catsPrecio().map((k,i)=>{const o=pc[k]||{};return '<tr data-cat="'+esc(k)+'" data-i="'+i+'"><td><b>'+esc(k)+'</b></td>'+[["m","margen",c.margen],["p","publicidad",c.publicidad],["n","margenMin",c.margenMin]].map(([x,key,g])=>'<td><input id="pc-'+x+'-'+i+'" inputmode="decimal" style="width:74px;text-align:right" placeholder="'+f(g)+'" value="'+f(o[key])+'" aria-label="'+esc(k)+' '+key+'"></td>').join("")+'</tr>'}).join("");
+function vPorCat(){const pc=S.cfg.porCat||{},f=v=>v===""||v==null?"":(v*100).toFixed(1).replace(/\.0$/,""),c=S.cfg,fm=(key,v)=>key==="pubMax"?(v===""||v==null?"":String(Math.round(v))):f(v);
+  const rows=catsPrecio().map((k,i)=>{const o=pc[k]||{};return '<tr data-cat="'+esc(k)+'" data-i="'+i+'"><td><b>'+esc(k)+'</b></td>'+[["m","margen",c.margen],["p","publicidad",c.publicidad],["t","pubMax",c.pubMax],["n","margenMin",c.margenMin]].map(([x,key,g])=>'<td><input id="pc-'+x+'-'+i+'" inputmode="decimal" style="width:74px;text-align:right" placeholder="'+fm(key,g)+'" value="'+fm(key,o[key])+'" aria-label="'+esc(k)+' '+key+'"></td>').join("")+'</tr>'}).join("");
   return '<div class="panel" id="pc-panel" style="display:grid;gap:10px"><h2 style="margin:0">Márgenes por categoría</h2><p class="muted" style="margin:0;font-size:13.5px">Cada producto que agregue toma los porcentajes de su categoría. Deje un campo vacío para usar el general (el número gris). Las laptops se comparan fácil con otras tiendas, por eso llevan margen y publicidad más bajos.</p>'+
-   '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Categoría</th><th>Utilidad neta %</th><th>Publicidad %</th><th>Mínimo %</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+   '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Categoría</th><th>Utilidad neta %</th><th>Publicidad %</th><th>Tope publicidad ₡</th><th>Mínimo %</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
    '<label class="setrow" for="s-igualar"><span class="t">Igualar a la competencia</span><span class="m">Si un producto tiene precio de competencia y el sugerido queda más caro, se pone un poco por debajo, siempre que no baje del margen mínimo</span><select id="s-igualar"><option value="si"'+(c.igualarComp!==false?' selected':'')+'>Sí</option><option value="no"'+(c.igualarComp===false?' selected':'')+'>No</option></select></label></div>'}
 function vEnviosCfg(){
   const c=S.cfg;
@@ -1524,7 +1529,7 @@ function formProducto(p){
       const comp=n(d.competencia)>0?'<div class="tip">'+(c.igualado?'Precio ajustado para quedar por debajo de la competencia (sin ajustar sería '+crc(c.sinIgualar)+'). ':'')+(c.precio<=n(d.competencia)?'Está '+crc(n(d.competencia)-c.precio)+' más barato que la competencia.':'Está '+crc(c.precio-n(d.competencia))+' más caro que la competencia. Si no vende, revise el costo o el margen.')+'</div>':'';
       $("#p-calc").innerHTML='<div class="row"><span>Costo total por unidad</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row"><span><b>Precio sugerido</b></span><span class="num"><b>'+crc(c.sugerido)+'</b></span></div>'+splitBar(c)+
        '<div class="row"><span>Precio de venta'+(c.usaSugerido?' (sugerido)':'')+'</span><span class="num">'+crc(c.precio)+'</span></div>'+(S.cfg.iva?'<div class="row muted"><span>− IVA incluido</span><span class="num">'+crc(c.iva)+'</span></div>':'')+
-       (c.cfgU!==S.cfg?'<div class="row muted" style="font-size:12.5px"><span>Usa los porcentajes de la categoría '+esc(d.categoria)+': utilidad '+pct(c.cfgU.margen)+', publicidad '+pct(c.cfgU.publicidad)+'</span><span></span></div>':'')+'<div class="row muted"><span>− Costo del producto</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row muted"><span>− Comisión de pago ('+pct(c.cfgU.comision)+')</span><span class="num">'+crc(c.com)+'</span></div><div class="row muted"><span>− Reserva publicidad ('+pct(c.cfgU.publicidad)+')</span><span class="num">'+crc(c.pub)+'</span></div>'+(c.fijo?'<div class="row muted"><span>− Gastos fijos del negocio ('+pct(S.cfg.fijos)+')</span><span class="num">'+crc(c.fijo)+'</span></div>':'')+
+       (c.cfgU!==S.cfg?'<div class="row muted" style="font-size:12.5px"><span>Usa los porcentajes de la categoría '+esc(d.categoria)+': utilidad '+pct(c.cfgU.margen)+', publicidad '+pct(c.cfgU.publicidad)+(n(c.cfgU.pubMax)>0?' hasta '+crc(n(c.cfgU.pubMax))+' por unidad':'')+'</span><span></span></div>':'')+'<div class="row muted"><span>− Costo del producto</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row muted"><span>− Comisión de pago ('+pct(c.cfgU.comision)+')</span><span class="num">'+crc(c.com)+'</span></div><div class="row muted"><span>− Reserva publicidad ('+pct(c.cfgU.publicidad)+(n(c.cfgU.pubMax)>0?', tope '+crc(n(c.cfgU.pubMax)):'')+')</span><span class="num">'+crc(c.pub)+'</span></div>'+(c.fijo?'<div class="row muted"><span>− Gastos fijos del negocio ('+pct(S.cfg.fijos)+')</span><span class="num">'+crc(c.fijo)+'</span></div>':'')+
        '<div class="row big"><span>Le queda limpio</span><span class="num" style="color:'+(c.util<0?'var(--bad)':'var(--good)')+'">'+crc(c.util)+'</span></div><div class="row"><span>Margen '+pct(c.margen)+' · gana '+pct(c.markup)+' sobre el costo</span><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+comp};
     document.querySelectorAll("#sheet-root input").forEach(i=>i.addEventListener("input",upd));upd();
     $("#p-save").addEventListener("click",async()=>{const d=read();if(!d.nombre){toast("Escriba el nombre del producto.");$("#p-nombre").focus();return}if(!(d.costo>0)){toast("Escriba el costo del proveedor.");$("#p-costo").focus();return}
@@ -2408,8 +2413,8 @@ function bindView(){
       if(has("s-wa"))c.whatsapp=val("s-wa").replace(/[^\d]/g,"");
       if(has("s-pref"))c.prefijo=(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH";
       if(has("s-iva")){c.iva=val("s-iva")==="si";c.ivaTasa=pc("s-ivaTasa")}
-      if(has("pc-panel")){const pc={};document.querySelectorAll("#pc-panel tr[data-cat]").forEach(tr=>{const i=tr.dataset.i,o={};[["m","margen"],["p","publicidad"],["n","margenMin"]].forEach(([x,k])=>{const v=val("pc-"+x+"-"+i).trim();if(v!=="")o[k]=n(v)/100});if(Object.keys(o).length)pc[tr.dataset.cat]=o});c.porCat=pc;c.igualarComp=val("s-igualar")!=="no"}
-      if(has("s-margen")){c.margen=pc("s-margen");c.margenMin=pc("s-margenMin");c.publicidad=pc("s-publicidad");c.comision=pc("s-comision");c.fijos=pc("s-fijos");c.envio=n(val("s-envio"));c.redondeo=n(val("s-redondeo"))||1;c.roas=n(val("s-roas"))||1}
+      if(has("pc-panel")){const pc={};document.querySelectorAll("#pc-panel tr[data-cat]").forEach(tr=>{const i=tr.dataset.i,o={};[["m","margen"],["p","publicidad"],["t","pubMax"],["n","margenMin"]].forEach(([x,k])=>{const v=val("pc-"+x+"-"+i).trim();if(v!=="")o[k]=k==="pubMax"?n(v):n(v)/100});if(Object.keys(o).length)pc[tr.dataset.cat]=o});c.porCat=pc;c.igualarComp=val("s-igualar")!=="no"}
+      if(has("s-margen")){c.margen=pc("s-margen");c.margenMin=pc("s-margenMin");c.publicidad=pc("s-publicidad");c.pubMax=n(val("s-pubMax"));c.comision=pc("s-comision");c.fijos=pc("s-fijos");c.envio=n(val("s-envio"));c.redondeo=n(val("s-redondeo"))||1;c.roas=n(val("s-roas"))||1}
       if(has("env-list")){c.envios=leerEnvios();c.tams=leerTams();c.empaqueTam=Object.fromEntries(Object.keys(TAM_N).map(k=>[k,n(val("em-"+k))]).filter(x=>x[1]>0))}
       if(has("s-pagos"))c.pagos=val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean);
       if(c.margen+c.publicidad+c.comision+n(c.fijos)>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
