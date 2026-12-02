@@ -73,7 +73,7 @@ function precioDe(p, c) {
   return precioAuto(costo, p.competencia, cfgCat(p, c)).precio;
 }
 // mismos cálculos que el panel: porcentajes por categoría e igualar a la competencia
-function cfgCat(p,c){const o=(c.porCat||{})[p&&p.categoria];if(!o)return c;const r={...c};["margen","publicidad","margenMin"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
+function cfgCat(p,c){const pc=c.porCat||{},nk=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/s$/,"");const cat=nk(p&&p.categoria);const key=Object.keys(pc).find(k=>nk(k)===cat||(cat==="portatil"&&nk(k)==="laptop"));const o=key?pc[key]:null;if(!o)return c;const r={...c};["margen","publicidad","margenMin"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
 function precioAuto(costoTotal,competencia,c){const N=v=>Number(v)||0;const fij=N(c.fijos),ivaF=c.iva?1+N(c.ivaTasa):1,red=N(c.redondeo)>0?N(c.redondeo):1;
   const den=1-N(c.margen)-N(c.publicidad)-N(c.comision)-fij;const sug=den>0?Math.ceil(costoTotal/den*ivaF/red)*red:0;const comp=N(competencia);
   if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-N(c.publicidad)-fij-costoTotal/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
