@@ -491,11 +491,14 @@ async function automatizar(env) {
   // 2. los gastos fijos del mes se anotan solos el primer día que corre en el mes
   if (c.autoGastos !== false && Array.isArray(c.fijosLista)) {
     const mes = hoy.slice(0, 7); let k = 0;
-    for (const [i, g] of c.fijosLista.entries()) {
+    // no repetir un gasto fijo que ya se anotó este mes (se compara por nombre, aunque cambie el orden de la lista)
+    const ya = new Set((await listCol(db, "gastos")).filter((g) => g.auto && String(g.fecha || "").startsWith(mes)).map((g) => String(g.concepto || "").trim().toLowerCase()));
+    for (const g of c.fijosLista) {
       if (!(num(g.c) > 0) || !g.n) continue;
-      const id = "fijo-" + mes + "-" + i;
-      if (await getDoc(db, "gastos", id)) continue;
-      await putDoc(db, "gastos", id, { fecha: mes + "-01", concepto: String(g.n).slice(0, 120), categoria: "Gastos fijos", monto: num(g.c), auto: true });
+      const nombre = String(g.n).slice(0, 120);
+      if (ya.has(nombre.trim().toLowerCase())) continue;
+      const id = "fijo-" + mes + "-" + nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").slice(0, 40);
+      await putDoc(db, "gastos", id, { fecha: mes + "-01", concepto: nombre, categoria: "Gastos fijos", monto: num(g.c), auto: true });
       k++;
     }
     if (k) log.push(k + " gasto(s) fijo(s) de " + mes + " anotado(s)");
