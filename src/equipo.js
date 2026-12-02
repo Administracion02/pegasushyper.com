@@ -262,7 +262,7 @@ export async function equipo(req, env, path, url) {
       const opc = (c.envios || []).find((x) => x.n === b.envio);
       if (opc) b.envioCosto = costoEnvio(opc, kg);
       const nid = newId();
-      const ped = { pesoKg: Math.round(kg * 10) / 10, codigo: String(b.codigo || (c.prefijo || "PH") + "-" + Date.now().toString().slice(-7)).slice(0, 20), fecha: hoyCR(), estado: "nuevo", canal: String(b.canal || "WhatsApp").slice(0, 40), cliente: String(b.cliente).slice(0, 120), telefono: String(b.telefono || "").slice(0, 40), direccion: String(b.direccion || "").slice(0, 400), codigoPostal: String(b.codigoPostal || "").slice(0, 5), provincia: b.provincia || "", canton: b.canton || "", distrito: b.distrito || "", envio: String(b.envio || "").slice(0, 80), envioCosto: Math.max(0, num(b.envioCosto)), pago: String(b.pago || "").slice(0, 60), notas: String(b.notas || "").slice(0, 400), items, origen: "equipo", ...quien(e) };
+      const ped = { pesoKg: Math.round(kg * 10) / 10, codigo: String(b.codigo || (c.prefijo || "PH") + "-" + Date.now().toString().slice(-7)).slice(0, 20), fecha: hoyCR(), estado: "nuevo", canal: String(b.canal || "WhatsApp").slice(0, 40), cliente: String(b.cliente).slice(0, 120), telefono: String(b.telefono || "").slice(0, 40), direccion: String(b.direccion || "").slice(0, 400), codigoPostal: String(b.codigoPostal || "").slice(0, 5), provincia: b.provincia || "", canton: b.canton || "", distrito: b.distrito || "", envio: String(b.envio || "").slice(0, 80), envioCosto: Math.max(0, num(b.envioCosto)), pago: String(b.pago || "").slice(0, 60), notas: String(b.notas || "").slice(0, 400), items, origen: "equipo", vendedor: e.nombre, vendedorId: e.id, ...quien(e) };
       await putDoc(db, "pedidos", nid, ped);
       await registrar(db, e, "Registró un pedido", "pedidos", nid, null, ped);
       return json({ ok: true, id: nid });
@@ -274,6 +274,7 @@ export async function equipo(req, env, path, url) {
       if (b.estado && b.estado !== prev.estado) {
         if (!ESTADOS.includes(b.estado)) return json({ error: "Estado no válido." }, 400);
         upd.estado = b.estado; upd["f_" + b.estado] = hoyCR();
+        if (["pagado", "enviado", "entregado"].includes(b.estado)) { upd.atendidoPor = e.nombre; upd.atendidoPorId = e.id; }
         // al entregar se registra la venta (con el costo calculado aquí, sin mostrarlo); si se devuelve el estado, se quita
         if (b.estado === "entregado") {
           for (const i of prev.items || []) {

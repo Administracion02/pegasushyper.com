@@ -10,7 +10,7 @@ import { equipo, adminEquipo, loginEmpleado } from "./equipo.js";
 const LUGAR = {};
 for (const [prov, cants] of CR) for (const [cant, dists] of cants) for (const [cp, dist] of dists) LUGAR[cp] = { provincia: prov, canton: cant, distrito: dist };
 
-const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios"];
+const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios", "sugerencias"];
 const DEFAULT_CFG = {
   nombre: "Pegasus Hyper", fijos: 0, iva: false, ivaTasa: 0.13, comision: 0.04, publicidad: 0.10, margen: 0.30,
   margenMin: 0.15, empaque: 300, envio: 0, redondeo: 500, roas: 3, whatsapp: "50661611731", prefijo: "PH",
@@ -163,6 +163,26 @@ async function getDoc(db, col, id) {
 async function custSession(env, id) {
   const exp = Date.now() + 60 * 864e5;
   return id + "." + exp + "." + (await hmac(env.ADMIN_PASSWORD, "c:" + id + ":" + exp));
+}
+// buzón de sugerencias y quejas de la tienda (público, con límite por hora)
+const SUG_TIPOS = ["Sugerencia", "Queja", "Felicitación", "Otro"];
+async function sugerencia(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (b.web) return json({ ok: true }); // trampa para robots
+  const mensaje = String(b.mensaje || "").trim().slice(0, 1500);
+  if (mensaje.length < 5) return json({ error: "Escriba su mensaje." }, 400);
+  const ip = req.headers.get("cf-connecting-ip") || "x", hora = new Date().toISOString().slice(0, 13);
+  const key = "sug-" + (await hmac("sug", ip + hora)).slice(0, 16);
+  const cnt = (await getDoc(env.DB, "limites", key)) || { n: 0 };
+  if (cnt.n >= 5) return json({ error: "Recibimos varios mensajes desde su conexión. Intente de nuevo en una hora." }, 429);
+  await putDoc(env.DB, "limites", key, { n: cnt.n + 1, hora });
+  const cli = await currentCustomer(req, env);
+  const tipo = SUG_TIPOS.includes(b.tipo) ? b.tipo : "Sugerencia";
+  const id = newId();
+  await putDoc(env.DB, "sugerencias", id, { ts: Date.now(), fecha: new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10), tipo, mensaje,
+    nombre: String(b.nombre || (cli && cli.nombre) || "").trim().slice(0, 100), contacto: String(b.contacto || (cli && (cli.correo || cli.usuario || cli.telefono)) || "").trim().slice(0, 120),
+    pedido: String(b.pedido || "").trim().slice(0, 30), quiereRespuesta: !!b.quiereRespuesta, clienteId: cli ? cli.id : "", estado: "nueva", nota: "" });
+  return json({ ok: true });
 }
 async function currentCustomer(req, env) {
   if (!env.ADMIN_PASSWORD) return null;
@@ -367,7 +387,7 @@ async function admin(req, env, path) {
   const db = env.DB;
   if (path === "/api/admin/all" && req.method === "GET") {
     const out = { cfg: await getCfg(db) };
-    for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios"]) out[c] = await listCol(db, c);
+    for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios", "sugerencias"]) out[c] = await listCol(db, c);
     // una sola vez: agregar a la lista de gastos fijos los cobros que la dueña pidió tomar en cuenta
     const cf = await getDoc(db, "tienda", "config");
     if (cf && Array.isArray(cf.fijosLista) && !cf.migFijos2) {
@@ -579,6 +599,7 @@ async function automatizar(env) {
     }
     if (k) log.push(k + " gasto(s) fijo(s) de " + mes + " anotado(s)");
   }
+  await db.prepare("DELETE FROM docs WHERE col='limites' AND updated < ?").bind(Date.now() - 86400000).run();
   // 3. respaldo diario dentro de la base de datos; se guardan los últimos 30
   if (!(await getDoc(db, "respaldos", hoy))) {
     const snap = { fecha: hoy, cfg: c };
@@ -641,6 +662,7 @@ export default {
       if (path === "/api/catalog" && req.method === "GET") return await catalog(env);
       if (path === "/api/orders" && req.method === "POST") return await createOrder(req, env);
       if (path === "/api/evento" && req.method === "POST") return await evento(req, env);
+      if (path === "/api/sugerencia" && req.method === "POST") return await sugerencia(req, env);
       if (path.startsWith("/api/foto/") && req.method === "GET") return await foto(env, decodeURIComponent(path.slice(10)));
       if (path === "/api/login" && req.method === "POST") {
         if (!env.ADMIN_PASSWORD) return json({ error: "Falta configurar ADMIN_PASSWORD en Cloudflare" }, 503);
