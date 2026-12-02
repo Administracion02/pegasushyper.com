@@ -357,7 +357,7 @@ const lugarVal=px=>{const D=document.getElementById(px+"-ds");return D?D.value:"
 /* envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad) */
 const TAM_N={s:"Pequeño",m:"Mediano",l:"Grande",xl:"Extra grande"};
 const TAM_KG={s:0.3,m:1,l:3,xl:6};
-const TAM_CAT={"Cables":"s","Cargadores":"s","Soportes":"s","Relojes":"s","Almacenamiento":"s","Anteojos":"s","Power banks":"s","Protectores":"s","Moto":"s","Audífonos":"m","Gaming":"m","Creadores":"m","Smart y redes":"m","Parlantes":"m","Parlantes para PC":"m","Computación":"m","Iluminación":"m"};
+const TAM_CAT={"Laptops":"l","Cables":"s","Cargadores":"s","Soportes":"s","Relojes":"s","Almacenamiento":"s","Anteojos":"s","Power banks":"s","Protectores":"s","Moto":"s","Audífonos":"m","Gaming":"m","Creadores":"m","Smart y redes":"m","Parlantes":"m","Parlantes para PC":"m","Computación":"m","Iluminación":"m"};
 const tamDe=p=>p&&TAM_N[p.tam]?p.tam:(TAM_CAT[p&&p.categoria]||"m");
 const kgTam=(t,tams)=>{const v=tams&&+tams[t];return v>0?v:TAM_KG[t]};
 const costoEnvio=(e,kg)=>{if(!e)return 0;const base=+e.c||0,extra=+e.kg||0,inc=e.inc==null||e.inc===""?1:+e.inc;if(!base&&!extra)return 0;return Math.round(base+Math.ceil(Math.max(0,kg-inc)-1e-9)*extra)};
