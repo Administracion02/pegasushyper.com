@@ -473,7 +473,7 @@ function bindLogin(){
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1796183139";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1796183440";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -1929,7 +1929,7 @@ function demoEscenario(tipo){const E=ESCENARIOS[tipo];if(!E)return;const ps=S.pr
     const meta=(E.venta[0]+(E.venta[1]-E.venta[0])*(11-m)/11)*(0.92+rnd()*.16)*Math.max(lim/dim,m===0?.25:1);let acum=0,nOrd=0;
     for(let i=0;acum<meta&&i<400;i++){nOrd++;const day=1+Math.floor(rnd()*lim),f=k2+"-"+String(day).padStart(2,"0"),pid="demo"+m+"-"+i,vend=EMP.length&&rnd()<.55?pick(EMP):null;
       const its=[];for(let j=0,kk=rnd()<.25?2:1;j<kk;j++){const p=ps[Math.floor(rnd()*rnd()*ps.length)],cp=calcProducto(p),pr=Math.round(cp.precio*(1-E.desc)/500)*500;its.push({productoId:p.id,nombre:p.nombre,cantidad:rnd()<.88?1:2,precio:pr,costo:cp.costoTotal})}
-      const canc=rnd()<E.cancel,reciente=m===0&&day>lim-4,est=canc?"cancelado":reciente?pick(["nuevo","pagado","listo","enviado"]):"entregado";
+      const canc=rnd()<E.cancel,reciente=m===0&&rnd()<.2,est=canc?"cancelado":reciente?pick(["nuevo","pagado","listo","enviado"]):"entregado";
       P.push({id:pid,codigo:"PH-DEMO-"+(1000+m*100+i),fecha:f,estado:est,f_entregado:est==="entregado"?f:"",cliente:pick(["Carolina Vargas","José Pablo Arias","María José Solano","Andrés Céspedes","Fabiola Jiménez","Kevin Ramírez","Sofía Navarro","Diego Calvo"]),items:its.map(({costo,...x})=>x),envioCosto:pick([2500,3500,0]),envio:"Correos de Costa Rica",pago:pick(pagos),canal:pick(canales),origen:vend?"equipo":"web",vendedor:vend?vend.nombre:"",vendedorId:vend?vend.id:"",factura:{estado:est==="entregado"&&rnd()>E.fact/10?"hecha":"pendiente"}});
       acum+=its.reduce((a,x)=>a+x.precio*x.cantidad,0);
       if(est==="entregado")its.forEach((x,j)=>V.push({id:pid+"-"+j,fecha:f,productoId:x.productoId,nombre:x.nombre,cantidad:x.cantidad,precioUnit:x.precio,costoUnit:x.costo,descuento:0,canal:P[P.length-1].canal,pago:P[P.length-1].pago,cliente:P[P.length-1].cliente,pedidoId:pid}))}
