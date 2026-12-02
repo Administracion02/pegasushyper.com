@@ -349,7 +349,7 @@ const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"]
 const PLATAFORMAS=["Facebook/Instagram","Instagram","Facebook","TikTok","WhatsApp","Google","Influencer","Volantes","Otro"];
 const CATG=["Gastos fijos","Internet y teléfono","Transporte y envíos","Empaque","Alquiler","Sueldos y comisiones","Herramientas digitales","Impuestos y trámites","Otros"];
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
-const DEFAULT_CFG={nombre:"Pegasus Hyper",fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Claude Pro (USD 20 al mes + IVA)",c:10300},{n:"Electricidad (solo uso de la PC)",c:3300},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
+const DEFAULT_CFG={nombre:"Pegasus Hyper",porCat:{"Laptops":{margen:0.10,publicidad:0.04,margenMin:0.07}},igualarComp:true,fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Claude Pro (USD 20 al mes + IVA)",c:10300},{n:"Electricidad (solo uso de la PC)",c:3300},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
 const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],proveedores:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
 let readOnly=false;
@@ -368,19 +368,23 @@ const shiftMonth=(k,d)=>{let[y,m]=k.split("-").map(Number);m+=d;while(m<1){m+=12
 function toast(msg){const r=$("#toast-root");r.innerHTML='<div class="toast" role="status">'+esc(msg)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(()=>r.innerHTML="",2600)}
 
 /* ---------- business math (same as the Excel) ---------- */
+function cfgCat(p,c){const o=(c.porCat||{})[p&&p.categoria];if(!o)return c;const r={...c};["margen","publicidad","margenMin"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
+function precioAuto(costoTotal,competencia,c){const N=v=>Number(v)||0;const fij=N(c.fijos),ivaF=c.iva?1+N(c.ivaTasa):1,red=N(c.redondeo)>0?N(c.redondeo):1;
+  const den=1-N(c.margen)-N(c.publicidad)-N(c.comision)-fij;const sug=den>0?Math.ceil(costoTotal/den*ivaF/red)*red:0;const comp=N(competencia);
+  if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-N(c.publicidad)-fij-costoTotal/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
+  return{precio:sug,igualado:false,sug}}
 function calcProducto(p,cfg=S.cfg){
+  cfg=cfgCat(p,cfg);
   const costo=n(p.costo), emp=empDe(p,cfg), env=p.envio===""||p.envio==null?cfg.envio:n(p.envio), otros=n(p.otros);
   const costoTotal=costo+emp+env+otros;
   const fij=n(cfg.fijos);const den=1-cfg.margen-cfg.publicidad-cfg.comision-fij;
-  const sugSinIva=den>0?costoTotal/den:0;
-  const red=cfg.redondeo>0?cfg.redondeo:1;
-  const sugerido=Math.ceil(sugSinIva*(cfg.iva?1+cfg.ivaTasa:1)/red)*red;
+  const pa=precioAuto(costoTotal,p.competencia,cfg),sugerido=pa.precio;
   const precio=n(p.precio)>0?n(p.precio):sugerido;
   const iva=cfg.iva?precio-precio/(1+cfg.ivaTasa):0;
   const neto=precio-iva, com=neto*cfg.comision, pub=neto*cfg.publicidad, fijo=neto*fij;
   const util=neto-com-pub-fijo-costoTotal, margen=neto?util/neto:0;
   const estado=margen>=cfg.margen-1e-4?"good":margen>=cfg.margenMin?"warn":"bad";
-  return{costoTotal,sugerido,precio,iva,neto,com,pub,fijo,util,margen,markup:costoTotal?(neto-costoTotal)/costoTotal:0,estado,usaSugerido:!(n(p.precio)>0)};
+  return{costoTotal,sugerido,precio,iva,neto,com,pub,fijo,util,margen,markup:costoTotal?(neto-costoTotal)/costoTotal:0,estado,usaSugerido:!(n(p.precio)>0),igualado:pa.igualado&&!(n(p.precio)>0),sinIgualar:pa.sug,cfgU:cfg};
 }
 const ESTADO={good:["Rentable","good"],warn:["Margen bajo","warn"],bad:["No rentable","bad"]};
 function calcVenta(v,cfg=S.cfg){
@@ -617,8 +621,15 @@ function vPreciosCfg(){
    row("s-redondeo","Redondear precios a (₡)","500 convierte ₡12.340 en ₡12.500",c.redondeo)+
    row("s-roas","Retorno mínimo de anuncios (x)","Ventas por cada ₡1 invertido para escalar un anuncio",c.roas)+
    '</div></div>'+
+   vPorCat()+
    '<div><button class="btn primary" data-act="saveCfg">Guardar precios y márgenes</button></div>';
 }
+function catsPrecio(){const set=new Set(Object.keys(S.cfg.porCat||{}));S.productos.forEach(p=>{if(p.categoria)set.add(p.categoria)});return [...set].sort((a,b)=>a==="Laptops"?-1:b==="Laptops"?1:a.localeCompare(b,"es"))}
+function vPorCat(){const pc=S.cfg.porCat||{},f=v=>v===""||v==null?"":(v*100).toFixed(1).replace(/\.0$/,""),c=S.cfg;
+  const rows=catsPrecio().map((k,i)=>{const o=pc[k]||{};return '<tr data-cat="'+esc(k)+'" data-i="'+i+'"><td><b>'+esc(k)+'</b></td>'+[["m","margen",c.margen],["p","publicidad",c.publicidad],["n","margenMin",c.margenMin]].map(([x,key,g])=>'<td><input id="pc-'+x+'-'+i+'" inputmode="decimal" style="width:74px;text-align:right" placeholder="'+f(g)+'" value="'+f(o[key])+'" aria-label="'+esc(k)+' '+key+'"></td>').join("")+'</tr>'}).join("");
+  return '<div class="panel" id="pc-panel" style="display:grid;gap:10px"><h2 style="margin:0">Márgenes por categoría</h2><p class="muted" style="margin:0;font-size:13.5px">Cada producto que agregue toma los porcentajes de su categoría. Deje un campo vacío para usar el general (el número gris). Las laptops se comparan fácil con otras tiendas, por eso llevan margen y publicidad más bajos.</p>'+
+   '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Categoría</th><th>Utilidad neta %</th><th>Publicidad %</th><th>Mínimo %</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+   '<label class="setrow" for="s-igualar"><span class="t">Igualar a la competencia</span><span class="m">Si un producto tiene precio de competencia y el sugerido queda más caro, se pone un poco por debajo, siempre que no baje del margen mínimo</span><select id="s-igualar"><option value="si"'+(c.igualarComp!==false?' selected':'')+'>Sí</option><option value="no"'+(c.igualarComp===false?' selected':'')+'>No</option></select></label></div>'}
 function vEnviosCfg(){
   const c=S.cfg;
   return '<div class="panel" style="display:grid;gap:12px" id="env-panel"><h2 style="margin:0">Envíos</h2><p class="muted" style="margin:0;font-size:13.5px">El costo de envío se calcula con el <b>peso total</b> del pedido: cada producto pesa según su tamaño, multiplicado por la cantidad. Precio base = lo que cobra hasta los kg incluidos; después se suma el precio por cada kg adicional. Use las tarifas reales de Correos o de su mensajero. Para una opción gratis, deje todo en 0.</p>'+
@@ -1200,10 +1211,10 @@ function formProducto(p){
     $("#p-foto").addEventListener("change",async()=>{const f=$("#p-foto").files[0];if(!f)return;try{newFoto=await resizeImg(f,560);$("#p-fotoprev").style.backgroundImage="url('"+newFoto+"')"}catch(e){toast("No se pudo leer esa imagen. Pruebe con una foto JPG o PNG.")}});
     const upd=()=>{const d=read(),c=calcProducto(d),e=ESTADO[c.estado];
       $("#p-precio").placeholder=crc(c.sugerido);
-      const comp=n(d.competencia)>0?'<div class="tip">'+(c.precio<=n(d.competencia)?'Está '+crc(n(d.competencia)-c.precio)+' más barato que la competencia.':'Está '+crc(c.precio-n(d.competencia))+' más caro que la competencia. Si no vende, revise el costo o el margen.')+'</div>':'';
+      const comp=n(d.competencia)>0?'<div class="tip">'+(c.igualado?'Precio ajustado para quedar por debajo de la competencia (sin ajustar sería '+crc(c.sinIgualar)+'). ':'')+(c.precio<=n(d.competencia)?'Está '+crc(n(d.competencia)-c.precio)+' más barato que la competencia.':'Está '+crc(c.precio-n(d.competencia))+' más caro que la competencia. Si no vende, revise el costo o el margen.')+'</div>':'';
       $("#p-calc").innerHTML='<div class="row"><span>Costo total por unidad</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row"><span><b>Precio sugerido</b></span><span class="num"><b>'+crc(c.sugerido)+'</b></span></div>'+splitBar(c)+
        '<div class="row"><span>Precio de venta'+(c.usaSugerido?' (sugerido)':'')+'</span><span class="num">'+crc(c.precio)+'</span></div>'+(S.cfg.iva?'<div class="row muted"><span>− IVA incluido</span><span class="num">'+crc(c.iva)+'</span></div>':'')+
-       '<div class="row muted"><span>− Costo del producto</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row muted"><span>− Comisión de pago ('+pct(S.cfg.comision)+')</span><span class="num">'+crc(c.com)+'</span></div><div class="row muted"><span>− Reserva publicidad ('+pct(S.cfg.publicidad)+')</span><span class="num">'+crc(c.pub)+'</span></div>'+(c.fijo?'<div class="row muted"><span>− Gastos fijos del negocio ('+pct(S.cfg.fijos)+')</span><span class="num">'+crc(c.fijo)+'</span></div>':'')+
+       '<div class="row muted"><span>− Costo del producto</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row muted"><span>− Comisión de pago ('+pct(c.cfgU.comision)+')</span><span class="num">'+crc(c.com)+'</span></div><div class="row muted"><span>− Reserva publicidad ('+pct(c.cfgU.publicidad)+')</span><span class="num">'+crc(c.pub)+'</span></div>'+(c.fijo?'<div class="row muted"><span>− Gastos fijos del negocio ('+pct(S.cfg.fijos)+')</span><span class="num">'+crc(c.fijo)+'</span></div>':'')+
        '<div class="row big"><span>Le queda limpio</span><span class="num" style="color:'+(c.util<0?'var(--bad)':'var(--good)')+'">'+crc(c.util)+'</span></div><div class="row"><span>Margen '+pct(c.margen)+' · gana '+pct(c.markup)+' sobre el costo</span><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+comp};
     document.querySelectorAll("#sheet-root input").forEach(i=>i.addEventListener("input",upd));upd();
     $("#p-save").addEventListener("click",async()=>{const d=read();if(!d.nombre){toast("Escriba el nombre del producto.");$("#p-nombre").focus();return}if(!(d.costo>0)){toast("Escriba el costo del proveedor.");$("#p-costo").focus();return}
@@ -2085,6 +2096,7 @@ function bindView(){
       if(has("s-wa"))c.whatsapp=val("s-wa").replace(/[^\d]/g,"");
       if(has("s-pref"))c.prefijo=(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH";
       if(has("s-iva")){c.iva=val("s-iva")==="si";c.ivaTasa=pc("s-ivaTasa")}
+      if(has("pc-panel")){const pc={};document.querySelectorAll("#pc-panel tr[data-cat]").forEach(tr=>{const i=tr.dataset.i,o={};[["m","margen"],["p","publicidad"],["n","margenMin"]].forEach(([x,k])=>{const v=val("pc-"+x+"-"+i).trim();if(v!=="")o[k]=n(v)/100});if(Object.keys(o).length)pc[tr.dataset.cat]=o});c.porCat=pc;c.igualarComp=val("s-igualar")!=="no"}
       if(has("s-margen")){c.margen=pc("s-margen");c.margenMin=pc("s-margenMin");c.publicidad=pc("s-publicidad");c.comision=pc("s-comision");c.fijos=pc("s-fijos");c.envio=n(val("s-envio"));c.redondeo=n(val("s-redondeo"))||1;c.roas=n(val("s-roas"))||1}
       if(has("env-list")){c.envios=leerEnvios();c.tams=leerTams();c.empaqueTam=Object.fromEntries(Object.keys(TAM_N).map(k=>[k,n(val("em-"+k))]).filter(x=>x[1]>0))}
       if(has("s-pagos"))c.pagos=val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean);

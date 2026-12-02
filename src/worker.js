@@ -17,6 +17,7 @@ const DEFAULT_CFG = {
   envios: [{ n: "Correos de Costa Rica", c: 2500 }, { n: "Mensajero (GAM)", c: 2000 }, { n: "Retiro en persona", c: 0 }],
   pagos: ["SINPE Móvil", "Transferencia", "Efectivo contra entrega"],
   autoCancelDias: 3, autoGastos: true, autoAgotado: true,
+  porCat: { Laptops: { margen: 0.10, publicidad: 0.04, margenMin: 0.07 } }, igualarComp: true,
 };
 const SESSION_DAYS = 30;
 // envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad)
@@ -68,11 +69,16 @@ async function putDoc(db, col, id, data) {
 function precioDe(p, c) {
   const blank = (v) => v === "" || v == null;
   if (num(p.precio) > 0) return num(p.precio);
-  const costo = num(p.costo) + empDe(p, c) + (blank(p.envio) ? c.envio : num(p.envio)) + num(p.otros);
-  const den = 1 - c.margen - c.publicidad - c.comision - num(c.fijos);
-  const red = c.redondeo > 0 ? c.redondeo : 1;
-  return den > 0 ? Math.ceil((costo / den) * (c.iva ? 1 + c.ivaTasa : 1) / red) * red : 0;
+  const costo = num(p.costo) + empDe(p, c) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros);
+  return precioAuto(costo, p.competencia, cfgCat(p, c)).precio;
 }
+// mismos cálculos que el panel: porcentajes por categoría e igualar a la competencia
+function cfgCat(p,c){const o=(c.porCat||{})[p&&p.categoria];if(!o)return c;const r={...c};["margen","publicidad","margenMin"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
+function precioAuto(costoTotal,competencia,c){const N=v=>Number(v)||0;const fij=N(c.fijos),ivaF=c.iva?1+N(c.ivaTasa):1,red=N(c.redondeo)>0?N(c.redondeo):1;
+  const den=1-N(c.margen)-N(c.publicidad)-N(c.comision)-fij;const sug=den>0?Math.ceil(costoTotal/den*ivaF/red)*red:0;const comp=N(competencia);
+  if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-N(c.publicidad)-fij-costoTotal/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
+  return{precio:sug,igualado:false,sug}}
+
 function fotoUrl(p) {
   if (p.fotoSubida) return "/api/foto/" + encodeURIComponent(p.id) + "?v=" + (p.fotoV || 1);
   return p.foto || "";
@@ -574,7 +580,7 @@ function costoTotalDe(p, c) {
   const blank = (v) => v === "" || v == null;
   return num(p.costo) + empDe(p, c) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros);
 }
-export { empDe, tamDe, kgTam, costoEnvio, listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
+export { cfgCat, empDe, tamDe, kgTam, costoEnvio, listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
 
 export default {
   async scheduled(event, env, ctx) {
