@@ -10,7 +10,7 @@ import { equipo, adminEquipo, loginEmpleado } from "./equipo.js";
 const LUGAR = {};
 for (const [prov, cants] of CR) for (const [cant, dists] of cants) for (const [cp, dist] of dists) LUGAR[cp] = { provincia: prov, canton: cant, distrito: dist };
 
-const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores"];
+const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios"];
 const DEFAULT_CFG = {
   nombre: "Pegasus Hyper", fijos: 0, iva: false, ivaTasa: 0.13, comision: 0.04, publicidad: 0.10, margen: 0.30,
   margenMin: 0.15, empaque: 300, envio: 0, redondeo: 500, roas: 3, whatsapp: "50661611731", prefijo: "PH",
@@ -355,11 +355,12 @@ async function eventosAdmin(env, url) {
   return json({ cols: EV_COLS, rows: (rs.results || []).map((r) => EV_COLS.map((c) => r[c])), desde, dias });
 }
 
+const ADJ_MAX = 8 * 1024 * 1024, ADJ_PARTE = 700000;
 async function admin(req, env, path) {
   const db = env.DB;
   if (path === "/api/admin/all" && req.method === "GET") {
     const out = { cfg: await getCfg(db) };
-    for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores"]) out[c] = await listCol(db, c);
+    for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios"]) out[c] = await listCol(db, c);
     // una sola vez: agregar a la lista de gastos fijos los cobros que la dueña pidió tomar en cuenta
     const cf = await getDoc(db, "tienda", "config");
     if (cf && Array.isArray(cf.fijosLista) && !cf.migFijos2) {
@@ -442,6 +443,40 @@ async function admin(req, env, path) {
     const temp = "PH-" + [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 6);
     await putDoc(db, "clientes", rs[1], { ...c, ...(await hashPassword(temp)) });
     return json({ ok: true, temporal: temp });
+  }
+  // archivos adjuntos (fotos o PDF de facturas y contratos), guardados en trozos dentro de la base de datos
+  if (path === "/api/admin/adjunto" && req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const tipo = String(b.tipo || "");
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(tipo)) return json({ error: "Solo se pueden subir fotos (JPG o PNG) o archivos PDF." }, 400);
+    const data = String(b.data || "").replace(/^data:[^,]*,/, "");
+    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return json({ error: "El archivo llegó dañado. Intente de nuevo." }, 400);
+    const size = Math.floor((data.length * 3) / 4);
+    if (size > ADJ_MAX) return json({ error: "El archivo pesa más de 8 MB. Tómele una foto o redúzcalo e intente de nuevo." }, 413);
+    const id = newId(), now = Date.now(), partes = Math.ceil(data.length / ADJ_PARTE);
+    const st = [];
+    for (let i = 0; i < partes; i++) st.push(db.prepare("INSERT OR REPLACE INTO docs (col,id,data,updated) VALUES ('adj_partes',?,?,?)").bind(id + "." + i, data.slice(i * ADJ_PARTE, (i + 1) * ADJ_PARTE), now));
+    for (let i = 0; i < st.length; i += 4) await db.batch(st.slice(i, i + 4));
+    const meta = { nombre: String(b.nombre || "archivo").slice(0, 120), tipo, size, partes, creado: now };
+    await putDoc(db, "adjuntos", id, meta);
+    return json({ ok: true, adjunto: { id, nombre: meta.nombre, tipo, size } });
+  }
+  const ma = path.match(/^\/api\/admin\/adjunto\/([\w\-]+)$/);
+  if (ma) {
+    const meta = await getDoc(db, "adjuntos", ma[1]);
+    if (req.method === "DELETE") {
+      await db.batch([db.prepare("DELETE FROM docs WHERE col='adjuntos' AND id=?").bind(ma[1]), db.prepare("DELETE FROM docs WHERE col='adj_partes' AND id LIKE ?").bind(ma[1] + ".%")]);
+      return json({ ok: true });
+    }
+    if (req.method === "GET") {
+      if (!meta) return json({ error: "Archivo no encontrado" }, 404);
+      const ids = Array.from({ length: meta.partes }, (_, i) => ma[1] + "." + i);
+      const rs = await db.prepare(`SELECT id,data FROM docs WHERE col='adj_partes' AND id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all();
+      const map = {}; for (const r of rs.results || []) map[r.id] = r.data;
+      const bin = atob(ids.map((k) => map[k] || "").join(""));
+      const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(bytes, { headers: { "content-type": meta.tipo, "content-disposition": "inline; filename*=UTF-8''" + encodeURIComponent(meta.nombre), "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff" } });
+    }
   }
   const m = path.match(/^\/api\/admin\/doc\/([a-z]+)(?:\/([\w\-.:@+~]+))?$/);
   if (m && COLS.includes(m[1])) {

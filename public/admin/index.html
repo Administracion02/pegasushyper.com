@@ -327,6 +327,7 @@ td.pos,.pos{color:var(--good)}
 (function(){
 "use strict";
 const ICONS={
+  oficina:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18M11 13v2h2v-2"/></svg>',
  equipo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 3.5a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/><path d="M19 8h4M21 6v4"/></svg>',
  control:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20a8 8 0 1 1 8-8"/><path d="M12 12l4-4"/><path d="M20 20h-4"/></svg>',
  operar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
@@ -342,7 +343,7 @@ const ICONS={
  gastos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>',
  ajustes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'
 };
-const VIEWS=[["inicio","Inicio"],["control","Control"],["operar","Para operar"],["equipo","Equipo"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["proveedores","Proveedores"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["ajustes","Ajustes"]];
+const VIEWS=[["inicio","Inicio"],["control","Control"],["operar","Para operar"],["equipo","Equipo"],["finanzas","Finanzas"],["pedidos","Pedidos"],["clientes","Clientes"],["visitas","Visitas"],["productos","Productos"],["proveedores","Proveedores"],["ventas","Ventas"],["publicidad","Anuncios"],["gastos","Gastos"],["oficina","Administración"],["ajustes","Ajustes"]];
 const TABS=VIEWS.filter(v=>v[0]!=="ajustes");
 const CANALES=["Catálogo","WhatsApp","Instagram","Facebook","TikTok","Marketplace","Referido","Otro"];
 const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"];
@@ -351,7 +352,7 @@ const CATG=["Gastos fijos","Internet y teléfono","Transporte y envíos","Empaqu
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
 const DEFAULT_CFG={nombre:"Pegasus Hyper",porCat:{"Laptops":{margen:0.10,publicidad:0.04,margenMin:0.07}},igualarComp:true,fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Claude Pro (USD 20 al mes + IVA)",c:10300},{n:"Electricidad (solo uso de la PC)",c:3300},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
-const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],proveedores:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
+const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],proveedores:[],ingresos:[],personal:[],planillas:[],recordatorios:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
 let readOnly=false;
 
 /* ---------- helpers ---------- */
@@ -409,7 +410,7 @@ function resumenMes(k){
 function decisionCamp(c){const inv=n(c.inversion);if(!inv)return null;const r=n(c.ingresos)/inv;return r>=S.cfg.roas?["Escalar","good",r]:r>=1?["Optimizar","warn",r]:["Pausar","bad",r]}
 
 /* ---------- data layer (servidor de pegasushyper.com) ---------- */
-const COLS=["productos","ventas","campanas","gastos","pedidos","seguimientos","proveedores"];
+const COLS=["productos","ventas","campanas","gastos","pedidos","seguimientos","proveedores","ingresos","personal","planillas","recordatorios"];
 let pollTimer=null, knownOrders=null;
 async function api(path,opt={}){
   const r=await fetch(path,{credentials:"same-origin",headers:{"content-type":"application/json"},...opt});
@@ -487,7 +488,7 @@ function render(){
   $("#gear").hidden=false;$("#gsearch").hidden=false;
   let banner="";
   if(S.stale) banner='<div class="banner">No se pudo conectar con el servidor. Lo que ve puede estar desactualizado.</div>';
-  const V={equipo:vEquipoView,control:vControl,operar:vOperar,proveedores:vProveedores,finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,ajustes:vAjustes}[S.view];
+  const V={equipo:vEquipoView,control:vControl,operar:vOperar,proveedores:vProveedores,finanzas:vFinanzas,clientes:vClientes,visitas:vVisitas,pedidos:vPedidos,inicio:vInicio,productos:vProductos,ventas:vVentas,publicidad:vPublicidad,gastos:vGastos,oficina:vOficina,ajustes:vAjustes}[S.view];
   $("#main").innerHTML=banner+(S.mode==="loading"?'<div class="panel empty"><b>Cargando su tienda…</b><span>Productos, ventas y números del mes aparecen aquí en un momento.</span></div>':V());
   bindView();
 }
@@ -524,6 +525,7 @@ function vInicio(){
   const pn=S.pedidos.filter(p=>p.estado==="nuevo").length,pp=S.pedidos.filter(p=>p.estado==="pagado").length,plst=S.pedidos.filter(p=>p.estado==="listo").length;
   if(pn)al.push(["neutral",pn+" por cobrar","Pedidos nuevos esperando el pago"]);if(pp)al.push(["warn",pp+" por comprar","Pedidos pagados: revise la lista de compras"]);if(plst)al.push(["warn",plst+" por despachar","Pedidos listos para enviar"]);
   {const[d,t]=opProgreso();if(d<t)al.push(["neutral","Para operar: "+d+" de "+t,"Revise lo que falta para vender en regla · menú Para operar"])}
+  try{alertasOficina().forEach(a=>al.push(a))}catch(e){}
   {const fp=S.pedidos.filter(feNecesita).length;if(fp)al.push(["warn",fp+" factura"+(fp>1?"s":"")+" pendiente"+(fp>1?"s":""),"Pedidos pagados que todavía no tienen factura electrónica"])}
   (S.proveedores||[]).filter(p=>p.proximo&&p.proximo<=today()&&!['descartado','activo'].includes(p.estado)).forEach(p=>al.push(["neutral","Llamar proveedor",p.nombre+" · seguimiento del "+fmtDate(p.proximo)]));
   if(S.ev){const ca=carritos(7).list.filter(r=>r.cli&&!r.contactado).length;if(ca)al.push(["warn",ca+" carrito"+(ca>1?"s":"")+" por recuperar","Clientes con cuenta que no terminaron su pedido · Visitas → Carritos"])}
@@ -1161,6 +1163,313 @@ function bindMovimientos(m){
   if(S.bit==null)cargarBit();
 }
 
+/* ---------- Administración: ingresos y egresos, planilla, aguinaldo, contratos, fechas de pago ---------- */
+/* Cargas sociales 2026 (CCSS): patrono 26,83 %, trabajador 10,83 %. Renta al salario 2026: Decreto 45333-H. */
+const CARGAS={
+  anio:2026,
+  patrono:[["SEM, salud y maternidad (CCSS)",9.25],["IVM, pensiones (CCSS)",5.58],["Asignaciones Familiares (FODESAF)",5.00],["IMAS",0.50],["INA",1.50,"ina"],["Banco Popular, cuota patronal",0.25],["Banco Popular, aporte patronal (LPT)",0.25],["Fondo de Capitalización Laboral (LPT)",1.50],["Pensión complementaria ROP (LPT)",2.00],["INS, aporte LPT",1.00]],
+  obrero:[["SEM, salud y maternidad",5.50],["IVM, pensiones",4.33],["Banco Popular",1.00]]
+};
+const RENTA={tramos:[[918000,0],[1347000,0.10],[2364000,0.15],[4727000,0.20],[Infinity,0.25]],hijo:1710,conyuge:2590};
+const MINIMOS=[["tncg","Trabajador no calificado (genérico)",373092.42],["tscg","Trabajador semicalificado (genérico)",405710.71],["tcg","Trabajador calificado (genérico)",419755.93],["teg","Trabajador especializado (genérico)",487261.75],["lic","Licenciatura universitaria",796921],["dom","Trabajo doméstico",268731.31],["otro","Otra categoría (revise el decreto)",0]];
+const JORNADAS=[["diurna","Diurna · 8 h al día, 48 por semana",8],["mixta","Mixta · 7 h al día, 42 por semana",7],["nocturna","Nocturna · 6 h al día, 36 por semana",6],["parcial","Tiempo parcial",4]];
+const TIPOC=[["indefinido","Por tiempo indefinido"],["plazo","A plazo fijo (máximo 1 año)"],["obra","Por obra determinada"]];
+const CATI=["Venta fuera de la tienda","Aporte de capital (plata propia)","Préstamo","Reembolso o devolución","Otro ingreso"];
+const METODOS=["SINPE Móvil","Transferencia","Efectivo","Tarjeta","Débito automático","Otro"];
+
+const pc2=v=>(v*100).toFixed(2).replace(".",",")+"%";
+function plCfg(){const p=S.cfg.planilla||{};return{patrono:p.patrono||{},frecuencia:p.frecuencia||"mensual",rt:n(p.rt),ina:p.ina||"auto",diaPago:p.diaPago||"ultimo"}}
+function activos(fecha){const f=fecha||today();return (S.personal||[]).filter(x=>x.estado!=="baja"&&(!x.fechaIngreso||x.fechaIngreso<=f.slice(0,7)+"-31")&&(!x.fechaSalida||x.fechaSalida>=f.slice(0,7)+"-01"))}
+function pagaINA(){const c=plCfg();if(c.ina==="si")return true;if(c.ina==="no")return false;return activos().length>=5}
+function tasaPatrono(){return CARGAS.patrono.reduce((a,[,v,k])=>a+(k==="ina"&&!pagaINA()?0:v),0)/100}
+function tasaObrero(){return CARGAS.obrero.reduce((a,[,v])=>a+v,0)/100}
+function rentaSalario(bruto,p){let r=0,prev=0;for(const[tope,t]of RENTA.tramos){if(bruto>prev)r+=(Math.min(bruto,tope)-prev)*t;prev=tope}if(r<=0)return 0;r-=n(p&&p.hijos)*RENTA.hijo+(p&&p.conyuge?RENTA.conyuge:0);return Math.max(0,Math.round(r))}
+function horasDia(p){const j=JORNADAS.find(x=>x[0]===p.jornada)||JORNADAS[0];return p.jornada==="parcial"?Math.max(1,n(p.horasSemana)/6||4):j[2]}
+function minimoDe(p){const m=MINIMOS.find(x=>x[0]===p.categoriaMin);if(!m||!m[2])return 0;let v=m[2];if(p.jornada==="parcial"&&n(p.horasSemana))v=v*n(p.horasSemana)/48;return v}
+/* una línea de planilla mensual */
+function calcLinea(p,e){e=e||{};const sal=n(p.salario),dia=sal/30,hora=dia/horasDia(p);
+  const extra=n(e.horasExtra)*hora*1.5,fer=n(e.feriados)*dia,aus=n(e.ausencias)*dia;
+  const bruto=Math.max(0,Math.round(sal+extra+fer+n(e.comisiones)-aus));
+  const obrero=Math.round(bruto*tasaObrero()),renta=rentaSalario(bruto,p);
+  const neto=bruto-obrero-renta-n(e.rebajos)-n(e.adelanto);
+  const patronal=Math.round(bruto*tasaPatrono()),rt=Math.round(bruto*plCfg().rt/100);
+  return{bruto,extra:Math.round(extra),fer:Math.round(fer),aus:Math.round(aus),obrero,renta,neto,patronal,rt,costo:bruto+patronal+rt,adelanto:n(e.adelanto),rebajos:n(e.rebajos)}}
+function planillaDe(mes){return (S.planillas||[]).find(x=>x.id===mes)}
+function lineasMes(mes){const pl=planillaDe(mes),ent=(pl&&pl.entradas)||{};return activos(mes+"-15").map(p=>({p,e:ent[p.id]||{},c:calcLinea(p,ent[p.id])}))}
+function totalesMes(mes){const L=lineasMes(mes);const t={bruto:0,obrero:0,renta:0,neto:0,patronal:0,rt:0,costo:0,adelanto:0,rebajos:0};L.forEach(l=>Object.keys(t).forEach(k=>t[k]+=l.c[k]||0));t.n=L.length;return t}
+function costoPersona(p){const c=calcLinea(p,{});return c.costo+Math.round(n(p.salario)*(1/12+1/24))}
+
+/* ---------- archivos adjuntos ---------- */
+function adjTipoIco(a){return a.tipo==="application/pdf"?"PDF":"Foto"}
+function adjBox(list,id){id=id||"adj";return '<div class="f wide" style="display:grid;gap:8px"><span>Factura o comprobante <span class="hint">foto o PDF · se guarda con el registro</span></span><div id="'+id+'-list" style="display:grid;gap:6px">'+adjItems(list)+'</div>'+
+  '<label class="btn small" style="justify-self:start;cursor:pointer">+ Adjuntar foto o PDF<input id="'+id+'-file" type="file" accept="image/*,application/pdf" multiple style="display:none"></label></div>'}
+function adjItems(list){return (list||[]).map(a=>'<div class="item" style="display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px"><a href="/api/admin/adjunto/'+encodeURIComponent(a.id)+'" target="_blank" rel="noopener" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="pill neutral">'+adjTipoIco(a)+'</span> '+esc(a.nombre)+' <span class="muted" style="font-size:12px">'+Math.max(1,Math.round(n(a.size)/1024))+' KB</span></a><button type="button" class="btn small" data-adj-quitar="'+esc(a.id)+'">Quitar</button></div>').join("")}
+async function fileToB64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>res(String(r.result));r.readAsDataURL(f)})}
+async function prepAdj(f){
+  if(/^image\//.test(f.type)){const d=await resizeImgQ(f,2000,0.82);return{nombre:f.name.replace(/\.(heic|heif|png|webp|jpe?g)$/i,"")+".jpg",tipo:"image/jpeg",data:d}}
+  if(f.type==="application/pdf"||/\.pdf$/i.test(f.name)){if(f.size>8*1024*1024)throw new Error("El PDF pesa más de 8 MB.");return{nombre:f.name,tipo:"application/pdf",data:await fileToB64(f)}}
+  throw new Error("Solo fotos o PDF.")}
+function resizeImgQ(file,max,q){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("No se pudo leer la foto. Pruebe con JPG o PNG."))};im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",q))};im.src=u})}
+/* conecta la caja de adjuntos; st.list es la lista viva, st.quitar los que se borran al guardar */
+function bindAdj(st,id){id=id||"adj";const inp=document.getElementById(id+"-file"),box=document.getElementById(id+"-list");if(!inp)return;
+  const pintar=()=>{box.innerHTML=adjItems(st.list);box.querySelectorAll("[data-adj-quitar]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.adjQuitar;st.list=st.list.filter(a=>a.id!==k);(st.nuevos||[]).includes(k)?api("/api/admin/adjunto/"+encodeURIComponent(k),{method:"DELETE"}).catch(()=>{}):st.quitar.push(k);pintar()}))};
+  pintar();
+  inp.addEventListener("change",async()=>{const fs=[...inp.files];inp.value="";for(const f of fs){try{toast("Subiendo "+f.name+"…");const body=await prepAdj(f);const r=await api("/api/admin/adjunto",{method:"POST",body:JSON.stringify(body)});st.list.push(r.adjunto);(st.nuevos=st.nuevos||[]).push(r.adjunto.id);pintar();toast("Archivo adjuntado")}catch(e){if(e.code!=="auth")toast(e.message||"No se pudo subir el archivo.")}}})}
+function adjLimpiar(st){(st.quitar||[]).forEach(k=>api("/api/admin/adjunto/"+encodeURIComponent(k),{method:"DELETE"}).catch(()=>{}))}
+
+/* ---------- formularios de ingresos y egresos ---------- */
+function formEgreso(g){
+  const isNew=!g;g=g||{fecha:today(),concepto:"",categoria:"Otros",monto:"",proveedor:"",factura:"",metodo:"SINPE Móvil",adjuntos:[]};
+  const st={list:[...(g.adjuntos||[])],quitar:[],nuevos:[]};
+  const cats=CATG.includes(g.categoria)?CATG:CATG.concat([g.categoria]);
+  const body='<div class="fields">'+fld("g-concepto","Concepto",g.concepto,{wide:1,ph:"Ej. Recarga del celular"})+sel("g-cat","Categoría",cats,g.categoria)+fld("g-monto","Monto (₡)",g.monto,{num:1})+fld("g-fecha","Fecha",g.fecha,{type:"date"})+sel("g-met","Cómo pagó",METODOS,g.metodo||"SINPE Móvil")+fld("g-prov","Proveedor o comercio",g.proveedor,{ph:"Ej. ICE, CDC Internacional"})+fld("g-fact","N.º de factura",g.factura,{ph:"Opcional"})+adjBox(st.list)+'</div>'+
+   (g.auto?'<p class="muted" style="margin:0;font-size:12.5px">Este gasto lo anotó el sistema (gasto fijo o planilla). Puede adjuntarle la factura.</p>':'');
+  const foot=(isNew?'':delButton())+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="g-save">Guardar</button></div>';
+  openSheet(isNew?"Nuevo egreso":"Editar egreso",body,foot,()=>{bindAdj(st);
+    $("#g-save").addEventListener("click",async()=>{const d={...g,concepto:val("g-concepto"),categoria:val("g-cat"),monto:n(val("g-monto")),fecha:val("g-fecha")||today(),metodo:val("g-met"),proveedor:val("g-prov"),factura:val("g-fact"),adjuntos:st.list};if(!d.concepto||!d.monto){toast("Escriba el concepto y el monto.");return}if(await saveDoc("gastos",g.id,d)){adjLimpiar(st);closeSheet();toast("Egreso guardado")}});
+    if(!isNew)armDelete(async()=>{const ok=await delDoc("gastos",g.id);if(ok)(g.adjuntos||[]).concat(st.nuevos.map(id=>({id}))).forEach(a=>api("/api/admin/adjunto/"+encodeURIComponent(a.id),{method:"DELETE"}).catch(()=>{}));return ok});
+  });
+}
+function formIngreso(g){
+  const isNew=!g;g=g||{fecha:today(),concepto:"",categoria:CATI[0],monto:"",metodo:"SINPE Móvil",cliente:"",adjuntos:[]};
+  const st={list:[...(g.adjuntos||[])],quitar:[],nuevos:[]};
+  const body='<div class="fields">'+fld("i-concepto","Concepto",g.concepto,{wide:1,ph:"Ej. Venta por WhatsApp de un cargador"})+sel("i-cat","Tipo de ingreso",CATI,g.categoria)+fld("i-monto","Monto (₡)",g.monto,{num:1})+fld("i-fecha","Fecha",g.fecha,{type:"date"})+sel("i-met","Cómo le pagaron",METODOS,g.metodo||"SINPE Móvil")+fld("i-cli","De quién",g.cliente,{ph:"Opcional"})+adjBox(st.list)+'</div>'+
+   '<p class="muted" style="margin:0;font-size:12.5px">Las ventas de la tienda y las que registra en Ventas ya cuentan como ingreso. Aquí anote solo lo demás.</p>';
+  const foot=(isNew?'':delButton())+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="i-save">Guardar</button></div>';
+  openSheet(isNew?"Nuevo ingreso":"Editar ingreso",body,foot,()=>{bindAdj(st);
+    $("#i-save").addEventListener("click",async()=>{const d={concepto:val("i-concepto"),categoria:val("i-cat"),monto:n(val("i-monto")),fecha:val("i-fecha")||today(),metodo:val("i-met"),cliente:val("i-cli"),adjuntos:st.list};if(!d.concepto||!d.monto){toast("Escriba el concepto y el monto.");return}if(await saveDoc("ingresos",g.id,d)){adjLimpiar(st);closeSheet();toast("Ingreso guardado")}});
+    if(!isNew)armDelete(async()=>{const ok=await delDoc("ingresos",g.id);if(ok)(g.adjuntos||[]).forEach(a=>api("/api/admin/adjunto/"+encodeURIComponent(a.id),{method:"DELETE"}).catch(()=>{}));return ok});
+  });
+}
+
+/* ---------- libro de ingresos y egresos ---------- */
+function movimientosMes(k){
+  const M=[];
+  S.ventas.filter(v=>mkey(v.fecha)===k).forEach(v=>{const c=calcVenta(v);M.push({t:"in",fecha:v.fecha,concepto:"Venta: "+(v.nombre||"")+(n(v.cantidad)>1?" ×"+n(v.cantidad):""),cat:"Ventas",monto:c.total,met:v.pago||"",ref:["venta",v.id],adj:[]})});
+  (S.ingresos||[]).filter(v=>mkey(v.fecha)===k).forEach(v=>M.push({t:"in",fecha:v.fecha,concepto:v.concepto,cat:v.categoria||"Otro ingreso",monto:n(v.monto),met:v.metodo||"",ref:["ingreso",v.id],adj:v.adjuntos||[]}));
+  S.gastos.filter(v=>mkey(v.fecha)===k).forEach(v=>M.push({t:"out",fecha:v.fecha,concepto:v.concepto,cat:v.categoria||"Otros",monto:n(v.monto),met:v.metodo||"",ref:["gasto",v.id],adj:v.adjuntos||[],prov:v.proveedor||""}));
+  S.campanas.filter(v=>mkey(v.inicio)===k&&n(v.inversion)).forEach(v=>M.push({t:"out",fecha:v.inicio,concepto:"Anuncio: "+(v.nombre||""),cat:"Publicidad",monto:n(v.inversion),met:"",ref:["camp",v.id],adj:[]}));
+  const costo=S.ventas.filter(v=>mkey(v.fecha)===k).reduce((a,v)=>a+calcVenta(v).costo,0);
+  if(costo)M.push({t:"out",fecha:k+"-"+String(new Date(+k.slice(0,4),+k.slice(5),0).getDate()).padStart(2,"0"),concepto:"Compra del producto que vendió este mes",cat:"Compra de producto",monto:costo,met:"",ref:null,adj:[]});
+  return M.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+}
+function vLibro(){
+  const k=S.month||mkey(today()),M=movimientosMes(k),f=S.lf||"todo";
+  const ing=M.filter(x=>x.t==="in").reduce((a,x)=>a+x.monto,0),egr=M.filter(x=>x.t==="out").reduce((a,x)=>a+x.monto,0);
+  const sinF=M.filter(x=>x.t==="out"&&x.ref&&x.ref[0]==="gasto"&&!x.adj.length).length;
+  const L=M.filter(x=>f==="todo"||(f==="in"&&x.t==="in")||(f==="out"&&x.t==="out")||(f==="sinf"&&x.t==="out"&&x.ref&&x.ref[0]==="gasto"&&!x.adj.length));
+  const monthnav='<div class="monthnav"><button class="iconbtn" data-act="mprev" aria-label="Mes anterior">‹</button><span>'+monthLabel(k)+'</span><button class="iconbtn" data-act="mnext" aria-label="Mes siguiente">›</button></div>';
+  const kp='<div class="kpis"><div class="kpi"><span class="lab">Ingresos</span><span class="val" style="color:var(--good)">'+crc(ing)+'</span></div><div class="kpi"><span class="lab">Egresos</span><span class="val">'+crc(egr)+'</span></div><div class="kpi"><span class="lab">Resultado del mes</span><span class="val" style="color:'+(ing-egr<0?'var(--bad)':'var(--good)')+'">'+crc(ing-egr)+'</span></div><div class="kpi"><span class="lab">Egresos sin factura</span><span class="val">'+sinF+'</span><span class="note">'+(sinF?'Adjunte la foto o el PDF':'Todo con su comprobante')+'</span></div></div>';
+  const chips='<div class="chips" role="tablist">'+[["todo","Todo"],["in","Ingresos"],["out","Egresos"],["sinf","Sin factura ("+sinF+")"]].map(([a,l])=>'<button class="chip" data-lf="'+a+'" aria-pressed="'+(f===a)+'">'+l+'</button>').join("")+'</div>';
+  const rows=L.map(x=>'<tr'+(x.ref?' data-mov="'+x.ref[0]+':'+esc(x.ref[1])+'" style="cursor:pointer"':'')+'><td class="num">'+fmtDate(x.fecha)+'</td><td>'+esc(x.concepto)+(x.prov?'<div class="muted" style="font-size:12.5px">'+esc(x.prov)+'</div>':'')+'</td><td class="muted">'+esc(x.cat)+'</td><td class="muted">'+esc(x.met)+'</td><td>'+(x.adj.length?'<span class="pill good">'+x.adj.length+' adjunto'+(x.adj.length>1?'s':'')+'</span>':(x.t==="out"&&x.ref&&x.ref[0]==="gasto"?'<span class="pill warn">Falta</span>':''))+'</td><td class="r num" style="color:'+(x.t==="in"?'var(--good)':'inherit')+'">'+(x.t==="in"?"+":"−")+crc(x.monto).replace("−","")+'</td></tr>').join("");
+  const table=L.length?'<div class="panel"><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Pago</th><th>Factura</th><th class="r">Monto</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>':'<div class="panel empty"><b>Sin movimientos en '+monthLabel(k).toLowerCase()+'</b><span>Las ventas, los gastos y los anuncios aparecen aquí solos. Anote también lo que entra o sale por fuera.</span></div>';
+  return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">'+monthnav+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-of="csv">Descargar mes (Excel)</button><button class="btn" data-of="newIng">+ Ingreso</button><button class="btn primary" data-of="newEgr">+ Egreso</button></div></div>'+kp+chips+table+
+   '<p class="muted" style="margin:0;font-size:12.5px">Las ventas, los anuncios y el costo del producto vendido se toman de sus otras secciones. Toque un egreso para adjuntarle la factura (foto con el celular o PDF).</p>';
+}
+function csvMes(){const k=S.month||mkey(today()),M=movimientosMes(k);const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const txt="﻿"+["Fecha;Tipo;Concepto;Categoría;Forma de pago;Proveedor;Monto;Adjuntos"].concat(M.slice().reverse().map(x=>[x.fecha,x.t==="in"?"Ingreso":"Egreso",x.concepto,x.cat,x.met,x.prov||"",(x.t==="in"?1:-1)*Math.round(x.monto),x.adj.map(a=>a.nombre).join(" | ")].map(q).join(";"))).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"}));a.download="pegasus-ingresos-egresos-"+k+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+
+/* ---------- planilla ---------- */
+function vPlanilla(){
+  const k=S.month||mkey(today()),c=plCfg(),P=(S.personal||[]),act=activos(k+"-15"),pl=planillaDe(k);
+  const monthnav='<div class="monthnav"><button class="iconbtn" data-act="mprev" aria-label="Mes anterior">‹</button><span>'+monthLabel(k)+'</span><button class="iconbtn" data-act="mnext" aria-label="Mes siguiente">›</button></div>';
+  const tp=tasaPatrono(),to=tasaObrero();
+  const intro='<div class="panel" style="display:grid;gap:8px"><h2 style="margin:0">Antes de contratar</h2><div class="list">'+
+   [["Inscribirse como patrono en la CCSS","En la Oficina Virtual o una sucursal. Desde el primer día el trabajador tiene que estar asegurado."],["Póliza de Riesgos del Trabajo del INS","Es obligatoria y tiene que estar vigente antes de que la persona empiece. Anote aquí la tasa que le dé el INS."],["Contrato por escrito","El panel le arma uno con los datos del trabajador para imprimir y firmar. Revíselo con un abogado la primera vez."]].map(([t,m])=>'<div class="item"><span class="t">'+t+'</span><span class="m" style="grid-column:1/-1">'+m+'</span></div>').join("")+'</div></div>';
+  const cards=P.length?'<div class="pgrid">'+P.map(p=>{const cc=calcLinea(p,{}),min=minimoDe(p),warn=[];if(min&&n(p.salario)<min-1)warn.push("Salario bajo el mínimo ("+crc(min)+")");if(!(p.adjuntos||[]).length&&p.estado!=="baja")warn.push("Falta el contrato firmado");
+    return '<button class="prod" data-per="'+esc(p.id)+'" style="text-align:left"><div class="top"><div><div class="name">'+esc(p.nombre)+'</div><div class="muted" style="font-size:13px">'+esc(p.puesto||"")+(p.fechaIngreso?' · desde '+fmtDate(p.fechaIngreso):'')+'</div></div>'+(p.estado==="baja"?'<span class="pill neutral">De baja</span>':'<span class="pill good">Activo</span>')+'</div>'+
+     '<div style="display:flex;justify-content:space-between;gap:10px"><span>Salario bruto</span><span class="num">'+crc(n(p.salario))+'</span></div><div class="muted" style="display:flex;justify-content:space-between;gap:10px"><span>Recibe libre (aprox.)</span><span class="num">'+crc(cc.neto)+'</span></div><div style="display:flex;justify-content:space-between;gap:10px"><span><b>Costo real al mes</b></span><span class="num"><b>'+crc(costoPersona(p))+'</b></span></div><div class="muted" style="font-size:12px">Incluye cargas'+(plCfg().rt?', INS':'')+' y lo que debe apartar para aguinaldo y vacaciones</div>'+warn.map(w=>'<div class="tip" style="color:var(--bad)">'+esc(w)+'</div>').join("")+'</button>'}).join("")+'</div>'
+   :'<div class="panel empty"><b>Todavía no tiene trabajadores en planilla</b><span>Agregue a cada persona con su salario y el panel calcula las cargas sociales, la renta, el aguinaldo y le arma el contrato.</span><button class="btn primary" data-of="newPer">+ Agregar trabajador</button></div>';
+  const t=totalesMes(k);
+  let tabla="";
+  if(act.length){const L=lineasMes(k);
+    tabla='<div class="panel" style="display:grid;gap:10px" id="pl-panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Planilla de '+monthLabel(k).toLowerCase()+'</h2>'+(pl&&pl.pagada?'<span class="pill good">Pagada el '+fmtDate(pl.fechaPago)+'</span>':'<span class="pill warn">Sin pagar</span>')+'</div>'+
+     '<p class="muted" style="margin:0;font-size:13px">Anote solo lo que cambia este mes. Las horas extra se pagan a tiempo y medio; un feriado trabajado se paga doble (aquí se suma el día extra).</p>'+
+     '<div class="tablewrap"><table><thead><tr><th>Trabajador</th><th class="r">H. extra</th><th class="r">Feriados</th><th class="r">Comisiones</th><th class="r">Días ausente</th><th class="r">Adelanto</th><th class="r">Rebajos</th><th class="r">Bruto</th><th class="r">CCSS 10,83%</th><th class="r">Renta</th><th class="r">Neto a pagar</th></tr></thead><tbody>'+
+     L.map(({p,e,c})=>{const inp=(f,v)=>'<td class="r"><input data-pl="'+esc(p.id)+'" data-f="'+f+'" inputmode="decimal" value="'+esc(v||"")+'" style="width:72px;text-align:right"'+(pl&&pl.pagada?' disabled':'')+'></td>';
+       return '<tr><td><b>'+esc(p.nombre)+'</b><div class="muted" style="font-size:12px">'+crc(n(p.salario))+'</div></td>'+inp("horasExtra",e.horasExtra)+inp("feriados",e.feriados)+inp("comisiones",e.comisiones)+inp("ausencias",e.ausencias)+inp("adelanto",e.adelanto)+inp("rebajos",e.rebajos)+'<td class="r num">'+crc(c.bruto)+'</td><td class="r num">'+crc(c.obrero)+'</td><td class="r num">'+crc(c.renta)+'</td><td class="r num"><b>'+crc(c.neto)+'</b></td></tr>'}).join("")+
+     '<tr><td><b>Total</b></td><td colspan="6"></td><td class="r num"><b>'+crc(t.bruto)+'</b></td><td class="r num">'+crc(t.obrero)+'</td><td class="r num">'+crc(t.renta)+'</td><td class="r num"><b>'+crc(t.neto)+'</b></td></tr></tbody></table></div>'+
+     '<div class="calc"><div class="row"><span>Salarios brutos</span><span class="num">'+crc(t.bruto)+'</span></div><div class="row muted"><span>Cargas patronales CCSS ('+pc2(tp)+(pagaINA()?'':', sin INA')+')</span><span class="num">'+crc(t.patronal)+'</span></div>'+(c.rt?'<div class="row muted"><span>Riesgos del Trabajo INS ('+String(c.rt).replace(".",",")+'%)</span><span class="num">'+crc(t.rt)+'</span></div>':'<div class="row muted"><span>Riesgos del Trabajo INS</span><span class="num">anote la tasa abajo</span></div>')+
+     '<div class="row big"><span>Costo total de la planilla</span><span class="num">'+crc(t.costo)+'</span></div><div class="row"><span>Pagar a la CCSS (patrono + trabajadores)</span><span class="num">'+crc(t.patronal+t.obrero)+'</span></div>'+(t.renta?'<div class="row"><span>Pagar a Hacienda (renta retenida)</span><span class="num">'+crc(t.renta)+'</span></div>':'')+'<div class="row muted"><span>Aparte cada mes para aguinaldo y vacaciones</span><span class="num">'+crc(Math.round(t.bruto*(1/12+1/24)))+'</span></div></div>'+
+     '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(pl&&pl.pagada?'<button class="btn" data-of="plReabrir">Reabrir planilla</button>':'<button class="btn" data-of="plGuardar">Guardar cambios</button><button class="btn primary" data-of="plPagar">Marcar como pagada</button>')+'<button class="btn" data-of="plDesglose">Desglose para la CCSS</button><button class="btn" data-of="plBoletas">Boletas de pago</button></div>'+
+     '<p class="muted" style="margin:0;font-size:12.5px">Al marcarla como pagada se anotan solos los egresos: salarios, CCSS'+(t.renta?', renta':'')+(c.rt?' e INS':'')+'.</p></div>'}
+  const ajustes='<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">Datos del patrono y de la planilla</h2><div class="fields">'+fld("pc-nombre","Nombre del patrono",c.patrono.nombre||"",{ph:"Su nombre completo o el de la sociedad"})+fld("pc-ced","Cédula del patrono",c.patrono.cedula||"")+fld("pc-dom","Domicilio",c.patrono.domicilio||"",{wide:1})+
+   sel("pc-frec","Cómo paga",[["mensual","Una vez al mes"],["quincenal","Quincenal: adelanto el 15 y el resto a fin de mes"]],c.frecuencia)+fld("pc-rt","Tasa de Riesgos del Trabajo INS (%)",c.rt||"",{num:1,ph:"La da el INS al sacar la póliza"})+sel("pc-ina","Aporte al INA (1,5%)",[["auto","Automático: solo con 5 o más trabajadores"],["si","Sí lo pago"],["no","No lo pago"]],c.ina)+'</div><div><button class="btn primary" data-of="plCfg">Guardar datos</button></div>'+
+   '<p class="muted" style="margin:0;font-size:12.5px">Tasas '+CARGAS.anio+': patrono '+pc2(CARGAS.patrono.reduce((a,x)=>a+x[1],0)/100)+', trabajador '+pc2(to)+'. Renta: exento hasta ₡918.000 al mes. Los patronos no agrícolas con menos de 5 trabajadores permanentes no pagan el INA.</p></div>';
+  return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">'+monthnav+'<button class="btn primary" data-of="newPer">+ Agregar trabajador</button></div>'+
+   (act.length?'<div class="kpis"><div class="kpi"><span class="lab">Trabajadores activos</span><span class="val">'+act.length+'</span></div><div class="kpi"><span class="lab">Costo total del mes</span><span class="val">'+crc(t.costo)+'</span><span class="note">Salarios + cargas'+(c.rt?' + INS':'')+'</span></div><div class="kpi"><span class="lab">Netos a pagar</span><span class="val">'+crc(t.neto)+'</span></div><div class="kpi"><span class="lab">A la CCSS</span><span class="val">'+crc(t.patronal+t.obrero)+'</span></div></div>':'')+
+   (P.length?'':intro)+cards+tabla+ajustes;
+}
+function leerEntradas(){const ent={};document.querySelectorAll("#pl-panel [data-pl]").forEach(i=>{const id=i.dataset.pl;(ent[id]=ent[id]||{})[i.dataset.f]=i.value.trim()===""?"":n(i.value)});return ent}
+async function guardarPlanilla(extra){const k=S.month||mkey(today()),prev=planillaDe(k)||{};const ent=document.getElementById("pl-panel")?leerEntradas():prev.entradas||{};
+  const L=activos(k+"-15").map(p=>({id:p.id,nombre:p.nombre,...calcLinea(p,ent[p.id])}));
+  return saveDoc("planillas",k,{...prev,mes:k,entradas:ent,lineas:L,totales:totalesMesCon(L),...extra})}
+function totalesMesCon(L){const t={};["bruto","obrero","renta","neto","patronal","rt","costo","adelanto"].forEach(k=>t[k]=L.reduce((a,x)=>a+(x[k]||0),0));return t}
+async function pagarPlanilla(){const k=S.month||mkey(today());const ok=await guardarPlanilla({pagada:true,fechaPago:today()});if(!ok)return;const pl=planillaDe(k),t=pl.totales,mes=monthLabel(k).toLowerCase(),fin=k+"-"+String(new Date(+k.slice(0,4),+k.slice(5),0).getDate()).padStart(2,"0");
+  const G=[["salarios","Salarios netos de "+mes+(t.adelanto?" (incluye adelantos)":""),"Sueldos y comisiones",t.neto+(t.adelanto||0)],["ccss","CCSS planilla de "+mes+" (patrono + trabajadores)","Sueldos y comisiones",t.patronal+t.obrero],["renta","Hacienda: renta retenida de salarios de "+mes,"Impuestos y trámites",t.renta],["ins","INS Riesgos del Trabajo de "+mes,"Sueldos y comisiones",t.rt]];
+  for(const[s,con,cat,m]of G){const id="pl-"+k+"-"+s;if(m>0)await saveDoc("gastos",id,{concepto:con,categoria:cat,monto:Math.round(m),fecha:fin,auto:true,metodo:"Transferencia",adjuntos:(S.gastos.find(g=>g.id===id)||{}).adjuntos||[]});else if(S.gastos.some(g=>g.id===id))await delDoc("gastos",id)}
+  toast("Planilla pagada. Los egresos quedaron anotados.")}
+async function reabrirPlanilla(){const k=S.month||mkey(today());const pl=planillaDe(k);if(!pl)return;await saveDoc("planillas",k,{...pl,pagada:false,fechaPago:""});for(const s of["salarios","ccss","renta","ins"]){const id="pl-"+k+"-"+s;if(S.gastos.some(g=>g.id===id))await delDoc("gastos",id)}toast("Planilla reabierta. Se quitaron los egresos que había anotado.")}
+function desgloseCCSS(){const k=S.month||mkey(today()),t=totalesMes(k),b=t.bruto;
+  const rows=CARGAS.patrono.map(([nom,v,key])=>{const on=!(key==="ina"&&!pagaINA());return '<tr><td>'+esc(nom)+'</td><td class="r num">'+(on?String(v).replace(".",",")+"%":"no aplica")+'</td><td class="r num">'+(on?crc(b*v/100):"—")+'</td></tr>'}).join("");
+  const ob=CARGAS.obrero.map(([nom,v])=>'<tr><td>'+esc(nom)+'</td><td class="r num">'+String(v).replace(".",",")+'%</td><td class="r num">'+crc(b*v/100)+'</td></tr>').join("");
+  openSheet("Desglose de cargas · "+monthLabel(k),'<p class="muted" style="margin:0">Salarios brutos reportados: <b>'+crc(b)+'</b> ('+t.n+' trabajador'+(t.n===1?'':'es')+'). Esto es lo que verá en la factura de la CCSS.</p><div class="tablewrap"><table><thead><tr><th>Patrono</th><th class="r">%</th><th class="r">Monto</th></tr></thead><tbody>'+rows+'<tr><td><b>Total patrono</b></td><td class="r num"><b>'+pc2(tasaPatrono())+'</b></td><td class="r num"><b>'+crc(t.patronal)+'</b></td></tr></tbody></table></div><div class="tablewrap"><table><thead><tr><th>Trabajador (se rebaja del salario)</th><th class="r">%</th><th class="r">Monto</th></tr></thead><tbody>'+ob+'<tr><td><b>Total trabajador</b></td><td class="r num"><b>'+pc2(tasaObrero())+'</b></td><td class="r num"><b>'+crc(t.obrero)+'</b></td></tr></tbody></table></div>'+
+   '<p class="muted" style="margin:0;font-size:12.5px">La planilla se presenta del día 26 al cuarto día hábil del mes siguiente en la Oficina Virtual de la CCSS. Las tasas son las de '+CARGAS.anio+'; confírmelas con su contador cuando cambie el año.</p>','<div class="right"><button class="btn" data-close="1">Cerrar</button></div>')}
+function boletas(){const k=S.month||mkey(today()),L=lineasMes(k),c=plCfg();if(!L.length){toast("No hay trabajadores activos este mes.");return}
+  const w=window.open("","_blank");if(!w){toast("Permita las ventanas emergentes para ver las boletas.");return}
+  const row=(a,b,s)=>'<tr'+(s?' style="font-weight:700"':'')+'><td>'+a+'</td><td style="text-align:right">'+b+'</td></tr>';
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Boletas de pago '+esc(monthLabel(k))+'</title><style>body{font:14px/1.45 system-ui,sans-serif;color:#111;margin:24px}.b{border:1px solid #bbb;border-radius:8px;padding:16px 18px;margin:0 0 18px;page-break-inside:avoid;max-width:640px}h2{font-size:16px;margin:0 0 4px}table{width:100%;border-collapse:collapse}td{padding:4px 0;border-bottom:1px solid #eee}.m{color:#555;font-size:12.5px}.f{display:flex;gap:40px;margin-top:28px}.f span{border-top:1px solid #333;padding-top:4px;min-width:200px;font-size:12.5px}@media print{button{display:none}}</style></head><body><button onclick="print()" style="margin-bottom:16px;padding:8px 14px">Imprimir o guardar en PDF</button>'+
+   L.map(({p,c:x})=>'<div class="b"><h2>Boleta de pago · '+esc(monthLabel(k))+'</h2><div class="m">'+esc(c.patrono.nombre||S.cfg.nombre||"Pegasus Hyper")+(c.patrono.cedula?' · Cédula '+esc(c.patrono.cedula):'')+'</div><p><b>'+esc(p.nombre)+'</b>'+(p.cedula?' · Cédula '+esc(p.cedula):'')+'<br>'+esc(p.puesto||"")+'</p><table>'+row("Salario base",crc(n(p.salario)))+(x.extra?row("Horas extra",crc(x.extra)):"")+(x.fer?row("Feriados trabajados",crc(x.fer)):"")+(x.bruto-n(p.salario)-x.extra-x.fer+x.aus?row("Comisiones",crc(x.bruto-n(p.salario)-x.extra-x.fer+x.aus)):"")+(x.aus?row("Ausencias","−"+crc(x.aus)):"")+row("Salario bruto",crc(x.bruto),1)+row("CCSS trabajador (10,83%)","−"+crc(x.obrero))+(x.renta?row("Impuesto sobre la renta","−"+crc(x.renta)):"")+(x.adelanto?row("Adelanto ya pagado","−"+crc(x.adelanto)):"")+(x.rebajos?row("Otros rebajos","−"+crc(x.rebajos)):"")+row("Neto a pagar",crc(x.neto),1)+'</table><div class="f"><span>Firma del patrono</span><span>Recibido conforme</span></div></div>').join("")+'</body></html>');w.document.close()}
+
+/* ---------- trabajador ---------- */
+function formPersona(p){
+  const isNew=!p;p=p||{nombre:"",cedula:"",puesto:"",correo:"",telefono:"",domicilio:"",fechaIngreso:today(),salario:"",categoriaMin:"tncg",jornada:"diurna",horasSemana:"",horario:"Lunes a viernes de 8:00 a. m. a 5:00 p. m., con una hora de almuerzo",tipoContrato:"indefinido",fechaFin:"",funciones:"",lugar:"",hijos:0,conyuge:false,cuenta:"",estado:"activo",vacTomadas:0,adjuntos:[]};
+  const st={list:[...(p.adjuntos||[])],quitar:[],nuevos:[]};
+  const body='<div class="fields">'+fld("pe-nombre","Nombre completo",p.nombre,{wide:1})+fld("pe-ced","Cédula",p.cedula)+fld("pe-tel","Teléfono",p.telefono)+fld("pe-correo","Correo",p.correo,{type:"email"})+fld("pe-dom","Domicilio",p.domicilio,{wide:1})+'</div>'+
+   '<div class="fields">'+fld("pe-puesto","Puesto",p.puesto,{ph:"Ej. Encargada de pedidos y envíos"})+fld("pe-ing","Fecha de ingreso",p.fechaIngreso,{type:"date"})+sel("pe-cat","Categoría de salario mínimo",MINIMOS.map(([k,t,v])=>[k,t+(v?" · "+crc(v):"")]),p.categoriaMin)+fld("pe-sal","Salario bruto mensual (₡)",p.salario,{num:1})+sel("pe-jor","Jornada",JORNADAS.map(([k,t])=>[k,t]),p.jornada)+fld("pe-hs","Horas por semana",p.horasSemana,{num:1,hint:"solo tiempo parcial"})+fld("pe-hor","Horario",p.horario,{wide:1})+
+   sel("pe-tipo","Tipo de contrato",TIPOC,p.tipoContrato)+fld("pe-fin","Fecha de fin",p.fechaFin,{type:"date",hint:"solo a plazo o por obra"})+fld("pe-lugar","Lugar de trabajo",p.lugar,{wide:1,ph:"Ej. Remoto desde su casa y bodega en Cartago"})+'<label class="f wide" for="pe-fun">Funciones<textarea id="pe-fun" rows="3" placeholder="Ej. Empacar pedidos, coordinar envíos, actualizar inventario en el panel">'+esc(p.funciones||"")+'</textarea></label></div>'+
+   '<div class="fields">'+fld("pe-hijos","Hijos (crédito de renta)",p.hijos,{num:1})+sel("pe-cony","¿Cónyuge a cargo?",[["no","No"],["si","Sí"]],p.conyuge?"si":"no")+fld("pe-cta","Cuenta IBAN para el pago",p.cuenta,{ph:"CR…"})+fld("pe-vac","Días de vacaciones ya tomados",p.vacTomadas,{num:1})+sel("pe-est","Estado",[["activo","Activo"],["baja","De baja"]],p.estado)+fld("pe-sal2","Fecha de salida",p.fechaSalida||"",{type:"date",hint:"si ya no trabaja"})+'</div>'+
+   '<div class="calc" id="pe-calc"></div>'+
+   '<div class="fields">'+adjBox(st.list,"pa").replace("Factura o comprobante","Contrato firmado y documentos")+'</div>';
+  const foot=(isNew?'':delButton())+'<div class="right">'+(isNew?'':'<button class="btn" id="pe-contrato">Ver contrato</button>')+'<button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="pe-save">Guardar</button></div>';
+  const read=()=>({...p,nombre:val("pe-nombre"),cedula:val("pe-ced"),telefono:val("pe-tel"),correo:val("pe-correo"),domicilio:val("pe-dom"),puesto:val("pe-puesto"),fechaIngreso:val("pe-ing"),categoriaMin:val("pe-cat"),salario:n(val("pe-sal")),jornada:val("pe-jor"),horasSemana:n(val("pe-hs")),horario:val("pe-hor"),tipoContrato:val("pe-tipo"),fechaFin:val("pe-fin"),lugar:val("pe-lugar"),funciones:(document.getElementById("pe-fun")||{}).value||"",hijos:n(val("pe-hijos")),conyuge:val("pe-cony")==="si",cuenta:val("pe-cta"),vacTomadas:n(val("pe-vac")),estado:val("pe-est"),fechaSalida:val("pe-sal2"),adjuntos:st.list});
+  openSheet(isNew?"Nuevo trabajador":p.nombre,body,foot,()=>{bindAdj(st,"pa");
+    const upd=()=>{const d=read(),c=calcLinea(d,{}),min=minimoDe(d),meses=d.fechaIngreso?Math.max(0,Math.floor((Date.now()-new Date(d.fechaIngreso+"T12:00").getTime())/2629800000)):0;
+      $("#pe-calc").innerHTML='<div class="row"><span>Salario bruto</span><span class="num">'+crc(c.bruto)+'</span></div><div class="row muted"><span>− CCSS trabajador (10,83%)</span><span class="num">'+crc(c.obrero)+'</span></div><div class="row muted"><span>− Impuesto sobre la renta</span><span class="num">'+crc(c.renta)+'</span></div><div class="row big"><span>Recibe libre</span><span class="num">'+crc(c.neto)+'</span></div>'+
+       '<div class="row"><span>+ Cargas patronales ('+pc2(tasaPatrono())+')</span><span class="num">'+crc(c.patronal)+'</span></div>'+(plCfg().rt?'<div class="row"><span>+ Riesgos del Trabajo INS</span><span class="num">'+crc(c.rt)+'</span></div>':'')+'<div class="row"><span>+ Aguinaldo y vacaciones (apartar)</span><span class="num">'+crc(Math.round(c.bruto*(1/12+1/24)))+'</span></div><div class="row big"><span>Costo real al mes</span><span class="num">'+crc(c.costo+Math.round(c.bruto*(1/12+1/24)))+'</span></div>'+
+       (min&&d.salario<min-1?'<div class="tip" style="color:var(--bad)">El salario está por debajo del mínimo de su categoría ('+crc(min)+'). Por ley no puede pagar menos.</div>':'')+
+       (meses?'<div class="tip">Vacaciones: lleva unos '+Math.max(0,meses-n(d.vacTomadas))+' día(s) disponibles (1 día por mes trabajado; 2 semanas al cumplir 50 semanas).</div>':'')};
+    document.querySelectorAll("#sheet-root input,#sheet-root select").forEach(i=>i.addEventListener("input",upd));upd();
+    $("#pe-save").addEventListener("click",async()=>{const d=read();if(!d.nombre||!d.salario){toast("Escriba el nombre y el salario.");return}if(await saveDoc("personal",p.id,d)){adjLimpiar(st);closeSheet();toast("Trabajador guardado")}});
+    const cb=$("#pe-contrato");if(cb)cb.addEventListener("click",()=>contrato(read()));
+    if(!isNew)armDelete(()=>delDoc("personal",p.id));
+  });
+}
+
+/* ---------- contrato de trabajo ---------- */
+function letras(v){v=Math.round(v);const U=["","uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","once","doce","trece","catorce","quince","dieciséis","diecisiete","dieciocho","diecinueve","veinte","veintiuno","veintidós","veintitrés","veinticuatro","veinticinco","veintiséis","veintisiete","veintiocho","veintinueve"],D=["","","","treinta","cuarenta","cincuenta","sesenta","setenta","ochenta","noventa"],C=["","ciento","doscientos","trescientos","cuatrocientos","quinientos","seiscientos","setecientos","ochocientos","novecientos"];
+  const c3=x=>{if(x===0)return"";if(x===100)return"cien";const c=Math.floor(x/100),r=x%100;let s=C[c];if(r){s+=(s?" ":"")+(r<30?U[r]:D[Math.floor(r/10)]+(r%10?" y "+U[r%10]:""))}return s};
+  if(v===0)return"cero";const mi=Math.floor(v/1e6),mil=Math.floor((v%1e6)/1000),r=v%1000;let s="";if(mi)s+=(mi===1?"un millón":c3(mi).replace(/uno$/,"un")+" millones");if(mil)s+=(s?" ":"")+(mil===1?"mil":c3(mil).replace(/uno$/,"un")+" mil");if(r)s+=(s?" ":"")+c3(r);return s}
+function contrato(p){const c=plCfg(),pa=c.patrono,fx=f=>{if(!f)return"____";const[y,m,d]=f.split("-");return(+d)+" de "+MESES[+m-1].toLowerCase()+" de "+y};
+  if(!pa.nombre){toast("Primero anote los datos del patrono en la sección Planilla.");}
+  const jor=JORNADAS.find(x=>x[0]===p.jornada)||JORNADAS[0],tipo=(TIPOC.find(x=>x[0]===p.tipoContrato)||TIPOC[0])[1].toLowerCase();
+  const cl=[
+   ["Objeto","EL PATRONO contrata a LA PERSONA TRABAJADORA para desempeñar el puesto de "+(p.puesto||"____")+". Sus funciones principales son: "+(p.funciones||"____")+". También realizará las tareas afines que razonablemente correspondan a su puesto."],
+   ["Lugar de trabajo","Las labores se prestarán en "+(p.lugar||"____")+"."],
+   ["Jornada y horario","La jornada será "+jor[0]+(p.jornada==="parcial"?", de "+(n(p.horasSemana)||"____")+" horas por semana":", de "+jor[2]+" horas diarias y "+(jor[2]*6)+" semanales como máximo")+", en el horario: "+(p.horario||"____")+". El tiempo extraordinario solo se trabajará cuando EL PATRONO lo pida y se pagará con un 50 % adicional, según el artículo 139 del Código de Trabajo."],
+   ["Salario","El salario mensual bruto es de "+crc(n(p.salario)).replace("₡","₡ ")+" ("+letras(n(p.salario))+" colones), pagadero "+(c.frecuencia==="quincenal"?"en dos tractos, un adelanto el día 15 y el resto el último día de cada mes":"el último día de cada mes")+(p.cuenta?", por depósito en la cuenta IBAN "+p.cuenta:", por transferencia o SINPE Móvil")+". Sobre este salario se aplicarán las deducciones de ley (CCSS e impuesto sobre la renta, si corresponde)."],
+   ["Duración","El contrato es "+tipo+(p.tipoContrato!=="indefinido"&&p.fechaFin?", hasta el "+fx(p.fechaFin):"")+", y rige a partir del "+fx(p.fechaIngreso)+"."],
+   ["Período de prueba","Los primeros tres meses son de prueba, según el artículo 28 del Código de Trabajo. Durante ese tiempo cualquiera de las partes puede terminar el contrato sin responsabilidad."],
+   ["Vacaciones y aguinaldo","LA PERSONA TRABAJADORA tendrá derecho a dos semanas de vacaciones pagadas por cada cincuenta semanas de trabajo continuo (artículo 153 del Código de Trabajo) y al aguinaldo establecido en la Ley 2412, que se pagará dentro de los primeros veinte días de diciembre."],
+   ["Seguridad social","EL PATRONO reportará a LA PERSONA TRABAJADORA en la planilla de la Caja Costarricense de Seguro Social desde el primer día y la mantendrá cubierta por la póliza de Riesgos del Trabajo del Instituto Nacional de Seguros."],
+   ["Confidencialidad","LA PERSONA TRABAJADORA guardará reserva sobre la información del negocio a la que tenga acceso: datos de clientes, proveedores, costos, precios de compra, contraseñas y cualquier información interna, durante el contrato y después de terminado. Los datos personales de los clientes se usarán solo para atender sus pedidos, conforme a la Ley 8968."],
+   ["Equipo y sistemas","El usuario y la contraseña del panel de empleados son personales e intransferibles. LA PERSONA TRABAJADORA sabe que el sistema registra los cambios que hace cada usuario. El equipo y los materiales que se le entreguen son propiedad de EL PATRONO y deberá devolverlos al terminar la relación."],
+   ["Terminación","El contrato puede terminar por las causas y con las consecuencias que señala el Código de Trabajo, incluidos el preaviso y la cesantía cuando correspondan."],
+   ["Disposiciones finales","En lo no previsto rige el Código de Trabajo y la legislación laboral de Costa Rica. Leído lo anterior, ambas partes lo aceptan y firman en dos tantos de igual valor."]];
+  const w=window.open("","_blank");if(!w){toast("Permita las ventanas emergentes para ver el contrato.");return}
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Contrato de trabajo · '+esc(p.nombre)+'</title><style>body{font:15px/1.6 Georgia,serif;color:#111;max-width:720px;margin:32px auto;padding:0 20px}h1{font-size:19px;text-align:center;letter-spacing:.04em}h2{font-size:15px;margin:18px 0 4px}p{margin:0 0 8px;text-align:justify}.f{display:flex;justify-content:space-between;gap:40px;margin-top:64px}.f div{border-top:1px solid #333;padding-top:6px;flex:1;font-size:13.5px}.n{font:13px system-ui,sans-serif;background:#fff6d6;border:1px solid #e6cf7a;padding:10px 12px;border-radius:6px;margin-bottom:20px}@media print{.n,button{display:none}}</style></head><body><button onclick="print()" style="margin-bottom:12px;padding:8px 14px">Imprimir o guardar en PDF</button><div class="n">Borrador generado con los datos del panel. Revíselo con un abogado antes de firmarlo la primera vez y complete lo que aparezca con ____.</div>'+
+   '<h1>CONTRATO INDIVIDUAL DE TRABAJO</h1><p>Entre <b>'+esc(pa.nombre||"____")+'</b>, cédula '+esc(pa.cedula||"____")+', con domicilio en '+esc(pa.domicilio||"____")+', en adelante EL PATRONO, y <b>'+esc(p.nombre||"____")+'</b>, cédula '+esc(p.cedula||"____")+', con domicilio en '+esc(p.domicilio||"____")+', en adelante LA PERSONA TRABAJADORA, se celebra el presente contrato de trabajo, que se regirá por las siguientes cláusulas:</p>'+
+   cl.map(([t,x],i)=>'<h2>'+["PRIMERA","SEGUNDA","TERCERA","CUARTA","QUINTA","SEXTA","SÉTIMA","OCTAVA","NOVENA","DÉCIMA","UNDÉCIMA","DUODÉCIMA"][i]+'. '+t+'</h2><p>'+esc(x)+'</p>').join("")+
+   '<p style="margin-top:18px">Firmado en ________________, el '+fx(today())+'.</p><div class="f"><div>EL PATRONO<br>'+esc(pa.nombre||"")+'</div><div>LA PERSONA TRABAJADORA<br>'+esc(p.nombre||"")+'</div></div></body></html>');w.document.close()}
+
+/* ---------- aguinaldo ---------- */
+function anioAguinaldo(){const d=new Date();return d.getMonth()>=11?d.getFullYear():d.getFullYear()}
+function aguinaldoDe(p,Y){const ini=(Y-1)+"-12-01",fin=Y+"-11-30";let suma=0,mesesP=0,est=0;const usados=new Set();
+  (S.planillas||[]).filter(x=>/^\d{4}-\d{2}$/.test(x.id)&&x.id>=ini.slice(0,7)&&x.id<=fin.slice(0,7)).forEach(x=>{const l=(x.lineas||[]).find(y=>y.id===p.id);if(l){suma+=n(l.bruto);mesesP++;usados.add(x.id)}});
+  /* meses sin planilla guardada: se estiman con el salario, por días trabajados */
+  const a=new Date(Math.max(new Date(ini+"T12:00"),new Date((p.fechaIngreso||ini)+"T12:00"))),b=new Date(Math.min(new Date(fin+"T12:00"),p.fechaSalida?new Date(p.fechaSalida+"T12:00"):new Date(fin+"T12:00")));
+  for(let d=new Date(a.getFullYear(),a.getMonth(),1);d<=b;d.setMonth(d.getMonth()+1)){const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");if(usados.has(k))continue;const dm=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();const desde=(a.getFullYear()===d.getFullYear()&&a.getMonth()===d.getMonth())?a.getDate():1,hasta=(b.getFullYear()===d.getFullYear()&&b.getMonth()===d.getMonth())?b.getDate():dm;const dias=Math.max(0,hasta-desde+1);est+=n(p.salario)*Math.min(1,dias/dm)}
+  const total=suma+est;return{suma,est:Math.round(est),total:Math.round(total),mesesP,aguinaldo:Math.round(total/12)}}
+function vAguinaldo(){const Y=anioAguinaldo(),P=(S.personal||[]).filter(p=>{const ini=(Y-1)+"-12-01",fin=Y+"-11-30";return(!p.fechaIngreso||p.fechaIngreso<=fin)&&(!p.fechaSalida||p.fechaSalida>=ini)});
+  const reg=(S.planillas||[]).find(x=>x.id==="aguinaldo-"+Y)||{},L=P.map(p=>({p,a:aguinaldoDe(p,Y)})),tot=L.reduce((s,x)=>s+x.a.aguinaldo,0);
+  const hoy=today(),lim=Y+"-12-20",dias=Math.ceil((new Date(lim+"T12:00")-new Date(hoy+"T12:00"))/864e5);
+  const aviso=reg.pagado?'<span class="pill good">Pagado el '+fmtDate(reg.fecha)+'</span>':dias>=0&&hoy>=Y+"-11-01"?'<span class="pill '+(dias<=7?'bad':'warn')+'">Vence el 20 de diciembre · faltan '+dias+' día'+(dias===1?'':'s')+'</span>':'<span class="pill neutral">Se paga del 1 al 20 de diciembre</span>';
+  const rows=L.map(({p,a})=>'<tr><td><b>'+esc(p.nombre)+'</b>'+(p.estado==="baja"?' <span class="pill neutral">De baja</span>':'')+'</td><td class="r num">'+crc(a.suma)+'<div class="muted" style="font-size:12px">'+a.mesesP+' mes(es) de planilla</div></td><td class="r num">'+crc(a.est)+'</td><td class="r num">'+crc(a.total)+'</td><td class="r num"><b>'+crc(a.aguinaldo)+'</b></td></tr>').join("");
+  return '<div class="panel" style="display:grid;gap:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Aguinaldo '+Y+'</h2>'+aviso+'</div>'+
+   '<p class="muted" style="margin:0;font-size:13.5px">Se suma todo lo que ganó cada persona (salario, horas extra y comisiones) del 1 de diciembre de '+(Y-1)+' al 30 de noviembre de '+Y+' y se divide entre 12. No se le rebaja CCSS ni renta, y no se paga en partes. Los meses sin planilla guardada se estiman con el salario y los días trabajados.</p>'+
+   (L.length?'<div class="tablewrap"><table><thead><tr><th>Trabajador</th><th class="r">De planillas</th><th class="r">Estimado</th><th class="r">Total ganado</th><th class="r">Aguinaldo</th></tr></thead><tbody>'+rows+'<tr><td><b>Total a pagar</b></td><td colspan="3"></td><td class="r num"><b>'+crc(tot)+'</b></td></tr></tbody></table></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(reg.pagado?'<button class="btn" data-of="agReabrir">Marcar como no pagado</button>':'<button class="btn primary" data-of="agPagar">Marcar como pagado</button>')+'</div><p class="muted" style="margin:0;font-size:12.5px">Al marcarlo como pagado se anota el egreso. Si no se paga a tiempo, el Ministerio de Trabajo puede multar.</p>'
+   :'<p style="margin:0">No hay trabajadores en este período. Cuando agregue personas en Planilla, el aguinaldo se calcula aquí solo.</p>')+'</div>';
+}
+async function pagarAguinaldo(si){const Y=anioAguinaldo(),id="aguinaldo-"+Y,P=(S.personal||[]),L=P.map(p=>({id:p.id,nombre:p.nombre,...aguinaldoDe(p,Y)})).filter(x=>x.aguinaldo>0),tot=L.reduce((s,x)=>s+x.aguinaldo,0);
+  await saveDoc("planillas",id,{tipo:"aguinaldo",anio:Y,pagado:!!si,fecha:si?today():"",lineas:L,total:tot});
+  const gid="ag-"+Y;if(si&&tot>0)await saveDoc("gastos",gid,{concepto:"Aguinaldo "+Y,categoria:"Sueldos y comisiones",monto:tot,fecha:today(),auto:true,metodo:"Transferencia",adjuntos:(S.gastos.find(g=>g.id===gid)||{}).adjuntos||[]});else if(S.gastos.some(g=>g.id===gid))await delDoc("gastos",gid);
+  toast(si?"Aguinaldo marcado como pagado":"Listo")}
+
+/* ---------- contratos ---------- */
+function vContratos(){const P=(S.personal||[]);const hoy=today();
+  const st=p=>{const prueba=p.fechaIngreso?addMeses(p.fechaIngreso,3):"",out=[];if(!(p.adjuntos||[]).length)out.push(["warn","Sin contrato firmado"]);else out.push(["good",(p.adjuntos||[]).length+" documento(s)"]);if(prueba&&prueba>=hoy)out.push(["neutral","En período de prueba hasta el "+fmtDate(prueba)]);if(p.tipoContrato!=="indefinido"&&p.fechaFin)out.push([p.fechaFin<hoy?"bad":diasHasta(p.fechaFin)<=30?"warn":"neutral",(p.fechaFin<hoy?"Venció el ":"Vence el ")+fmtDate(p.fechaFin)]);return out};
+  return '<div class="panel" style="display:grid;gap:10px"><h2 style="margin:0">Contratos de trabajo</h2><p class="muted" style="margin:0;font-size:13.5px">Toque a una persona para ver su contrato con los datos de la planilla, imprimirlo o guardarlo en PDF. Después súbale la foto o el PDF del contrato firmado.</p>'+
+   (P.length?'<div class="list">'+P.map(p=>'<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><span class="t"><b>'+esc(p.nombre)+'</b> · '+esc(p.puesto||"")+'<br><span class="m">'+esc((TIPOC.find(x=>x[0]===p.tipoContrato)||TIPOC[0])[1])+(p.fechaIngreso?' · desde '+fmtDate(p.fechaIngreso):'')+'</span><br>'+st(p).map(([c,t])=>'<span class="pill '+c+'" style="margin:4px 4px 0 0">'+esc(t)+'</span>').join("")+'</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn small" data-ctr="'+esc(p.id)+'">Ver contrato</button><button class="btn small" data-per="'+esc(p.id)+'">Subir firmado</button></span></div>').join("")+'</div>'
+   :'<p style="margin:0">Agregue a sus trabajadores en Planilla y aquí aparecen sus contratos.</p>')+'</div>';
+}
+function addMeses(f,m){const d=new Date(f+"T12:00");d.setMonth(d.getMonth()+m);return d.toISOString().slice(0,10)}
+function diasHasta(f){return Math.ceil((new Date(f+"T12:00")-new Date(today()+"T12:00"))/864e5)}
+
+/* ---------- fechas de pago ---------- */
+function habilN(y,m,nn){const d=new Date(y,m,1);let c=0;while(true){const w=d.getDay();if(w!==0&&w!==6){c++;if(c===nn)break}d.setDate(d.getDate()+1)}return d}
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+function eventosPago(desde,hasta){const E=[],c=plCfg(),hayP=activos().length>0||(S.personal||[]).some(p=>p.estado!=="baja");
+  const ini=new Date(desde+"T12:00"),fin=new Date(hasta+"T12:00");
+  for(let d=new Date(ini.getFullYear(),ini.getMonth()-1,1);d<=fin;d.setMonth(d.getMonth()+1)){const y=d.getFullYear(),m=d.getMonth(),mk=y+"-"+String(m+1).padStart(2,"0"),ml=MESES[m].toLowerCase(),prev=MESES[(m+11)%12].toLowerCase(),ult=new Date(y,m+1,0);
+    if(hayP){
+      if(c.frecuencia==="quincenal")E.push({k:"adel-"+mk,f:mk+"-15",t:"Adelanto de salarios (quincena)",m:"Primera quincena de "+ml,cat:"Planilla",go:"planilla"});
+      E.push({k:"sal-"+mk,f:ymd(ult),t:"Pago de salarios de "+ml,m:"Neto según la planilla del mes",cat:"Planilla",go:"planilla",done:!!(planillaDe(mk)||{}).pagada});
+      E.push({k:"ccssP-"+mk,f:ymd(habilN(y,m,4)),t:"Presentar la planilla de "+prev+" a la CCSS",m:"Del día 26 al cuarto día hábil · Oficina Virtual de la CCSS",cat:"CCSS",go:"planilla"});
+      E.push({k:"ccss-"+mk,f:mk+"-20",t:"Pagar la factura de la CCSS de "+prev,m:"Del 16 al 20 · confirme la fecha en su factura",cat:"CCSS",go:"planilla"});
+      if(c.rt)E.push({k:"ins-"+mk,f:mk+"-10",t:"Reportar la planilla de "+prev+" al INS (Riesgos del Trabajo)",m:"En RT Virtual · confirme el plazo de su póliza",cat:"INS",go:"planilla"});
+      const pk=m===0?(y-1)+"-12":y+"-"+String(m).padStart(2,"0"),pr=planillaDe(pk);
+      if(pr&&pr.totales&&pr.totales.renta>0)E.push({k:"ret-"+mk,f:mk+"-15",t:"Declarar y pagar la renta retenida de salarios de "+prev,m:crc(pr.totales.renta)+" · Hacienda",cat:"Hacienda",go:"planilla"});
+      if(m===11)E.push({k:"agui-"+y,f:y+"-12-20",t:"Último día para pagar el aguinaldo",m:"Total calculado en Aguinaldo",cat:"Planilla",go:"aguinaldo",done:!!((S.planillas||[]).find(x=>x.id==="aguinaldo-"+y)||{}).pagado})}
+    if(S.cfg.iva)E.push({k:"iva-"+mk,f:mk+"-15",t:"Declarar y pagar el IVA de "+prev,m:"Hacienda · día 15",cat:"Hacienda",go:"libro"});
+    (S.recordatorios||[]).filter(r=>!String(r.id).startsWith("_")).forEach(r=>{const dia=Math.min(n(r.dia)||1,ult.getDate());if(r.frecuencia==="anual"&&n(r.mes)!==m+1)return;E.push({k:"r-"+r.id+"-"+mk,f:mk+"-"+String(dia).padStart(2,"0"),t:r.nombre,m:(n(r.monto)?crc(n(r.monto)):"")+(r.nota?(n(r.monto)?" · ":"")+r.nota:""),cat:r.frecuencia==="anual"?"Anual":"Mensual",rid:r.id})})}
+  (S.personal||[]).filter(p=>p.estado!=="baja").forEach(p=>{if(p.tipoContrato!=="indefinido"&&p.fechaFin)E.push({k:"fin-"+p.id+p.fechaFin,f:p.fechaFin,t:"Vence el contrato de "+p.nombre,m:"Renuévelo por escrito o prepare la liquidación",cat:"Contratos",go:"contratos"});if(p.fechaIngreso){const pr=addMeses(p.fechaIngreso,3);E.push({k:"prueba-"+p.id,f:pr,t:"Termina el período de prueba de "+p.nombre,m:"Después de esta fecha el despido sin causa paga preaviso y cesantía",cat:"Contratos",go:"contratos"})}});
+  const hechos=new Set(((S.recordatorios||[]).find(r=>r.id==="_hechos")||{}).keys||[]);
+  return E.filter(e=>e.f>=desde&&e.f<=hasta).map(e=>({...e,done:e.done||hechos.has(e.k)})).sort((a,b)=>a.f.localeCompare(b.f))}
+function vFechas(){const hoy=today(),E=eventosPago(ymd(new Date(Date.now()-10*864e5)),ymd(new Date(Date.now()+62*864e5)));
+  const grp={};E.forEach(e=>{(grp[e.f.slice(0,7)]=grp[e.f.slice(0,7)]||[]).push(e)});
+  const item=e=>{const d=diasHasta(e.f),cls=e.done?"good":d<0?"bad":d<=3?"warn":"neutral",lab=e.done?"Hecho":d<0?"Atrasado "+(-d)+" d":d===0?"Hoy":d===1?"Mañana":"En "+d+" días";
+    return '<div class="item" style="grid-template-columns:72px minmax(0,1fr) auto;align-items:center;'+(e.done?'opacity:.6':'')+'"><span class="num" style="font-weight:700">'+fmtDate(e.f).slice(0,5)+'</span><span class="t">'+esc(e.t)+'<br><span class="m">'+esc(e.cat)+(e.m?' · '+esc(e.m):'')+'</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pill '+cls+'">'+lab+'</span>'+(e.rid?'<button class="btn small" data-rec="'+esc(e.rid)+'">Editar</button>':'')+'<button class="btn small" data-hecho="'+esc(e.k)+'">'+(e.done?'Deshacer':'Listo')+'</button></span></div>'};
+  const sinP=!(S.personal||[]).length;
+  return '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><p class="muted" style="margin:0">Próximos dos meses. Lo urgente también sale en Inicio.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-of="recFijos">Agregar mis gastos fijos</button><button class="btn primary" data-of="newRec">+ Recordatorio</button></div></div>'+
+   (E.length?Object.entries(grp).map(([k,l])=>'<div class="panel" style="display:grid;gap:8px"><h2 style="margin:0">'+monthLabel(k)+'</h2><div class="list">'+l.map(item).join("")+'</div></div>').join(""):'<div class="panel empty"><b>Nada pendiente en los próximos dos meses</b><span>Agregue recordatorios para sus cobros (Google, dominio, contador) o trabajadores en Planilla y las fechas de la CCSS aparecen solas.</span></div>')+
+   (sinP?'<p class="muted" style="margin:0;font-size:12.5px">Cuando agregue trabajadores aparecerán solas las fechas de salarios, CCSS, INS y aguinaldo.</p>':'');
+}
+function formRec(r){const isNew=!r;r=r||{nombre:"",monto:"",dia:1,frecuencia:"mensual",mes:1,nota:""};
+  const body='<div class="fields">'+fld("rc-n","Qué hay que pagar",r.nombre,{wide:1,ph:"Ej. Google Workspace"})+fld("rc-m","Monto aproximado (₡)",r.monto,{num:1})+fld("rc-d","Día del mes",r.dia,{num:1})+sel("rc-f","Cada cuánto",[["mensual","Cada mes"],["anual","Una vez al año"]],r.frecuencia)+sel("rc-mes","Mes (si es anual)",MESES.map((x,i)=>[i+1,x]),r.mes)+fld("rc-nota","Nota",r.nota,{wide:1,ph:"Ej. Se cobra a la tarjeta terminada en 1234"})+'</div>';
+  const foot=(isNew?'':delButton())+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="rc-save">Guardar</button></div>';
+  openSheet(isNew?"Nuevo recordatorio":"Editar recordatorio",body,foot,()=>{$("#rc-save").addEventListener("click",async()=>{const d={nombre:val("rc-n"),monto:n(val("rc-m")),dia:Math.min(31,Math.max(1,n(val("rc-d"))||1)),frecuencia:val("rc-f"),mes:n(val("rc-mes")),nota:val("rc-nota")};if(!d.nombre){toast("Escriba qué hay que pagar.");return}if(await saveDoc("recordatorios",r.id,d)){closeSheet();toast("Recordatorio guardado")}});if(!isNew)armDelete(()=>delDoc("recordatorios",r.id))})}
+async function marcarHecho(k){const doc=(S.recordatorios||[]).find(r=>r.id==="_hechos")||{keys:[]};const s=new Set(doc.keys||[]);s.has(k)?s.delete(k):s.add(k);await saveDoc("recordatorios","_hechos",{keys:[...s].slice(-400)})}
+async function recDeFijos(){const lista=(S.cfg.fijosLista&&S.cfg.fijosLista.length?S.cfg.fijosLista:DEFAULT_CFG.fijosLista).filter(x=>n(x.c)>0);let k=0;
+  for(const x of lista){const anual=/al año/i.test(x.n);const nom=x.n.replace(/\s*\(.*\)\s*$/,"");if((S.recordatorios||[]).some(r=>r.nombre===nom))continue;await saveDoc("recordatorios",null,{nombre:nom,monto:anual?Math.round(n(x.c)*12):n(x.c),dia:1,frecuencia:anual?"anual":"mensual",mes:1,nota:"Revise el día real del cobro y corríjalo"});k++}
+  toast(k?k+" recordatorio(s) agregados. Toque Editar para poner el día real de cada cobro.":"Sus gastos fijos ya estaban en la lista.")}
+function alertasOficina(){const hoy=today(),E=eventosPago(ymd(new Date(Date.now()-10*864e5)),ymd(new Date(Date.now()+5*864e5))).filter(e=>!e.done);
+  return E.map(e=>{const d=diasHasta(e.f);return[d<0?"bad":d<=1?"warn":"neutral",d<0?"Atrasado":d===0?"Vence hoy":"En "+d+" día"+(d===1?"":"s"),e.t+" · Administración → Fechas de pago"]})}
+
+/* ---------- vista principal ---------- */
+const OF_TABS=[["libro","Ingresos y egresos"],["planilla","Planilla"],["aguinaldo","Aguinaldo"],["contratos","Contratos"],["fechas","Fechas de pago"]];
+function vOficina(){const ov=OF_TABS.some(x=>x[0]===S.ov)?S.ov:"libro";
+  const tabs='<div class="seg" role="tablist" style="flex-wrap:wrap">'+OF_TABS.map(([k,l])=>'<button type="button" role="tab" data-ov="'+k+'" aria-selected="'+(ov===k)+'">'+l+'</button>').join("")+'</div>';
+  const body={libro:vLibro,planilla:vPlanilla,aguinaldo:vAguinaldo,contratos:vContratos,fechas:vFechas}[ov]();
+  return header("Administración","Plata que entra y sale, planilla, aguinaldo, contratos y fechas de pago")+tabs+body}
+function bindOficina(m){
+  m.querySelectorAll("[data-ov]").forEach(b=>b.addEventListener("click",()=>{S.ov=b.dataset.ov;render()}));
+  m.querySelectorAll("[data-lf]").forEach(b=>b.addEventListener("click",()=>{S.lf=b.dataset.lf;render()}));
+  m.querySelectorAll("[data-mov]").forEach(r=>r.addEventListener("click",()=>{const[t,id]=r.dataset.mov.split(/:(.+)/);
+    if(t==="gasto")formEgreso(S.gastos.find(x=>x.id===id));else if(t==="ingreso")formIngreso((S.ingresos||[]).find(x=>x.id===id));else if(t==="venta")formVenta(S.ventas.find(x=>x.id===id));else if(t==="camp"){location.hash="#publicidad"}}));
+  m.querySelectorAll("[data-per]").forEach(b=>b.addEventListener("click",()=>formPersona((S.personal||[]).find(x=>x.id===b.dataset.per))));
+  m.querySelectorAll("[data-ctr]").forEach(b=>b.addEventListener("click",()=>contrato((S.personal||[]).find(x=>x.id===b.dataset.ctr))));
+  m.querySelectorAll("[data-rec]").forEach(b=>b.addEventListener("click",()=>formRec((S.recordatorios||[]).find(x=>x.id===b.dataset.rec))));
+  m.querySelectorAll("[data-hecho]").forEach(b=>b.addEventListener("click",()=>marcarHecho(b.dataset.hecho)));
+  m.querySelectorAll("#pl-panel [data-pl]").forEach(i=>i.addEventListener("change",()=>{S.plDirty=true}));
+  m.querySelectorAll("[data-of]").forEach(b=>b.addEventListener("click",async()=>{const a=b.dataset.of;
+    if(a==="newEgr")formEgreso();else if(a==="newIng")formIngreso();else if(a==="csv")csvMes();else if(a==="newPer")formPersona();else if(a==="newRec")formRec();else if(a==="recFijos")recDeFijos();
+    else if(a==="plGuardar"){if(await guardarPlanilla({}))toast("Planilla guardada")}else if(a==="plPagar")pagarPlanilla();else if(a==="plReabrir")reabrirPlanilla();else if(a==="plDesglose"){if(document.getElementById("pl-panel"))await guardarPlanilla({});desgloseCCSS()}else if(a==="plBoletas"){if(document.getElementById("pl-panel")&&!(planillaDe(S.month||mkey(today()))||{}).pagada)await guardarPlanilla({});boletas()}
+    else if(a==="agPagar")pagarAguinaldo(true);else if(a==="agReabrir")pagarAguinaldo(false);
+    else if(a==="plCfg"){const c={...S.cfg,planilla:{...(S.cfg.planilla||{}),patrono:{nombre:val("pc-nombre"),cedula:val("pc-ced"),domicilio:val("pc-dom")},frecuencia:val("pc-frec"),rt:n(val("pc-rt")),ina:val("pc-ina")}};await saveCfg(c);toast("Datos de la planilla guardados")}}));
+}
+
 /* ---------- sheets (forms) ---------- */
 function openSheet(title,body,foot,onMount){
   $("#sheet-root").innerHTML='<div class="scrim" data-close="1"><div class="sheet" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="sheet-h"><h2>'+esc(title)+'</h2><button class="iconbtn" data-close="1" aria-label="Cerrar">✕</button></div><div class="sheet-b">'+body+'</div><div class="sheet-f">'+foot+'</div></div></div>';
@@ -1269,7 +1578,8 @@ function formCamp(c){
   });
 }
 
-function formGasto(g){
+function formGasto(g){formEgreso(g)}
+function formGastoViejo(g){
   const isNew=!g; g=g||{fecha:today(),concepto:"",categoria:"Internet y teléfono",monto:""};
   const body='<div class="fields">'+fld("g-concepto","Concepto",g.concepto,{wide:1,ph:"Ej. Recarga del celular"})+sel("g-cat","Categoría",CATG,g.categoria)+fld("g-monto","Monto (₡)",g.monto,{num:1})+fld("g-fecha","Fecha",g.fecha,{type:"date"})+'</div>';
   const foot=(isNew?'':delButton())+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="g-save">Guardar</button></div>';
@@ -2083,6 +2393,7 @@ function bindView(){
   if(S.view==="ajustes"){bindAuto(m);bindInforme(m);bindSeguridad(m);}
   if(S.view==="ventas"){bindFacturacion(m);}
   if(S.view==="gastos"){bindFijos(m);}
+  if(S.view==="oficina"){bindOficina(m);}
   if(S.view==="operar"){bindOperar(m);}
   if(S.view==="equipo"){bindEquipo(m);bindMovimientos(m);}
   if(S.view==="productos"){m.querySelectorAll("[data-pv]").forEach(b=>b.addEventListener("click",()=>{S.pv=b.dataset.pv;render()}));bindEnfoque(m);}
