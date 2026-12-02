@@ -69,6 +69,7 @@ async function putDoc(db, col, id, data) {
 }
 
 // Same pricing rule as the admin panel: cost ÷ (1 − margin − ads − fee), rounded up.
+function aplicaFijo(x) { return x.aplica != null ? !!x.aplica : num(x.c) > 0 && !/almendro|factura electr/i.test(String(x.n || "")); }
 function precioDe(p, c) {
   const blank = (v) => v === "" || v == null;
   if (num(p.precio) > 0) return num(p.precio);
@@ -400,7 +401,7 @@ async function admin(req, env, path) {
       if (!tiene(/electric|luz/i)) add.push({ n: "Electricidad (solo uso de la PC)", c: 3300 });
       cf.fijosLista = add.concat(cf.fijosLista); cf.migFijos2 = true;
       // si ya tenía meta de ventas, el porcentaje de gastos fijos se recalcula con la lista nueva
-      if (num(cf.ventasMes) > 0) cf.fijos = Math.round((cf.fijosLista.reduce((s, x) => s + num(x.c), 0) / num(cf.ventasMes)) * 1000) / 1000;
+      if (num(cf.ventasMes) > 0) cf.fijos = Math.round((cf.fijosLista.filter(aplicaFijo).reduce((s, x) => s + num(x.c), 0) / num(cf.ventasMes)) * 1000) / 1000;
       await putDoc(db, "tienda", "config", cf);
       out.cfg = { ...out.cfg, fijosLista: cf.fijosLista, fijos: cf.fijos, migFijos2: true };
     }
@@ -408,7 +409,7 @@ async function admin(req, env, path) {
     const cf3 = await getDoc(db, "tienda", "config");
     if (cf3 && Array.isArray(cf3.fijosLista) && !cf3.migFijos3) {
       cf3.fijosLista = cf3.fijosLista.map((x) => (/electric|luz/i.test(String(x.n || "")) && !(num(x.c) > 0) ? { n: "Electricidad (solo uso de la PC)", c: 3300 } : x));
-      if (num(cf3.ventasMes) > 0) cf3.fijos = Math.round((cf3.fijosLista.reduce((s, x) => s + num(x.c), 0) / num(cf3.ventasMes)) * 1000) / 1000;
+      if (num(cf3.ventasMes) > 0) cf3.fijos = Math.round((cf3.fijosLista.filter(aplicaFijo).reduce((s, x) => s + num(x.c), 0) / num(cf3.ventasMes)) * 1000) / 1000;
       cf3.migFijos3 = true;
       await putDoc(db, "tienda", "config", cf3);
       out.cfg = { ...out.cfg, fijosLista: cf3.fijosLista, fijos: cf3.fijos, migFijos3: true };
@@ -590,7 +591,7 @@ async function automatizar(env) {
     // no repetir un gasto fijo que ya se anotó este mes (se compara por nombre, aunque cambie el orden de la lista)
     const ya = new Set((await listCol(db, "gastos")).filter((g) => g.auto && String(g.fecha || "").startsWith(mes)).map((g) => String(g.concepto || "").trim().toLowerCase()));
     for (const g of c.fijosLista) {
-      if (!(num(g.c) > 0) || !g.n) continue;
+      if (!(num(g.c) > 0) || !g.n || !aplicaFijo(g)) continue;
       const nombre = String(g.n).slice(0, 120);
       if (ya.has(nombre.trim().toLowerCase())) continue;
       const id = "fijo-" + mes + "-" + nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").slice(0, 40);
@@ -643,7 +644,7 @@ function costoTotalDe(p, c) {
   const blank = (v) => v === "" || v == null;
   return num(p.costo) + empDe(p, c) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros);
 }
-export { cfgCat, pubDe, empDe, tamDe, kgTam, costoEnvio, listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
+export { aplicaFijo, cfgCat, pubDe, empDe, tamDe, kgTam, costoEnvio, listCol, getCfg, getDoc, putDoc, num, precioDe, json, hashPassword, hmac, safeEqual, newId, normUser, costoTotalDe };
 
 export default {
   async scheduled(event, env, ctx) {

@@ -470,7 +470,7 @@ function bindLogin(){
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1796181003";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1796181520";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -817,7 +817,8 @@ function formBorrarTodo(){
         closeSheet();toast("Listo: se borraron "+ids.length+" productos");await reload()}catch(e){if(e.code!=="auth"){toast("Se cortó a medio camino. Toque otra vez para terminar.");go.disabled=false;go.textContent="Reintentar";await reload()}}});
   });
 }
-function fijosCalc(lista,ventas){const tot=lista.reduce((a,x)=>a+n(x.c),0);return{tot,pct:ventas>0?tot/ventas:0}}
+function aplicaFijo(x){return x.aplica!=null?!!x.aplica:(n(x.c)>0&&!/almendro|factura electr/i.test(String(x.n||"")))}
+function fijosCalc(lista,ventas){const tot=lista.filter(aplicaFijo).reduce((a,x)=>a+n(x.c),0);return{tot,pct:ventas>0?tot/ventas:0}}
 function vFijos(){
   const c=S.cfg,lista=(c.fijosLista&&c.fijosLista.length?c.fijosLista:DEFAULT_CFG.fijosLista),ventas=n(c.ventasMes);
   const meses=[...new Set(S.gastos.map(g=>mkey(g.fecha)))].sort().slice(-3);
@@ -825,17 +826,21 @@ function vFijos(){
   const ventasReal=(()=>{const ms=[...new Set(S.ventas.map(v=>mkey(v.fecha)))].sort().slice(-3);return ms.length?S.ventas.filter(v=>ms.includes(mkey(v.fecha))).reduce((a,v)=>a+calcVenta(v).total,0)/ms.length:0})();
   return '<div class="panel" style="display:grid;gap:12px" id="fijos-panel"><h2 style="margin:0">Calcular el porcentaje de gastos fijos</h2>'+
    '<p class="muted" style="margin:0;font-size:13.5px">Anote lo que paga cada mes para operar, aunque no venda. El panel lo reparte entre las ventas que espera hacer y le da el porcentaje que se suma al precio de cada producto.</p>'+
-   '<label class="f" for="fj-lista">Gastos del mes <span class="hint">uno por línea: nombre = monto en colones</span><textarea id="fj-lista" rows="5">'+esc(lista.map(x=>x.n+" = "+n(x.c)).join("\n"))+'</textarea></label>'+
+   '<div class="tablewrap"><table id="fj-tabla"><thead><tr><th>Gasto</th><th class="r">Monto al mes (₡)</th><th>¿Aplica?</th><th></th></tr></thead><tbody id="fj-rows">'+lista.map(fjRow).join("")+'</tbody></table></div><div><button type="button" class="btn small" id="fj-add">+ Agregar gasto</button></div>'+
    '<label class="f" for="fj-ventas">Ventas que espera hacer al mes (₡) <span class="hint">'+(ventasReal?'sus ventas reales promedian '+crc(ventasReal)+' al mes':'póngase una meta realista')+'</span><input id="fj-ventas" inputmode="decimal" value="'+(ventas||"")+'" placeholder="Ej. 400000"></label>'+
    (prom?'<p class="muted" style="margin:0;font-size:13px">Referencia: en Gastos tiene registrado un promedio de '+crc(prom)+' al mes.</p>':'')+
-   '<div class="calc" id="fj-res"></div><div class="toolbar"><button class="btn primary" id="fj-usar">Usar este porcentaje</button></div></div>';
+   '<div class="calc" id="fj-res"></div><div class="toolbar"><button class="btn" id="fj-guardar">Guardar lista</button><button class="btn primary" id="fj-usar">Usar este porcentaje</button></div></div>';
 }
+function fjRow(x){const ap=aplicaFijo(x);return '<tr class="fj-r"'+(ap?'':' style="opacity:.55"')+'><td><input class="fj-n" value="'+esc(x.n||"")+'" placeholder="Ej. Contador" style="width:100%;min-width:200px"></td><td class="r"><input class="fj-c" inputmode="decimal" value="'+(n(x.c)||"")+'" placeholder="0" style="width:110px;text-align:right"></td><td><select class="fj-a"><option value="si"'+(ap?' selected':'')+'>Aplica</option><option value="no"'+(ap?'':' selected')+'>Todavía no</option></select></td><td><button type="button" class="btn small fj-x" aria-label="Quitar">Quitar</button></td></tr>'}
 function bindFijos(m){
-  const L=m.querySelector("#fj-lista");if(!L)return;
-  const read=()=>({lista:L.value.split("\n").map(l=>{const i=l.lastIndexOf("=");return i<0?{n:l.trim(),c:0}:{n:l.slice(0,i).trim(),c:parseCRC(l.slice(i+1))}}).filter(x=>x.n),ventas:n(m.querySelector("#fj-ventas").value)});
+  const T=m.querySelector("#fj-rows");if(!T)return;
+  const read=()=>({lista:[...T.querySelectorAll(".fj-r")].map(r=>({n:r.querySelector(".fj-n").value.trim(),c:parseCRC(r.querySelector(".fj-c").value),aplica:r.querySelector(".fj-a").value==="si"})).filter(x=>x.n),ventas:n(m.querySelector("#fj-ventas").value)});
   const upd=()=>{const d=read(),r=fijosCalc(d.lista,d.ventas);
-    m.querySelector("#fj-res").innerHTML='<div class="row"><span>Total de gastos fijos</span><span class="num">'+crc(r.tot)+' al mes</span></div>'+(d.ventas?'<div class="row big"><span>Porcentaje para cada producto</span><span class="num">'+pct(r.pct)+'</span></div><div class="tip">Por cada '+crc(10000)+' que venda, '+crc(10000*r.pct)+' se guardan para estos gastos.'+(r.pct>0.12?' Es alto: si puede, suba la meta de ventas o baje algún gasto, porque encarece los precios.':'')+'</div>':'<div class="tip">Escriba cuánto espera vender al mes para calcular el porcentaje.</div>')};
-  m.querySelectorAll("#fj-lista,#fj-ventas").forEach(x=>x.addEventListener("input",upd));upd();
+    m.querySelector("#fj-res").innerHTML='<div class="row"><span>Total de gastos fijos que aplican</span><span class="num">'+crc(r.tot)+' al mes</span></div>'+(()=>{const no=d.lista.filter(x=>!x.aplica&&n(x.c)>0).reduce((a,x)=>a+n(x.c),0);return no?'<div class="row muted"><span>Todavía no aplican (no se cuentan)</span><span class="num">'+crc(no)+'</span></div>':''})()+(d.ventas?'<div class="row big"><span>Porcentaje para cada producto</span><span class="num">'+pct(r.pct)+'</span></div><div class="tip">Por cada '+crc(10000)+' que venda, '+crc(10000*r.pct)+' se guardan para estos gastos.'+(r.pct>0.12?' Es alto: si puede, suba la meta de ventas o baje algún gasto, porque encarece los precios.':'')+'</div>':'<div class="tip">Escriba cuánto espera vender al mes para calcular el porcentaje.</div>')};
+  const wire=r=>{r.querySelectorAll("input,select").forEach(x=>x.addEventListener("input",()=>{r.style.opacity=r.querySelector(".fj-a").value==="si"?"":".55";upd()}));r.querySelector(".fj-x").addEventListener("click",()=>{r.remove();upd()})};
+  T.querySelectorAll(".fj-r").forEach(wire);m.querySelector("#fj-ventas").addEventListener("input",upd);upd();
+  m.querySelector("#fj-add").addEventListener("click",()=>{T.insertAdjacentHTML("beforeend",fjRow({n:"",c:"",aplica:true}));const r=T.lastElementChild;wire(r);r.querySelector(".fj-n").focus()});
+  m.querySelector("#fj-guardar").addEventListener("click",()=>{const d=read(),r=fijosCalc(d.lista,d.ventas||n(S.cfg.ventasMes));const c={...S.cfg,fijosLista:d.lista,ventasMes:d.ventas||S.cfg.ventasMes};if(n(c.ventasMes)>0)c.fijos=Math.round(r.pct*1000)/1000;saveCfg(c);toast("Gastos fijos guardados")});
   m.querySelector("#fj-usar").addEventListener("click",()=>{const d=read(),r=fijosCalc(d.lista,d.ventas);if(!d.ventas){toast("Escriba primero las ventas que espera al mes.");return}
     const c={...S.cfg,fijos:Math.round(r.pct*1000)/1000,fijosLista:d.lista,ventasMes:d.ventas};
     if(c.margen+c.publicidad+c.comision+c.fijos>=0.95){toast("Con ese porcentaje los precios no dan. Baje gastos o suba la meta de ventas.");return}
@@ -848,7 +853,7 @@ function ctlData(){
   const dia=+today().slice(8,10),dim=new Date(+k.slice(0,4),+k.slice(5,7),0).getDate();
   const vis=S.productos.filter(p=>p.visible!==false);
   // gastos fijos del mes: la lista de Ajustes o, si no hay, el promedio de Gastos registrados
-  const fl=(c.fijosLista||[]).reduce((s,x)=>s+n(x.c),0);
+  const fl=(c.fijosLista||[]).filter(aplicaFijo).reduce((s,x)=>s+n(x.c),0);
   const gms=monthsBack(pk,3),gprom=S.gastos.filter(g=>gms.includes(mkey(g.fecha))).reduce((s,g)=>s+n(g.monto),0)/3;
   const fijos=fl>0?fl:gprom;
   // margen de contribución: de las ventas reales, o del catálogo si todavía no hay ventas
@@ -1459,7 +1464,7 @@ function formRec(r){const isNew=!r;r=r||{nombre:"",monto:"",dia:1,frecuencia:"me
   const foot=(isNew?'':delButton())+'<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn primary" id="rc-save">Guardar</button></div>';
   openSheet(isNew?"Nuevo recordatorio":"Editar recordatorio",body,foot,()=>{$("#rc-save").addEventListener("click",async()=>{const d={nombre:val("rc-n"),monto:n(val("rc-m")),dia:Math.min(31,Math.max(1,n(val("rc-d"))||1)),frecuencia:val("rc-f"),mes:n(val("rc-mes")),nota:val("rc-nota")};if(!d.nombre){toast("Escriba qué hay que pagar.");return}if(await saveDoc("recordatorios",r.id,d)){closeSheet();toast("Recordatorio guardado")}});if(!isNew)armDelete(()=>delDoc("recordatorios",r.id))})}
 async function marcarHecho(k){const doc=(S.recordatorios||[]).find(r=>r.id==="_hechos")||{keys:[]};const s=new Set(doc.keys||[]);s.has(k)?s.delete(k):s.add(k);await saveDoc("recordatorios","_hechos",{keys:[...s].slice(-400)})}
-async function recDeFijos(){const lista=(S.cfg.fijosLista&&S.cfg.fijosLista.length?S.cfg.fijosLista:DEFAULT_CFG.fijosLista).filter(x=>n(x.c)>0);let k=0;
+async function recDeFijos(){const lista=(S.cfg.fijosLista&&S.cfg.fijosLista.length?S.cfg.fijosLista:DEFAULT_CFG.fijosLista).filter(x=>n(x.c)>0&&aplicaFijo(x));let k=0;
   for(const x of lista){const anual=/al año/i.test(x.n);const nom=x.n.replace(/\s*\(.*\)\s*$/,"");if((S.recordatorios||[]).some(r=>r.nombre===nom))continue;await saveDoc("recordatorios",null,{nombre:nom,monto:anual?Math.round(n(x.c)*12):n(x.c),dia:1,frecuencia:anual?"anual":"mensual",mes:1,nota:"Revise el día real del cobro y corríjalo"});k++}
   toast(k?k+" recordatorio(s) agregados. Toque Editar para poner el día real de cada cobro.":"Sus gastos fijos ya estaban en la lista.")}
 function alertasOficina(){const hoy=today(),E=eventosPago(ymd(new Date(Date.now()-10*864e5)),ymd(new Date(Date.now()+5*864e5))).filter(e=>!e.done);

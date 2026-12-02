@@ -1,6 +1,6 @@
 // Informe mensual en PDF de Pegasus Hyper: se arma con los datos del panel y se envía por correo el día 1 de cada mes.
 import { PDFDocument, StandardFonts, rgb } from "./vendor/pdf-lib.esm.min.js";
-import { listCol, getCfg, getDoc, putDoc, num, precioDe, empDe, cfgCat, pubDe } from "./worker.js";
+import { listCol, getCfg, getDoc, putDoc, num, precioDe, empDe, cfgCat, pubDe, aplicaFijo } from "./worker.js";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const mkey = (f) => String(f || "").slice(0, 7);
@@ -56,7 +56,7 @@ export async function datosInforme(env, mes) {
   const porCat = grupo((v) => (prodById[v.productoId] || {}).categoria), porCanal = grupo((v) => v.canal), porPago = grupo((v) => v.pago);
   const porProd = grupo((v) => v.nombre).sort((x, y) => y[1].util - x[1].util);
   // punto de equilibrio
-  const fl = (c.fijosLista || []).reduce((s, x) => s + num(x.c), 0);
+  const fl = (c.fijosLista || []).filter(aplicaFijo).reduce((s, x) => s + num(x.c), 0);
   const fijos = fl > 0 ? fl : gastos.filter((g) => m3.includes(mkey(g.fecha))).reduce((s, g) => s + num(g.monto), 0) / 3;
   const vis = productos.filter((p) => p.visible !== false);
   let mc = t3.ventas ? (t3.ventas - t3.iva - t3.costo - t3.com) / t3.ventas : 0;
