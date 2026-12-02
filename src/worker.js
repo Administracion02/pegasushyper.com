@@ -363,12 +363,21 @@ async function admin(req, env, path) {
       if (!tiene(/dominio/i)) add.push({ n: "Dominio pegasushyper.com (USD 12 al año)", c: 455 });
       else cf.fijosLista = cf.fijosLista.map((x) => (/dominio/i.test(x.n) && !(num(x.c) > 0) ? { ...x, c: 455 } : x));
       if (!tiene(/claude/i)) add.push({ n: "Claude Pro (USD 20 al mes + IVA)", c: 10300 });
-      if (!tiene(/electric|luz/i)) add.push({ n: "Electricidad", c: 0 });
+      if (!tiene(/electric|luz/i)) add.push({ n: "Electricidad (solo uso de la PC)", c: 3300 });
       cf.fijosLista = add.concat(cf.fijosLista); cf.migFijos2 = true;
       // si ya tenía meta de ventas, el porcentaje de gastos fijos se recalcula con la lista nueva
       if (num(cf.ventasMes) > 0) cf.fijos = Math.round((cf.fijosLista.reduce((s, x) => s + num(x.c), 0) / num(cf.ventasMes)) * 1000) / 1000;
       await putDoc(db, "tienda", "config", cf);
       out.cfg = { ...out.cfg, fijosLista: cf.fijosLista, fijos: cf.fijos, migFijos2: true };
+    }
+    // electricidad: solo el uso de la PC (unos 36 kWh al mes a ₡90 el kWh)
+    const cf3 = await getDoc(db, "tienda", "config");
+    if (cf3 && Array.isArray(cf3.fijosLista) && !cf3.migFijos3) {
+      cf3.fijosLista = cf3.fijosLista.map((x) => (/electric|luz/i.test(String(x.n || "")) && !(num(x.c) > 0) ? { n: "Electricidad (solo uso de la PC)", c: 3300 } : x));
+      if (num(cf3.ventasMes) > 0) cf3.fijos = Math.round((cf3.fijosLista.reduce((s, x) => s + num(x.c), 0) / num(cf3.ventasMes)) * 1000) / 1000;
+      cf3.migFijos3 = true;
+      await putDoc(db, "tienda", "config", cf3);
+      out.cfg = { ...out.cfg, fijosLista: cf3.fijosLista, fijos: cf3.fijos, migFijos3: true };
     }
     out.auto = await getDoc(db, "sistema", "auto");
     out.correoActivo = !!env.CORREO;
