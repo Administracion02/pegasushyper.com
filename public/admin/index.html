@@ -589,7 +589,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798401301";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798402918";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -693,6 +693,24 @@ function noApto(p) {
   if (ry) return true;
   return false;
 }
+// productos que dejan menos del margen mínimo de su categoría
+function noRentables(){return S.productos.filter(p=>p.visible!==false&&!noApto(p)&&calcProducto(p).estado==="bad")}
+// categorías nuevas que todavía no tienen su margen: se les pone el mismo que a laptops (precio competitivo)
+const MARGEN_CAT={"Smart Home":{margen:0.10,publicidad:0.04,margenMin:0.07},"Mouses":{margen:0.10,publicidad:0.04,margenMin:0.07}};
+async function arreglarRentables(btn){
+  const pc={...(S.cfg.porCat||{})};let nuevaCat=false;
+  Object.entries(MARGEN_CAT).forEach(([c,v])=>{if(!pc[c]&&S.productos.some(p=>p.categoria===c)){pc[c]=v;nuevaCat=true}});
+  if(nuevaCat)await saveCfg({...S.cfg,porCat:pc});
+  const L=noRentables();let k=0;
+  if(btn){btn.disabled=true;btn.textContent="Ajustando…"}
+  for(const p of L){
+    // sin precio fijo, el panel usa el precio sugerido, que ya cubre costo, empaque, comisión, publicidad y el margen de la categoría
+    if(n(p.precio)>0){await saveDoc("productos",p.id,{...p,precio:""});k++}
+  }
+  const quedan=noRentables().length;
+  toast(k?"Listo: "+k+" precio"+(k>1?"s":"")+" ajustado"+(k>1?"s":"")+(quedan?" · revise "+quedan+" a mano":""):(nuevaCat?"Listo: márgenes de categoría configurados":"No hay precios fijos que ajustar"));
+  render();
+}
 function sobran(){return S.productos.filter(p=>p.visible===false||noApto(p))}
 function formBorrarSobran(){const L=sobran();
   openSheet("Eliminar productos que no están en la tienda",'<p style="margin:0">Se van a eliminar estos <b>'+L.length+'</b> productos. Los demás no se tocan, ni tampoco pedidos, ventas o ajustes.</p><ul style="margin:0;padding-left:18px;display:grid;gap:4px;font-size:13.5px">'+L.map(p=>'<li>'+esc((p.marca?p.marca+' ':'')+(p.modelo||''))+' — '+esc(p.nombre)+' <span class="muted">('+esc(p.id)+(p.visible===false?', oculto':'')+')</span></li>').join("")+'</ul><p class="muted" style="margin:0;font-size:13px">Antes de eliminar se descarga un respaldo de todo, por si necesita recuperar algo.</p>','<div class="right"><button class="btn" data-close="1">Cancelar</button><button class="btn danger" id="bs-ok">Eliminar '+L.length+'</button></div>',()=>{
@@ -715,6 +733,7 @@ function vProductos(){
     '<select id="pf-orden" data-filtro aria-label="Ordenar"><option value="nombre"'+(F.orden==="nombre"?' selected':'')+'>Nombre A–Z</option><option value="pa"'+(F.orden==="pa"?' selected':'')+'>Precio: menor a mayor</option><option value="pd"'+(F.orden==="pd"?' selected':'')+'>Precio: mayor a menor</option><option value="ga"'+(F.orden==="ga"?' selected':'')+'>Mayor ganancia</option></select>'+
     (filtrando?'<button type="button" class="btn small" data-act="pfLimpiar">Limpiar</button>':'')+'</div>'+
     (sobran().length?'<div class="panel" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-color:var(--warn,#b26b00)"><span style="font-size:13.5px"><b>'+sobran().length+' producto'+(sobran().length>1?'s':'')+' que no se ven en la tienda</b> (ocultos o que no vienen listos para usar: sin Windows, Windows 10, reacondicionados, poca memoria o procesador viejo)</span><button type="button" class="btn danger small" data-act="borrarSobran">Eliminar '+(sobran().length>1?'estos '+sobran().length:'este')+'</button></div>':'')+
+    (noRentables().length?'<div class="panel" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-color:var(--bad)"><span style="font-size:13.5px"><b>'+noRentables().length+' producto'+(noRentables().length>1?'s':'')+' no '+(noRentables().length>1?'son rentables':'es rentable')+'</b> · el precio no cubre costo, empaque, comisión y publicidad con el margen mínimo. Al ajustar, cada uno pasa al precio sugerido de su categoría.</span><button type="button" class="btn primary small" data-act="arreglarRent">Ajustar precios</button></div>':'')+
     (filtrando?'<p class="muted" style="margin:0;font-size:13px">'+ps.length+' de '+S.productos.length+' productos'+(mn!=null||mx!=null?' · precio '+(mn!=null?'desde '+crc(mn)+' ':'')+(mx!=null?'hasta '+crc(mx):''):'')+'</p>':'');
   const legend='<div class="legend"><span><b class="c-costo"></b>Costo</span><span><b class="c-com"></b>Comisión</span><span><b class="c-pub"></b>Publicidad</span>'+(S.cfg.iva?'<span><b class="c-iva"></b>IVA</span>':'')+'<span><b class="c-util"></b>Su ganancia</span></div>';
   const cards=ps.map(p=>{const c=calcProducto(p),s=stockDe(p),e=ESTADO[c.estado];
@@ -3107,7 +3126,7 @@ function bindView(){
   pfSet("pf-marca","marca","change");pfSet("pf-orden","orden","change");pfSet("pf-min","min","input");pfSet("pf-max","max","input");
 }
 document.addEventListener("click",e=>{const c=e.target.closest(".sheet-f [data-close]");if(c)closeSheet()});
-document.addEventListener("click",e=>{if(e.target.closest('[data-act="borrarSobran"]'))formBorrarSobran()});
+document.addEventListener("click",e=>{if(e.target.closest('[data-act="borrarSobran"]'))formBorrarSobran();const ar=e.target.closest('[data-act="arreglarRent"]');if(ar)arreglarRentables(ar)});
 document.addEventListener("click",e=>{const pc=e.target.closest("[data-pcat]");if(pc){S.pf=S.pf||{};S.pf.cat=pc.dataset.pcat;S.pf.marca="";render();return}});
 document.addEventListener("click",e=>{if(e.target.closest('[data-act="pfLimpiar"]')){S.q="";S.pf={cat:"",marca:"",min:"",max:"",orden:(S.pf||{}).orden||"nombre"};render()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-env-rm]");if(b)b.closest(".env-row").remove()});
