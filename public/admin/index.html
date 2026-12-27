@@ -589,7 +589,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798398969";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798401301";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -674,7 +674,7 @@ function splitBar(c){
   return '<div class="split" aria-hidden="true">'+seg.map(s=>s[1]>0?'<i class="'+s[0]+'" style="width:'+(s[1]/sum*100)+'%"></i>':"").join("")+'</div>';
 }
 function specCorta(p){const d=String(p.descripcion||""),g=re=>(d.match(re)||[])[1];const cpu=g(/Procesador (?:Intel |AMD )?(?:Intel )?([^(\n]+?)\s*(?:\(|\n|$)/),ram=g(/(\d+ GB)(?: DDR\d)? de memoria RAM/),disco=g(/disco (?:SSD )?de (\d+ (?:GB|TB))/),pan=g(/Pantalla (?:táctil )?de ([\d,.]+)"/),gpu=g(/Tarjeta de video (?:NVIDIA )?(?:GeForce )?([^\n]+?)(?: de \d+ GB)?\s*(?:\n|$)/);return [pan?pan+'"':"",cpu,ram?ram+" RAM":"",disco?disco+" SSD":"",gpu].filter(Boolean).join(" · ")}
-const NO_APTO_IDS = ["NBGAT604","NBHP023","NBDEL605","NBHP803","NBLEN901","NBLEN697","NBHP731","NBHP001","NBLEN002","NBLEN201","NBLEN200","NBACE400","NBLEN485","NBDEL600","NBTOS001","NBLEN809","NBLEN804","NBLEN802"];
+const NO_APTO_IDS = ["SH640436","SH608597","SH684003","SH960544","SH922870","NBGAT604","NBHP023","NBDEL605","NBHP803","NBLEN901","NBLEN697","NBHP731","NBHP001","NBLEN002","NBLEN201","NBLEN200","NBACE400","NBLEN485","NBDEL600","NBTOS001","NBLEN809","NBLEN804","NBLEN802"];
 function noApto(p) {
   if (!p) return true;
   if (NO_APTO_IDS.includes(p.id)) return true;

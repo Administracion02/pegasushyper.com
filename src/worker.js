@@ -116,7 +116,7 @@ function margenA(p, precio, c0) {
   return neto ? 1 - num(c.comision) - num(c.fijos) - (pubDe(neto, c) + costoCoh(p, c)) / neto : -1;
 }
 // Solo equipos listos para usar: sin reacondicionados, sin Windows 10/modo S/sin Windows, sin HDD, RAM estándar, ≥256 GB, CPU actual.
-const NO_APTO_IDS = ["NBGAT604","NBHP023","NBDEL605","NBHP803","NBLEN901","NBLEN697","NBHP731","NBHP001","NBLEN002","NBLEN201","NBLEN200","NBACE400","NBLEN485","NBDEL600","NBTOS001","NBLEN809","NBLEN804","NBLEN802"];
+const NO_APTO_IDS = ["SH640436","SH608597","SH684003","SH960544","SH922870","NBGAT604","NBHP023","NBDEL605","NBHP803","NBLEN901","NBLEN697","NBHP731","NBHP001","NBLEN002","NBLEN201","NBLEN200","NBACE400","NBLEN485","NBDEL600","NBTOS001","NBLEN809","NBLEN804","NBLEN802"];
 function noApto(p) {
   if (!p) return true;
   if (NO_APTO_IDS.includes(p.id)) return true;
