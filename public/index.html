@@ -587,13 +587,51 @@ nav.nav .nlinks a:hover{opacity:1}
 @media(max-width:640px){.trow{justify-content:flex-start}.trow button svg{width:36px;height:36px}.trow button span{font-size:12.5px}.pband{font-size:13.5px}}
 
 /* logo animado */
-.lgw{position:relative;display:inline-block;line-height:0;animation:lgFlota 6s ease-in-out infinite}
+.lgw{position:relative;display:inline-block;line-height:0}
 .lgfx{position:absolute;inset:0;-webkit-mask:var(--lg) center/100% 100% no-repeat;mask:var(--lg) center/100% 100% no-repeat;background:linear-gradient(100deg,#1d1d1f 0%,#1d1d1f 38%,#6c69d6 46%,#3bb8c9 52%,#ff5470 58%,#1d1d1f 66%,#1d1d1f 100%);background-size:300% 100%;animation:lgBrillo 4.5s ease-in-out infinite}
 header.main .lgw img{opacity:0!important}
 @keyframes lgBrillo{0%{background-position:100% 0}60%,100%{background-position:0% 0}}
 @keyframes lgFlota{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
-header.main .logo small{animation:lgSub 4.5s ease-in-out infinite}
+header.main .logo small{animation:none}
 @keyframes lgSub{0%,55%,100%{letter-spacing:.42em;opacity:.8}75%{letter-spacing:.5em;opacity:1}}
+/* ===== temas de color por banner ===== */
+.slide{--h1:rgba(130,125,255,.45);--h2:rgba(59,184,201,.12);--ac:#a9a6ff}
+.slide .eyebrow{color:var(--ac)}
+.slide .im.cut::before{background:radial-gradient(circle,var(--h1),var(--h2) 55%,transparent 70%)}
+.slide.t-indigo .sbg{background:radial-gradient(80% 120% at 78% 45%,#3b2f8f 0%,#1a1650 40%,#0a0a1c 78%)}
+.slide.t-indigo{--h1:rgba(150,130,255,.5);--h2:rgba(90,80,220,.15);--ac:#b9b2ff}
+.slide.t-oceano .sbg{background:radial-gradient(85% 120% at 78% 45%,#1f6fd1 0%,#0d3b85 42%,#061a3d 80%)}
+.slide.t-oceano{--h1:rgba(120,190,255,.55);--h2:rgba(40,120,220,.15);--ac:#9fd0ff}
+.slide.t-grafito .sbg{background:radial-gradient(80% 120% at 78% 45%,#3a3d44 0%,#1d1f24 45%,#0b0c0f 80%)}
+.slide.t-grafito .sbg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,#e2231a,transparent);animation:linea 4s ease-in-out infinite}
+@keyframes linea{0%,100%{opacity:.35}50%{opacity:1}}
+.slide.t-grafito{--h1:rgba(226,35,26,.35);--h2:rgba(120,120,130,.12);--ac:#ff6b62}
+.slide.t-grafito .cta{background:#e2231a;color:#fff}
+.slide.t-esmeralda .sbg{background:radial-gradient(85% 120% at 78% 45%,#0f8a6c 0%,#0a4d40 42%,#04201b 80%)}
+.slide.t-esmeralda{--h1:rgba(80,230,180,.45);--h2:rgba(20,140,110,.15);--ac:#7ef0c9}
+.slide.t-esmeralda .cta{background:#fff;color:#04201b}
+.slide.t-gamer .sbg{background:radial-gradient(70% 110% at 75% 50%,#4b0a3a 0%,#22061f 38%,#07060b 75%)}
+.slide.t-gamer .sbg::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(255,0,90,.08) 60%,rgba(0,220,255,.08) 75%,transparent 90%);animation:pan 8s ease-in-out infinite alternate;background-size:200% 100%}
+.slide.t-gamer{--ac:#ff4d8d}
+.slide.t-gamer h2{font-size:clamp(32px,3.8vw,60px);line-height:1.02;background:linear-gradient(90deg,#fff 0%,#fff 40%,#ff4d8d 55%,#36e2ff 70%,#fff 85%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+.slide.on.t-gamer h2{animation:fadeUp .8s var(--ease) .08s both,txtRgb 6s linear infinite}
+@keyframes txtRgb{to{background-position:-250% 0}}
+.slide.t-gamer .cta{background:linear-gradient(90deg,#ff2d75,#a43cff);color:#fff}
+.gstats{display:flex;gap:10px;flex-wrap:wrap}
+.gstats span{display:grid;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 11px;font-size:12px;color:#d9d6ea;min-width:88px}
+.gstats b{font-size:16px;color:#fff;line-height:1.1}
+.slide .im.gm{position:relative;z-index:1;height:100%;display:grid;place-items:center;padding:18px}
+.im.gm .gmain{position:relative;z-index:2;width:min(100%,560px);height:auto;max-height:380px;object-fit:contain;filter:drop-shadow(0 30px 40px rgba(0,0,0,.6))}
+.slide.on .im.gm .gmain{animation:popIn 1s var(--ease) both,flota 5s ease-in-out 1s infinite}
+.im.gm .rgb{position:absolute;z-index:1;left:50%;top:58%;width:min(78%,520px);aspect-ratio:3/1;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(from 0deg,#ff2d75,#ffb02d,#36e2ff,#a43cff,#ff2d75);filter:blur(42px);opacity:.75;animation:girar 6s linear infinite}
+@keyframes girar{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.gcard{position:absolute;z-index:3;display:flex;align-items:center;gap:8px;background:rgba(18,14,28,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:7px 12px 7px 7px;color:#fff;text-align:left;cursor:pointer;box-shadow:0 18px 30px -14px rgba(0,0,0,.7);animation:hc 5s ease-in-out infinite}
+.gcard img{width:54px;height:54px;object-fit:contain;background:#fff;border-radius:9px}
+.gcard span{display:grid;line-height:1.2}.gcard b{font-size:12.5px}.gcard i{font-style:normal;font-size:11px;color:#36e2ff}.gcard em{font-style:normal;font-size:12.5px;font-weight:800}
+.gcard.g0{left:2%;bottom:16%;--r:-3deg}.gcard.g1{right:2%;top:10%;--r:3deg;animation-delay:-2.4s}
+@media(min-width:1400px){.slide{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.im.gm .gmain{max-height:460px;width:min(100%,640px)}}
+@media(max-width:640px){.slide.t-gamer h2{font-size:34px}.gstats span{min-width:0;padding:6px 9px}.gstats b{font-size:15px}.im.gm .gmain{max-height:190px}.gcard{padding:5px 8px 5px 5px}.gcard img{width:38px;height:38px}.gcard.g1{display:none}.gcard.g0{left:0;bottom:6%}}
+.slide.t-gamer .tx{gap:10px}
 </style>
 </head>
 <body>
@@ -902,23 +940,25 @@ function renderHero(){
   const cut=(id,e,h,im,t)=>{const p=L.find(x=>x.id===id);if(!p)return null;const o=specsOf(p);return{tipo:"cut",tema:"oscuro",p,e,h,t:t||(o?[o.cpu,o.ram?o.ram+" RAM":"",o.disco,"pantalla "+(o.tactil?"táctil ":"")+"de "+o.pan].filter(Boolean).join(" · ")+".":""),img:"img/"+im+".webp?v="+IMGV,precio:p.precio}};
   const gamers=L.filter(p=>specsOf(p)&&specsOf(p).gpu&&/RTX|GTX/i.test(specsOf(p).gpu)).sort((a,b)=>b.precio-a.precio).slice(0,3);
   const baratas=[...L].sort((a,b)=>a.precio-b.precio).slice(0,3);
+  const omen=L.find(x=>x.id==="NBHP804");
   const slides=[
-    cut("NBTOS848","Laptop 2 en 1 · Dynabook Portégé X30W","Laptop y tablet en un solo equipo","hero-x30w","Core Ultra 7 · 32 GB RAM · SSD 512 GB. Pantalla táctil de 13,3\" que gira 360°, con lápiz."),
-    gamers.length>=2&&{tipo:"collage",tema:"gamer",ps:gamers,e:"Zona gamer",h:"Laptops gamer con tarjeta RTX",t:"Para jugar, transmitir y editar sin trabas. Procesadores de alto rendimiento y gráficos NVIDIA.",precio:Math.min(...gamers.map(p=>p.precio)),cta:["Ver laptops gamer","gamer","pd"]},
-    cut("NBTOS002","Laptop 2 en 1 · Dynabook Portégé X45W-M","Laptop, tienda o tableta","hero-x45w"),
+    gamers.length>=1&&{tipo:"gamer",tema:"gamer",p:omen||gamers[0],ps:gamers.filter(p=>p!==(omen||gamers[0])).slice(0,2),e:"Zona gamer · NVIDIA GeForce RTX",h:"Juegue al máximo",t:"Tarjeta RTX, procesadores de alto rendimiento y teclado RGB.",img:omen?"img/hero-omen.webp?v="+IMGV:null,precio:Math.min(...gamers.map(p=>p.precio)),cta:["Ver laptops gamer","gamer","pd"],stats:[["RTX","Gráficos NVIDIA"],[gamers.length,"modelos gamer"],["1 año","de garantía"]]},
+    Object.assign(cut("NBTOS848","Laptop 2 en 1 · Dynabook Portégé X30W","Laptop y tablet en un solo equipo","hero-x30w","Core Ultra 7 · 32 GB RAM · SSD 512 GB. Pantalla táctil de 13,3\" que gira 360°, con lápiz.")||{},{tema:"indigo"}),
+    Object.assign(cut("NBTOS002","Laptop 2 en 1 · Dynabook Portégé X45W-M","Laptop, tienda o tableta","hero-x45w")||{},{tema:"oceano"}),
     {tipo:"promo",tema:"promo",e:"Compre con confianza",h:"Pague por SINPE Móvil, sin recargos",t:"Precio final con IVA incluido. Envío a todo el país y 1 año de garantía en todas las laptops.",cta:["Ver todas las laptops","","pa"]},
+    Object.assign(cut("NBLEN811","Lenovo ThinkPad E16","Potencia para todo el día","hero-e16")||{},{tema:"grafito"}),
     baratas.length>=2&&{tipo:"collage",tema:"claro",ps:baratas,e:"Para estudiar y trabajar",h:"Laptops desde "+crc(Math.min(...L.map(p=>p.precio))),t:"Equipos nuevos para clases, oficina y casa, con garantía de 1 año.",precio:null,cta:["Ver las más económicas","","pa"]},
-    cut("NBLEN811","Lenovo ThinkPad E16","Potencia para todo el día","hero-e16"),
-    cut("NBTOS852","Dynabook Tecra A60-M","Pantalla grande para la oficina","hero-a60")
-  ].filter(Boolean);
+    Object.assign(cut("NBTOS852","Dynabook Tecra A60-M","Pantalla grande para la oficina","hero-a60")||{},{tema:"esmeralda"})
+  ].filter(s=>s&&s.tipo);
   const icoP={camion:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17.5" cy="17" r="1.8"/>',escudo:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',cel:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',iva:'<path d="M5 12.5 9.5 17 19 7"/>'};
   const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icoP[k]+'</svg>';
   const btn=s=>s.cta?'<button class="cta" type="button" data-hq="'+esc(s.cta[1])+'" data-hs="'+esc(s.cta[2])+'">'+esc(s.cta[0])+' →</button>':'<button class="cta" type="button" data-open="'+esc(s.p.id)+'">Ver laptop →</button>';
-  const precioH=s=>s.tipo==="cut"?'<span class="price">'+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':s.precio?'<span class="price">Desde '+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':'';
-  const lado=s=>s.tipo==="cut"?'<div class="im cut"><img src="'+esc(s.img)+'" alt="'+esc(s.p.nombre)+'" width="450" height="417"></div>'
+  const precioH=s=>s.tipo==="gamer"?'<span class="price">Desde '+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':s.tipo==="cut"?'<span class="price">'+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':s.precio?'<span class="price">Desde '+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':'';
+  const lado=s=>s.tipo==="gamer"?'<div class="im gm">'+(s.img?'<div class="rgb" aria-hidden="true"></div><img class="gmain" src="'+esc(s.img)+'" alt="'+esc(s.p.nombre)+'" width="520" height="472">':'')+s.ps.map((p,k)=>'<button type="button" class="gcard g'+k+'" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="" width="70" height="70" onerror="this.closest(\'.gcard\').remove()"><span><b>'+esc(p.marca)+' '+esc(p.modelo||"")+'</b><i>'+esc((specsOf(p)||{}).gpu||"")+'</i><em>'+crc(p.precio)+'</em></span></button>').join("")+'</div>'
+    :s.tipo==="cut"?'<div class="im cut"><img src="'+esc(s.img)+'" alt="'+esc(s.p.nombre)+'" width="450" height="417"></div>'
     :s.tipo==="collage"?'<div class="im col">'+s.ps.map((p,k)=>'<button type="button" class="hcard c'+k+'" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="'+esc(p.nombre)+'" width="150" height="150" onerror="this.closest(\'.hcard\').remove()"><b>'+esc(p.marca)+' '+esc(p.modelo||"")+'</b><span>'+crc(p.precio)+'</span></button>').join("")+'</div>'
     :'<div class="im pr">'+[["cel","SINPE Móvil y transferencia"],["iva","IVA incluido"],["camion","Envío a todo el país"],["escudo","1 año de garantía"]].map(([k,t],i)=>'<div class="pchip" style="--d:'+(i*.15)+'s">'+svg(k)+'<span>'+t+'</span></div>').join("")+'</div>';
-  $("#slides").innerHTML='<div class="hfx" aria-hidden="true"><i class="sheen"></i></div>'+slides.map((s,i)=>'<div class="slide t-'+s.tema+' k-'+s.tipo+(i===0?' on':'')+'" aria-hidden="'+(i!==0)+'"><div class="sbg" aria-hidden="true">'+(s.tema==="oscuro"||s.tema==="gamer"?'<i class="parts"></i>':'')+'</div><div class="tx"><span class="eyebrow">'+esc(s.e)+'</span><h2>'+esc(s.h)+'</h2><p>'+esc(s.t)+'</p>'+precioH(s)+btn(s)+'</div>'+lado(s)+'</div>').join("")+
+  $("#slides").innerHTML='<div class="hfx" aria-hidden="true"><i class="sheen"></i></div>'+slides.map((s,i)=>'<div class="slide t-'+s.tema+' k-'+s.tipo+(i===0?' on':'')+'" aria-hidden="'+(i!==0)+'"><div class="sbg" aria-hidden="true">'+(s.tema!=="claro"&&s.tema!=="promo"?'<i class="parts"></i>':'')+'</div><div class="tx"><span class="eyebrow">'+esc(s.e)+'</span><h2>'+esc(s.h)+'</h2><p>'+esc(s.t)+'</p>'+(s.stats?'<div class="gstats">'+s.stats.map(x=>'<span><b>'+esc(String(x[0]))+'</b>'+esc(x[1])+'</span>').join('')+'</div>':'')+precioH(s)+btn(s)+'</div>'+lado(s)+'</div>').join("")+
     '<div class="dots">'+slides.map((s,i)=>'<button type="button" aria-label="Ver banner '+(i+1)+'" class="'+(i===0?'on':'')+'" data-dot="'+i+'"></button>').join("")+'</div>';
   $$("#slides [data-hq]").forEach(b=>b.addEventListener("click",()=>{F.q=b.dataset.hq;$("#q").value=F.q;F.cats.clear();F.brands.clear();F.min=F.max="";F.shown=24;if(b.dataset.hs){F.sort=b.dataset.hs;$("#sort").value=F.sort}syncFilters();syncPrice();renderShop();goShop()}));
   const go=i=>{heroI=i;$("#slides").dataset.tema=(slides[i]||{}).tema||"";$$(".slide").forEach((s,k)=>{s.classList.toggle("on",k===i);s.setAttribute("aria-hidden",k!==i)});$$("[data-dot]").forEach((d,k)=>d.classList.toggle("on",k===i))};
