@@ -16,3 +16,5 @@ cp_g NBDEL1823 5 NBDEL600
 cp_g NBDEL1821 6 NBDEL603 NBDEL802
 $T NBTOS002 $U/{a057fbfb,49ec4081,b89571e8}-image.png
 $T NBTOS643 $U/a00033fb-image.png /home/claude/tec/1.png $U/52e48c20-image.jpg
+$T NBTOS846 /home/claude/a40m/main.jpg $U/ec388690-image.jpg $U/3bb91817-9116271.avif $U/092e10df-image.jpg $U/12a8307b-image.jpg
+cp_g NBTOS846 5 NBTOS641 NBTOS842
