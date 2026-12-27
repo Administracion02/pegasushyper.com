@@ -23,5 +23,6 @@ $T NBLEN601 $U/dd9a2594-image.jpg $U/a9d3c601-image.jpg $U/55ce9506-image.jpg $U
 $T NBLEN602 /home/claude/is3/1.png /home/claude/is3/2.png /home/claude/is3/3.png /home/claude/is3/4.png
 $T NBLEN001 $U/fce6059f-image.webp $U/0bab8c7b-image.webp $U/272bf196-image.webp $U/7ea7e3e6-image.webp --tapar 172,178,199,199@1 --tapar 172,178,199,199@2 --tapar 172,178,199,199@3 --tapar 172,178,199,199@4
 $T NBLEN003 /home/claude/loq2/4.png /home/claude/loq2/1.png /home/claude/loq2/2.png /home/claude/loq2/3.png
+$T NBLEN812 /home/claude/loq4/0.jpg /home/claude/loq4/3.png /home/claude/loq4/2.png /home/claude/loq4/5.png /home/claude/loq4/4.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
