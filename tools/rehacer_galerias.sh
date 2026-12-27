@@ -10,8 +10,8 @@ $T NBDEL1823 $U/be4392d4-*.avif $U/15658f3a-*.avif $U/4b4773ee-*.avif $U/b1211e4
 $T NBDEL1821 $U/21d8ede8-*.avif $U/8c005d44-*.avif $U/90c6408d-*.avif $U/eaa373c1-*.avif $U/988742d2-*.avif $U/e677f78b-*.avif
 $T NBTOS002 $U/{a057fbfb,49ec4081,b89571e8}-image.png
 $T NBTOS643 $U/a00033fb-image.png /home/claude/tec/1.png $U/52e48c20-image.jpg
-$T NBTOS846 /home/claude/a40m/main.jpg $U/ec388690-image.jpg $U/3bb91817-9116271.avif $U/092e10df-image.jpg $U/12a8307b-image.jpg
-$T NBTOS845 $U/aa947746-Tecra_A60-M_06.avif $U/19eb50b5-image.webp $U/a864abc9-image.png /home/claude/a60/front.jpg
+$T NBTOS846 $U/ec388690-image.jpg $U/3bb91817-9116271.avif $U/092e10df-image.jpg $U/12a8307b-image.jpg
+$T NBTOS845 $U/aa947746-Tecra_A60-M_06.avif $U/19eb50b5-image.webp $U/a864abc9-image.png
 $T NBHP731 $U/22165df8-image.jpg $U/7a7d6a22-image.webp
 $T NBHP806 $U/bb156842-image.webp $U/d0279114-image.webp $U/c511dd42-image.webp
 $T NBHP797 $U/6e38dcb4-image.png $U/4b15137c-image.png $U/4e6357d1-image.png $U/53892345-image.png
@@ -19,17 +19,16 @@ $T NBHP807 $U/b76570ad-image.png $U/43759fc3-image.png $U/fbf0edde-image.png $U/
 $T NBHP601 $U/e983284e-image.png $U/074a20b5-image.png $U/633d6a9b-image.png $U/2991f936-image.png $U/be7a3d53-image.png
 $T NBHP500 /home/claude/pb440/1.png /home/claude/pb440/2.png /home/claude/pb440/3.png /home/claude/pb440/4.png /home/claude/pb440/5.png
 $T NBHP884 /home/claude/pb450/1.png /home/claude/pb450/2.png /home/claude/pb450/3.png /home/claude/pb450/4.png /home/claude/pb450/5.png /home/claude/pb450/8.png
-$T NBLEN601 $U/dd9a2594-image.jpg $U/a9d3c601-image.jpg $U/55ce9506-image.jpg $U/603f9b17-image.jpg
+$T NBLEN601 $U/dd9a2594-image.jpg $U/a9d3c601-image.jpg $U/55ce9506-image.jpg
 $T NBLEN602 /home/claude/is3/1.png /home/claude/is3/2.png /home/claude/is3/3.png /home/claude/is3/4.png
-$T NBLEN001 $U/fce6059f-image.webp $U/0bab8c7b-image.webp $U/272bf196-image.webp $U/7ea7e3e6-image.webp --tapar 172,178,199,199@1 --tapar 172,178,199,199@2 --tapar 172,178,199,199@3 --tapar 172,178,199,199@4
+$T NBLEN001 $U/fce6059f-image.webp --tapar 172,178,199,199@1
 $T NBLEN003 /home/claude/loq2/4.png /home/claude/loq2/1.png /home/claude/loq2/2.png /home/claude/loq2/3.png
 $T NBLEN812 /home/claude/loq4/main.png /home/claude/loq4/3.png /home/claude/loq4/2.png /home/claude/loq4/5.png /home/claude/loq4/4.png
 $T NBLEN795 /home/claude/tb14b/1.png /home/claude/tb14b/4.png /home/claude/tb14b/3.png /home/claude/tb14b/5.png
 $T NBLEN604 /home/claude/tb16/1.png /home/claude/tb16/3.png /home/claude/tb16/2.png /home/claude/tb16/4.png
-$T NBLEN092 /home/claude/e16a/2.png /home/claude/e16a/1.png /home/claude/e16a/0.jpg /home/claude/e16a/3.png /home/claude/e16a/4.png
+$T NBLEN092 /home/claude/e16a/2.png /home/claude/e16a/1.png /home/claude/e16a/3.png /home/claude/e16a/4.png
 $T NBLEN698 /home/claude/v15b/1.png /home/claude/v15b/2.png /home/claude/v15b/3.png /home/claude/v15b/4.png
-$T NBLEN808 /home/claude/v14/NBLEN808-0.jpg /home/claude/v14/3.png /home/claude/v14/1.png /home/claude/v14/2.png
-$T NBLEN810 /home/claude/v14/NBLEN810-0.jpg /home/claude/v14/3.png /home/claude/v14/1.png /home/claude/v14/2.png
-$T NBMSI810 /home/claude/msi/2.png /home/claude/msi/0.jpg /home/claude/msi/3.png /home/claude/msi/4.png
+$T NBLEN808 /home/claude/v14/3.png /home/claude/v14/1.png /home/claude/v14/2.png
+$T NBMSI810 /home/claude/msi/2.png /home/claude/msi/3.png /home/claude/msi/4.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png

@@ -6,9 +6,10 @@ GRUPOS = [
     ("NBLEN605", 6, [("NBLEN605", 1), ("NBLEN811", 4)]),
     ("NBDEL1823", 5, [("NBDEL1823", 1), ("NBDEL600", 2)]),
     ("NBDEL1821", 6, [("NBDEL1821", 1), ("NBDEL603", 2), ("NBDEL802", 3)]),
-    ("NBTOS846", 5, [("NBTOS846", 1), ("NBTOS641", 2), ("NBTOS842", 3)]),
-    ("NBTOS845", 4, [("NBTOS845", 1), ("NBTOS852", 4), ("NBTOS001", 2), ("NBTOS000", 3)]),
+    ("NBTOS846", 4, [("NBTOS846", 1), ("NBTOS641", 2), ("NBTOS842", 3)]),
+    ("NBTOS845", 3, [("NBTOS845", 1), ("NBTOS852", 2), ("NBTOS000", 3)]),
     ("NBHP797", 4, [("NBHP797", 1), ("NBHP805", 2)]),
+    ("NBLEN808", 3, [("NBLEN808", 1), ("NBLEN810", 2)]),
     ("NBHP601", 5, [("NBHP601", 1), ("NBHP802", 2)]),
 ]
 ruta = lambda c, k: f"public/img/{c}.jpg" if k == 1 else f"public/img/{c}-{k}.jpg"

@@ -10,7 +10,7 @@ y un toque de contraste/color. El blanco del fondo se mantiene puro.
 import sys, cv2, numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
-LADO, PRODUCTO = 1000, 880
+LADO, PRODUCTO = 1400, 1230
 
 
 def a_blanco(im):
@@ -51,19 +51,27 @@ def mejorar(im, fondo):
         a = cv2.fastNlMeansDenoisingColored(a, None, 4, 4, 7, 21)
     w, h = round(im.width * escala), round(im.height * escala)
     a = cv2.resize(a, (w, h), interpolation=cv2.INTER_CUBIC if escala > 1 else cv2.INTER_AREA)
-    if pequena:  # recuperar detalle local (teclas, bordes) sin quemar colores
-        lab = cv2.cvtColor(a, cv2.COLOR_RGB2LAB)
-        lab[..., 0] = cv2.createCLAHE(1.6, (8, 8)).apply(lab[..., 0])
-        a = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
+    # quitar escalones/manchones en superficies lisas (tapas plateadas): suavizar solo donde no hay detalle
+    g = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    grad = cv2.GaussianBlur(np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)), (0, 0), 2)
+    liso = np.clip((14 - grad) / 10, 0, 1)[..., None]
+    suave = cv2.GaussianBlur(a, (0, 0), 5).astype(np.float32)
+    a = (a.astype(np.float32) * (1 - liso) + suave * liso)
+    a = np.clip(a + np.random.default_rng(7).normal(0, 0.8, a.shape) * liso, 0, 255).astype(np.uint8)  # leve tramado: sin bandas
+    # colores profundos: negros más firmes y saturación tipo "vibrance" (los grises/plateados quedan neutros)
+    a = np.clip((a.astype(np.float32) - 6) * (255 / 249), 0, 255).astype(np.uint8)
+    hsv = cv2.cvtColor(a, cv2.COLOR_RGB2HSV).astype(np.float32)
+    sat = hsv[..., 1] / 255
+    hsv[..., 1] = np.clip((sat + 0.35 * sat * (1 - sat)) * 255, 0, 255)
+    a = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB)
     im = Image.fromarray(a)
     if pequena:
-        im = im.filter(ImageFilter.UnsharpMask(radius=0.8, percent=90, threshold=1))
-        im = im.filter(ImageFilter.UnsharpMask(radius=2.5, percent=45, threshold=2))
+        im = im.filter(ImageFilter.UnsharpMask(radius=0.8, percent=90, threshold=3))
+        im = im.filter(ImageFilter.UnsharpMask(radius=2.5, percent=40, threshold=4))
     else:
-        fuerza = 80 if escala > 1.0 else 55
-        im = im.filter(ImageFilter.UnsharpMask(radius=1.6, percent=fuerza, threshold=2))
-    im = ImageEnhance.Contrast(im).enhance(1.04)
-    im = ImageEnhance.Color(im).enhance(1.05)
+        im = im.filter(ImageFilter.UnsharpMask(radius=1.1, percent=85 if escala > 1.0 else 60, threshold=3))
+        im = im.filter(ImageFilter.UnsharpMask(radius=3.0, percent=28, threshold=4))
+    im = ImageEnhance.Contrast(im).enhance(1.07)
     # solo el fondo (no el producto) vuelve a blanco puro
     f = (np.asarray(fondo.resize(im.size, Image.BILINEAR)) > 127).astype(np.uint8)
     f = cv2.erode(f, np.ones((5, 5), np.uint8)).astype(np.float32)
@@ -120,5 +128,5 @@ if __name__ == "__main__":
     codigo, fotos = args[0], args[1:]
     for i, f in enumerate(fotos, 1):
         destino = f"public/img/{codigo}.jpg" if i == 1 else f"public/img/{codigo}-{i}.jpg"
-        procesar(f, tapas.get(i)).save(destino, quality=90, optimize=True, progressive=True)
+        procesar(f, tapas.get(i)).save(destino, quality=92, optimize=True, progressive=True)
         print(destino)
