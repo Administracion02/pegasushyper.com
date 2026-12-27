@@ -1752,6 +1752,7 @@ fetch("/api/catalog").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   Object.keys(cart).forEach(k=>{const p=prodById(k);if(!p||p.agotado)delete cart[k]});
   applyStore();loaded=true;renderAll();refreshCounts();cargarResenas();
   const dl=location.hash.match(/^#producto-(.+)$/);if(dl)openProduct(decodeURIComponent(dl[1]));
+  if(location.hash==="#mi-cuenta"){try{history.replaceState(null,"",location.pathname)}catch(e){}setTimeout(()=>openAccount(),400)}
   if(location.hash==="#cuenta-verificada"||location.hash==="#enlace-vencido"){const okv=location.hash==="#cuenta-verificada";try{history.replaceState(null,"",location.pathname)}catch(e){}
     setTimeout(()=>{if(okv)openAccount("¡Listo! Su correo quedó confirmado. Ya puede comprar.");else{toast("Ese enlace venció o no es válido. Pida uno nuevo desde Mi cuenta.");openAccount()}},400)}
 }).catch(()=>{failed=true;renderShop()});

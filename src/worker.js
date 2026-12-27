@@ -275,10 +275,22 @@ function correoHTML(host, d) {
   if (d.eye) h += '<p style="margin:0 0 8px;' + F + 'font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#5A57C9">' + escH(d.eye) + "</p>";
   if (d.titulo) h += '<h1 style="margin:0 0 16px;' + F + 'font-size:24px;line-height:1.25;font-weight:700;color:#121216">' + escH(d.titulo) + "</h1>";
   (d.parr || []).forEach((t) => (h += p(t)));
+  if (d.pasos != null) {
+    const P = ["Recibido", "Pagado", "Preparando", "En camino", "Entregado"];
+    h += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;table-layout:fixed"><tr>' + P.map((n, i) =>
+      '<td style="padding:0 3px;vertical-align:top"><div style="height:6px;border-radius:3px;background:' + (i <= d.pasos ? (i === d.pasos ? "#6C69D6" : "#121216") : "#E4E4EA") + '"></div><div style="' + F + 'font-size:11px;line-height:1.3;margin-top:7px;color:' + (i <= d.pasos ? "#121216" : "#9A9AA8") + ';font-weight:' + (i === d.pasos ? "700" : "500") + '">' + n + "</div></td>").join("") + "</tr></table>";
+  }
   if (d.codigo) h += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td align="center" style="background:#F1F0FF;border:1px solid #DCDAFB;border-radius:14px;padding:22px 12px">' +
     '<div class="phc" style="font-family:\'SF Mono\',Menlo,Consolas,\'Courier New\',monospace;font-size:36px;font-weight:700;letter-spacing:10px;color:#121216;padding-left:10px">' + escH(d.codigo) + "</div>" +
     (d.codigoNota ? '<div style="' + F + 'font-size:13px;color:#6A6A76;margin-top:8px">' + escH(d.codigoNota) + "</div>" : "") + "</td></tr></table>";
-  if (d.boton) h += '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td class="phb" style="border-radius:12px;background:#121216"><a href="' + escH(d.boton[1]) + '" style="display:inline-block;padding:14px 26px;' + F + 'font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px">' + escH(d.boton[0]) + " &rarr;</a></td></tr></table>";
+  if (d.items && d.items.length) {
+    h += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 6px;border-top:1px solid #E4E4EA">' + d.items.map((x) =>
+      '<tr><td style="padding:11px 0;border-bottom:1px solid #EEEEF3;' + F + 'font-size:14px;color:#121216;line-height:1.4">' + escH(x[0]) + '<span style="color:#6A6A76;font-size:13px"> &times; ' + escH(x[1]) + '</span></td><td align="right" style="padding:11px 0 11px 12px;border-bottom:1px solid #EEEEF3;' + F + 'font-size:14px;color:#121216;white-space:nowrap;vertical-align:top">' + escH(x[2]) + "</td></tr>").join("") +
+      (d.tot || []).map((x) => '<tr><td style="padding:' + (x[2] ? "12px" : "7px") + ' 0 0;' + F + 'font-size:' + (x[2] ? "16px" : "13.5px") + ';color:' + (x[2] ? "#121216" : "#6A6A76") + ';font-weight:' + (x[2] ? "700" : "500") + '">' + escH(x[0]) + '</td><td align="right" style="padding:' + (x[2] ? "12px" : "7px") + ' 0 0 12px;' + F + 'font-size:' + (x[2] ? "18px" : "13.5px") + ';color:#121216;font-weight:' + (x[2] ? "800" : "600") + ';white-space:nowrap">' + escH(x[1]) + "</td></tr>").join("") + "</table>";
+    h += '<div style="height:16px;line-height:16px;font-size:0">&nbsp;</div>';
+  }
+  if (d.pagar) h += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td style="background:#F1F0FF;border:1px solid #DCDAFB;border-radius:14px;padding:16px 18px"><div style="' + F + 'font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#5A57C9;margin-bottom:8px">Cómo pagar</div><div style="' + F + 'font-size:14.5px;line-height:1.6;color:#121216;white-space:pre-line">' + escH(d.pagar) + "</div></td></tr></table>";
+  if (d.boton) h += '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td class="phb" style="border-radius:12px;background:#121216"><a href="' + escH(d.boton[1]) + '" style="display:inline-block;padding:14px 26px;' + F + 'font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px">' + escH(d.boton[0]) + " &rarr;</a></td>" + (d.boton2 ? '<td style="width:10px"></td><td style="border-radius:12px;border:1px solid #D7D7DF"><a href="' + escH(d.boton2[1]) + '" style="display:inline-block;padding:13px 20px;' + F + 'font-size:14.5px;font-weight:600;color:#121216;text-decoration:none;border-radius:12px">' + escH(d.boton2[0]) + "</a></td>" : "") + "</tr></table>";
   if (d.datos && d.datos.length) h += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border-top:1px solid #E4E4EA">' + d.datos.filter((x) => x[1]).map((x) =>
     '<tr><td style="padding:11px 0;border-bottom:1px solid #E4E4EA;' + F + 'font-size:13.5px;color:#6A6A76;width:38%;vertical-align:top">' + escH(x[0]) + '</td><td style="padding:11px 0;border-bottom:1px solid #E4E4EA;' + F + 'font-size:14px;color:#121216;font-weight:600;vertical-align:top">' + escH(x[1]) + "</td></tr>").join("") + "</table>";
   (d.parr2 || []).forEach((t) => (h += p(t, "font-size:13px;color:#6A6A76;overflow-wrap:anywhere;word-break:normal")));
@@ -290,7 +302,7 @@ function correoHTML(host, d) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid #E4E4EA">' +
     '<tr><td style="background:#000000;padding:0;line-height:0"><a href="' + base + '" style="text-decoration:none"><img src="' + base + '/img/correo-cabecera.gif" width="560" alt="PEGASUS HYPER · Tecnología desde 2026" style="display:block;width:100%;max-width:560px;height:auto;border:0;background:#000000;color:#FFFFFF;' + F + 'font-size:18px;letter-spacing:4px;line-height:1.4"></a></td></tr>' +
     '<tr><td class="phf" style="padding:30px 32px 18px">' + h + "</td></tr>" +
-    '<tr><td style="padding:18px 32px 26px;border-top:1px solid #EEEEF3"><p style="margin:0 0 4px;' + F + 'font-size:12.5px;color:#6A6A76"><b style="color:#121216">Pegasus Hyper</b> · Envíos a todo Costa Rica · 1 año de garantía</p>' +
+    '<tr><td style="padding:18px 32px 26px;border-top:1px solid #EEEEF3"><p style="margin:0 0 4px;' + F + 'font-size:12.5px;color:#6A6A76"><b style="color:#121216">Pegasus Hyper</b> · Envíos a todo Costa Rica · 1 año de garantía' + (d.wa ? " · WhatsApp " + escH(d.wa) : "") + "</p>" +
     '<p style="margin:0;' + F + 'font-size:12px;color:#9A9AA8"><a href="' + base + '" style="color:#5A57C9;text-decoration:none">' + base.replace("https://", "") + "</a> · Este correo se envió automáticamente, no hace falta responderlo.</p></td></tr>" +
     "</table></td></tr></table></body></html>";
 }
@@ -305,6 +317,62 @@ async function enviarCorreo(env, host, to, asunto, txt, d) {
     raw = [...head, 'Content-Type: multipart/alternative; boundary="' + bd + '"', "", "--" + bd, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(txt), "--" + bd, 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(correoHTML(dom, d)), "--" + bd + "--", ""].join("\r\n");
   } else raw = [...head, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(txt)].join("\r\n");
   try { const { EmailMessage } = await import("cloudflare:email"); await env.CORREO.send(new EmailMessage(from, to, raw)); return true; } catch { return false; }
+}
+// ---------- correos del pedido al cliente: uno por cada cambio de estado ----------
+const crcM = (n) => "₡" + Math.round(Number(n) || 0).toLocaleString("es-CR");
+const PASO = { nuevo: 0, pagado: 1, listo: 2, enviado: 3, entregado: 4 };
+async function correoPedido(env, origin, id, p, tipo) {
+  try {
+    const to = String(p.correo || p.clienteUsuario || "").trim();
+    if (!env.CORREO || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
+    const c = await getCfg(env.DB), base = String(origin).replace("://www.", "://"), host = base.replace(/^https?:\/\//, "");
+    const nom = String(p.cliente || "").split(" ")[0], cod = p.codigo || "";
+    const wa = String(c.whatsapp || "").replace(/^506/, "").replace(/(\d{4})(\d{4})/, "$1-$2");
+    const its = (p.items || []).map((x) => [x.nombre, x.cantidad, crcM(x.cantidad * x.precio)]);
+    const sub = (p.items || []).reduce((a, x) => a + x.cantidad * x.precio, 0), envC = num(p.envioCosto), tot = sub + envC;
+    const tots = [["Subtotal", crcM(sub)], ["Envío" + (p.envio ? " (" + p.envio + ")" : ""), envC ? crcM(envC) : "Gratis"], ["Total con IVA", crcM(tot), 1]];
+    const pdf = await linkPDF(env, base, id), cuenta = base + "/#mi-cuenta";
+    const T = {
+      recibido: { asunto: "Recibimos su pedido " + cod, ic: "recibo", titulo: "¡Recibimos su pedido!", pre: "Pedido " + cod + " por " + crcM(tot) + ". Le explicamos cómo pagar.",
+        parr: ["Hola " + nom + ", gracias por comprar en Pegasus Hyper. Ya apartamos los productos de su pedido."], items: 1, pagar: c.datosPago || "", boton: ["Subir comprobante de pago", cuenta], boton2: ["Ver desglose (PDF)", pdf],
+        parr2: ["Cuando pague, suba el comprobante en Mi cuenta. Lo revisamos y le confirmamos por correo."] },
+      verificando: { asunto: "Estamos verificando su pago · " + cod, ic: "recibo", titulo: "Estamos verificando su pago", pre: "Recibimos su comprobante. Le avisamos apenas lo confirmemos.",
+        parr: ["Hola " + nom + ", recibimos el comprobante de pago de su pedido " + cod + ".", "Lo estamos revisando y le avisamos por correo apenas lo confirmemos, normalmente el mismo día."], boton: ["Ver mi pedido", cuenta] },
+      pagado: { asunto: "¡Pago confirmado! Su compra está hecha · " + cod, ic: "sobre", titulo: "¡Pago confirmado, gracias por su compra!", pre: "Confirmamos el pago del pedido " + cod + ". Ya lo estamos preparando.",
+        parr: ["Hola " + nom + ", confirmamos el pago de su pedido " + cod + ". ¡Su compra está hecha!", "Ya estamos preparando su pedido y le avisaremos cuando vaya en camino."], items: 1, boton: ["Ver mi pedido", cuenta], boton2: ["Ver desglose (PDF)", pdf] },
+      rechazado: { asunto: "No pudimos confirmar su pago · " + cod, ic: "recibo", titulo: "No pudimos confirmar su pago", pre: "Revise el comprobante del pedido " + cod + ".",
+        parr: ["Hola " + nom + ", revisamos el comprobante de su pedido " + cod + " pero no pudimos confirmar el pago."], nota: (p.comprobante && p.comprobante.nota) || "Revise los datos y suba el comprobante de nuevo.", pagar: c.datosPago || "", boton: ["Subir otro comprobante", cuenta] },
+      listo: { asunto: "Su pedido está listo para salir · " + cod, ic: "recibo", titulo: "Su pedido está listo", pre: "Empacamos su pedido " + cod + " y pronto sale.",
+        parr: ["Hola " + nom + ", ya empacamos su pedido " + cod + ". En cuanto lo entreguemos al servicio de envío le mandamos el número de guía."], boton: ["Ver mi pedido", cuenta] },
+      enviado: { asunto: "¡Su pedido va en camino! · " + cod, ic: "sobre", titulo: "¡Su pedido va en camino!", pre: "Pedido " + cod + " enviado" + (p.guia ? ", guía " + p.guia : "") + ".",
+        parr: ["Hola " + nom + ", su pedido " + cod + " ya salió hacia su dirección."], datos: [["Envío", p.envio || ""], ["Número de guía", p.guia || ""], ["Dirección", [p.direccion, p.distrito, p.canton, p.provincia].filter(Boolean).join(", ")]],
+        parr2: [/correos/i.test(p.envio || "") && p.guia ? "Puede rastrearlo en el sitio de Correos de Costa Rica con el número de guía." : ""].filter(Boolean), boton: ["Ver mi pedido", cuenta] },
+      entregado: { asunto: "¡Gracias por su compra, " + nom + "!", ic: "sobre", titulo: "¡Gracias por su compra!", pre: "Su pedido " + cod + " fue entregado. ¿Nos cuenta qué le pareció?",
+        parr: ["Hola " + nom + ", su pedido " + cod + " fue entregado. Esperamos que lo disfrute mucho.", "¿Nos ayuda con una reseña? Su opinión le sirve a otros clientes para escoger."], boton: ["Dejar una reseña", cuenta],
+        nota: "Todos los productos tienen 1 año de garantía. Si algo falla, escríbanos" + (wa ? " por WhatsApp al " + wa : "") + " y le ayudamos." },
+      cancelado: { asunto: "Su pedido " + cod + " fue cancelado", ic: "recibo", titulo: "Su pedido fue cancelado", pre: "Cancelamos el pedido " + cod + ".",
+        parr: ["Hola " + nom + ", cancelamos su pedido " + cod + (p.autoCancelado ? " porque no recibimos el pago a tiempo y había que liberar los productos." : "."), "Si todavía lo quiere, puede hacer un pedido nuevo en la tienda o escribirnos y con gusto le ayudamos."], boton: ["Ir a la tienda", base] },
+    }[tipo];
+    if (!T) return false;
+    const d = { ...T, eye: "Pedido " + cod, wa, pasos: PASO[p.estado] != null && tipo !== "cancelado" ? PASO[p.estado] : null };
+    if (T.items) { d.items = its; d.tot = tots; }
+    const txt = "Hola " + nom + ",\r\n\r\n" + [d.titulo, ...(d.parr || [])].join("\r\n\r\n") + (T.items ? "\r\n\r\n" + its.map((x) => "• " + x[0] + " × " + x[1] + ": " + x[2]).join("\r\n") + "\r\nTotal con IVA: " + crcM(tot) : "") +
+      (d.datos ? "\r\n\r\n" + d.datos.filter((x) => x[1]).map((x) => x[0] + ": " + x[1]).join("\r\n") : "") + (d.pagar ? "\r\n\r\nCómo pagar:\r\n" + d.pagar : "") + (d.nota ? "\r\n\r\n" + d.nota : "") +
+      "\r\n\r\n" + d.boton[0] + ": " + d.boton[1] + "\r\n\r\nPegasus Hyper · " + host + "\r\n";
+    return await enviarCorreo(env, host, to, T.asunto, txt, d);
+  } catch { return false; }
+}
+// decide qué correo toca cuando cambia un pedido (no repite el mismo correo)
+async function avisarPedido(env, origin, id, antes, despues) {
+  const ya = { ...((antes && antes.correos) || {}), ...((despues && despues.correos) || {}) };
+  let tipo = null;
+  const ca = antes && antes.comprobante, cd = despues.comprobante;
+  if (cd && cd.estado === "rechazado" && !(ca && ca.estado === "rechazado" && ca.revisado === cd.revisado)) tipo = "rechazado";
+  else if (despues.estado !== (antes && antes.estado) && ["pagado", "listo", "enviado", "entregado", "cancelado"].includes(despues.estado) && !ya[despues.estado]) tipo = despues.estado;
+  if (!tipo) return null;
+  const ok = await correoPedido(env, origin, id, despues, tipo);
+  if (ok && tipo !== "rechazado") { ya[tipo] = Date.now(); await putDoc(env.DB, "pedidos", id, { ...despues, correos: ya }); }
+  return ok;
 }
 // dispositivo de confianza: 30 días sin pedir código; deja de valer si cambia la contraseña
 async function dispCookie(env) {
@@ -605,6 +673,7 @@ async function cuenta(req, env, path) {
     const ts = Date.now();
     await putDoc(db, "comprobantes", ped.id, { pedidoId: ped.id, codigo: ped.codigo, clienteId: c.id, ts, tipo: m[1], nombre: s(b.nombre, 120), archivo: a });
     await putDoc(db, "pedidos", ped.id, { ...ped, comprobante: { ts, estado: "pendiente", tipo: m[1] } });
+    await correoPedido(env, new URL(req.url).origin, ped.id, { ...ped, comprobante: { ts, estado: "pendiente" } }, "verificando");
     { const hst = new URL(req.url).hostname;
     await correoAdmin(env, hst, "Comprobante de pago: pedido " + ped.codigo,
       "Hola,\r\n\r\n" + (c.nombre || "Un cliente") + " subió el comprobante de pago del pedido " + ped.codigo + ".\r\n\r\nRevíselo en el panel: Pedidos → " + ped.codigo + " → Ver comprobante.\r\n",
@@ -691,6 +760,13 @@ async function createOrder(req, env) {
   const pid = newId();
   await putDoc(env.DB, "pedidos", pid, pedido);
   const total = lines.reduce((a, l) => a + l.cantidad * l.precio, 0) + pedido.envioCosto;
+  const org = new URL(req.url).origin;
+  if (await correoPedido(env, org, pid, pedido, "recibido")) await putDoc(env.DB, "pedidos", pid, { ...pedido, correos: { recibido: Date.now() } });
+  await correoAdmin(env, new URL(req.url).hostname, "Nuevo pedido " + codigo + " · " + crcM(total),
+    "Hola,\r\n\r\nEntró el pedido " + codigo + " de " + pedido.cliente + " por " + crcM(total) + ".\r\n\r\nRevíselo en el panel: Pedidos.\r\n",
+    { ic: "recibo", eye: "Pedidos", titulo: "Nuevo pedido " + codigo, pre: pedido.cliente + " hizo un pedido por " + crcM(total) + ".", parr: [pedido.cliente + " hizo un pedido en la tienda. Queda pendiente de pago."],
+      items: lines.map((x) => [x.nombre, x.cantidad, crcM(x.cantidad * x.precio)]), tot: [["Envío" + (pedido.envio ? " (" + pedido.envio + ")" : ""), pedido.envioCosto ? crcM(pedido.envioCosto) : "Gratis"], ["Total", crcM(total), 1]],
+      datos: [["Cliente", pedido.cliente], ["Teléfono", pedido.telefono], ["Entrega", [pedido.distrito, pedido.canton, pedido.provincia].filter(Boolean).join(", ")], ["Pago", pedido.pago]], boton: ["Ver en el panel", org.replace("://www.", "://") + "/admin/#pedidos"] });
   return json({ ok: true, codigo, total, pdf: await linkPDF(env, new URL(req.url).origin, pid) });
 }
 
@@ -884,7 +960,14 @@ async function admin(req, env, path) {
     const [, col, id] = m;
     if (col === "clientes" && req.method !== "DELETE") return json({ error: "Use las acciones de clientes" }, 400);
     if (req.method === "POST" && !id) { const nid = newId(); await putDoc(db, col, nid, await req.json()); return json({ ok: true, id: nid }); }
-    if (req.method === "PUT" && id) { const { id: _x, _u, ...data } = await req.json(); await putDoc(db, col, id, data); return json({ ok: true, id }); }
+    if (req.method === "PUT" && id) {
+      const { id: _x, _u, ...data } = await req.json();
+      const antes = col === "pedidos" ? await getDoc(db, col, id) : null;
+      if (antes && antes.correos) data.correos = { ...antes.correos, ...(data.correos || {}) };
+      await putDoc(db, col, id, data);
+      if (col === "pedidos" && antes) await avisarPedido(env, new URL(req.url).origin, id, antes, data);
+      return json({ ok: true, id });
+    }
     if (req.method === "DELETE" && id) { await db.prepare("DELETE FROM docs WHERE col=? AND id=?").bind(col, id).run(); return json({ ok: true }); }
   }
   return json({ error: "Ruta no encontrada" }, 404);
@@ -949,16 +1032,18 @@ async function automatizar(env) {
   if (dias > 0) {
     const limite = crDate(new Date(Date.now() - dias * 864e5));
     const { results } = await db.prepare("SELECT id, data FROM docs WHERE col='pedidos'").all();
-    const st = [];
+    const st = [], canc = [];
     for (const r of results) {
       const p = JSON.parse(r.data);
       if (p.estado === "nuevo" && p.fecha && p.fecha < limite) {
         p.estado = "cancelado"; p.f_cancelado = hoy; p.autoCancelado = true;
         p.notas = ((p.notas ? p.notas + " · " : "") + "Cancelado automáticamente: sin pago en " + dias + " días").slice(0, 400);
         st.push(db.prepare("UPDATE docs SET data=?, updated=? WHERE col='pedidos' AND id=?").bind(JSON.stringify(p), Date.now(), r.id));
+        canc.push([r.id, p]);
       }
     }
     for (let i = 0; i < st.length; i += 40) await db.batch(st.slice(i, i + 40));
+    for (const [cid, cp] of canc.slice(0, 30)) if (await correoPedido(env, "https://pegasushyper.com", cid, cp, "cancelado")) await putDoc(db, "pedidos", cid, { ...cp, correos: { ...(cp.correos || {}), cancelado: Date.now() } });
     if (st.length) log.push(st.length + " pedido(s) sin pagar cancelado(s)");
   }
   // 2. los gastos fijos del mes se anotan solos el primer día que corre en el mes
@@ -1161,12 +1246,13 @@ async function manejar(req, env) {
         }
         if (path === "/api/admin/comprobante-revisar" && req.method === "POST") {
           let b = {}; try { b = await req.json(); } catch {}
-          const p = await getDoc(env.DB, "pedidos", String(b.pedidoId || ""));
+          const pidR = String(b.pedidoId || ""), p0 = await getDoc(env.DB, "pedidos", pidR), p = p0 && { ...p0, id: pidR };
           if (!p || !p.comprobante) return json({ error: "No hay comprobante para revisar." }, 404);
           const ok = !!b.ok, nota = String(b.nota || "").trim().slice(0, 300);
           const upd = { ...p, comprobante: { ...p.comprobante, estado: ok ? "verificado" : "rechazado", nota: ok ? "" : nota || "No pudimos confirmar el pago. Revise los datos y suba el comprobante de nuevo.", revisado: Date.now() } };
           if (ok && p.estado === "nuevo") upd.estado = "pagado";
           await putDoc(env.DB, "pedidos", p.id, upd);
+          { const { id: _i, ...antes } = p; const { id: _j, ...desp } = upd; await avisarPedido(env, new URL(req.url).origin, p.id, antes, desp); const nuevo = await getDoc(env.DB, "pedidos", p.id); if (nuevo) Object.assign(upd, nuevo); }
           return json({ ok: true, pedido: { id: p.id, ...upd } });
         }
         return await admin(req, env, path);
