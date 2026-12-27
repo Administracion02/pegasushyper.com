@@ -20,5 +20,6 @@ $T NBHP601 $U/e983284e-image.png $U/074a20b5-image.png $U/633d6a9b-image.png $U/
 $T NBHP500 /home/claude/pb440/1.png /home/claude/pb440/2.png /home/claude/pb440/3.png /home/claude/pb440/4.png /home/claude/pb440/5.png
 $T NBHP884 /home/claude/pb450/1.png /home/claude/pb450/2.png /home/claude/pb450/3.png /home/claude/pb450/4.png /home/claude/pb450/5.png /home/claude/pb450/8.png
 $T NBLEN601 $U/dd9a2594-image.jpg $U/a9d3c601-image.jpg $U/55ce9506-image.jpg $U/603f9b17-image.jpg
+$T NBLEN602 /home/claude/is3/1.png /home/claude/is3/2.png /home/claude/is3/3.png /home/claude/is3/4.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
