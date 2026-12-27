@@ -628,7 +628,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798410647";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798412445";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -1201,7 +1201,7 @@ function waCliente(p,tipo){
     nuevo:"¡Hola"+(nom?" "+nom:"")+"! Le escribimos de "+tienda+" por su pedido "+p.codigo+" ("+tot+"). Para apartarlo, envíenos el comprobante de pago por aquí. Si tiene alguna duda, con gusto le ayudamos.",
     pagado:"¡Hola"+(nom?" "+nom:"")+"! Recibimos su pago del pedido "+p.codigo+" ✅ Ya lo estamos preparando y le avisamos cuando salga.",
     listo:"¡Hola"+(nom?" "+nom:"")+"! Su pedido "+p.codigo+" ya está listo y sale hoy o mañana por "+(p.envio||"envío")+".",
-    enviado:"¡Hola"+(nom?" "+nom:"")+"! Su pedido "+p.codigo+" va en camino 🚚"+(p.guia?" Número de guía: "+p.guia+".":"")+" Cualquier cosa nos escribe.",
+    enviado:"¡Hola"+(nom?" "+nom:"")+"! 🚚 Su pedido "+p.codigo+" de "+tienda+" ya salió y va en camino.\n\n• Envío: "+(p.envio||"—")+(p.guia?"\n• Número de guía: "+p.guia:"")+"\n• Dirección: "+[p.direccion,p.distrito,p.canton].filter(Boolean).join(", ")+"\n\nLe avisamos también por correo. Cualquier consulta, nos escribe por aquí. ¡Gracias por su compra!",
     entregado:"¡Hola"+(nom?" "+nom:"")+"! Esperamos que disfrute su compra 🙌 Si tiene un minuto, nos ayudaría mucho que nos deje su opinión. ¡Gracias por comprar en "+tienda+"!"
   };
   return T[tipo]?"https://wa.me/"+tel+"?text="+encodeURIComponent(T[tipo]):"";
@@ -2394,6 +2394,24 @@ function listaCompras(incluirNuevos){
   return out;
 }
 
+// el pedido sale: pide el número de guía, lo marca enviado y deja listo el mensaje de WhatsApp para el cliente
+function marcarEnviado(p){
+  openSheet("Pedido "+p.codigo+" sale hoy",'<p class="muted" style="margin:0">Escriba el número de guía si lo tiene. Al marcarlo enviado le llega al cliente el correo de "va en camino" y le dejamos listo el mensaje de WhatsApp.</p>'+
+    '<label class="f" for="me-g">Número de guía (opcional)<input id="me-g" value="'+esc(p.guia||"")+'" autocomplete="off" placeholder="Ej.: CR123456789"></label>',
+    '<button class="btn" type="button" data-close="1">Cancelar</button><button class="btn primary" type="button" id="me-ok">Marcar enviado</button>',
+    ()=>{$("#sheet-root [data-close]").addEventListener("click",closeSheet);$("#me-ok").addEventListener("click",async()=>{const b=$("#me-ok");b.disabled=true;b.textContent="Guardando…";
+      const guia=val("me-g").trim().slice(0,60),q={...p,guia};
+      if(!await setEstado(q,"enviado")){b.disabled=false;b.textContent="Marcar enviado";return}
+      toast("Pedido "+p.codigo+": enviado");avisarWA({...q,estado:"enviado"})})});
+}
+function avisarWA(p){
+  const url=waCliente(p,"enviado");
+  if(!url){openSheet("Avisar al cliente",'<p style="margin:0">El pedido quedó como enviado, pero no tiene un teléfono válido para WhatsApp. Al cliente le llega igual el correo de "va en camino".</p>','<button class="btn primary" type="button" data-close="1">Listo</button>',()=>$("#sheet-root .sheet-f [data-close]").addEventListener("click",closeSheet));return}
+  const msg=decodeURIComponent(url.split("text=")[1]||"");
+  openSheet("Avisar al cliente por WhatsApp",'<p class="muted" style="margin:0">Este es el mensaje para '+esc(p.cliente||"el cliente")+' ('+esc(p.telefono||"")+'). Se abre WhatsApp con el texto listo: solo toque Enviar.</p><div class="calc" style="white-space:pre-line;font-size:14.5px;line-height:1.5">'+esc(msg)+'</div>',
+    '<button class="btn" type="button" data-close="1">Ahora no</button><a class="btn primary" id="me-wa" href="'+esc(url)+'" target="_blank" rel="noopener" style="background:#1DA851;border-color:#1DA851;color:#fff;text-decoration:none">Enviar por WhatsApp</a>',
+    ()=>{$("#sheet-root .sheet-f [data-close]").addEventListener("click",closeSheet);$("#me-wa").addEventListener("click",()=>setTimeout(closeSheet,300))});
+}
 async function setEstado(p,est){
   if(p.estado===est)return true;
   const base={...p};delete base.id;
@@ -2536,7 +2554,7 @@ function formPedido(p,prefill){
     upd();
     $("#o-save").addEventListener("click",async()=>{const d=read();if(!d.items.length){toast("Agregue al menos un producto.");return}if(!d.cliente){toast("Escriba el nombre del cliente.");$("#o-cli").focus();return}
       const prevEst=p.id?p.estado:null;
-      if(p.id&&prevEst!==d.estado){const ok=await setEstado({...p,...d,estado:prevEst},d.estado);if(ok){closeSheet();toast("Pedido actualizado")}return}
+      if(p.id&&prevEst!==d.estado){const ok=await setEstado({...p,...d,estado:prevEst},d.estado);if(ok){closeSheet();toast("Pedido actualizado");if(d.estado==="enviado")avisarWA({...p,...d})}return}
       if(await saveDoc("pedidos",p.id,d)){closeSheet();toast(p.id?"Pedido actualizado":"Pedido "+d.codigo+" registrado")}});
     $("#o-tico").addEventListener("click",()=>copyText(ticoTxt({...p,...read()}),"Datos copiados. Úselos para llenar la factura en Tico Factura."));
     {const od=$("#o-doc");if(od)od.addEventListener("click",()=>documentoVenta({...p,...read(),id:p.id}))}
@@ -2576,7 +2594,7 @@ function bindPedidos(m){
   m.querySelectorAll("[data-pf]").forEach(b=>b.addEventListener("click",()=>{S.pf=b.dataset.pf;S.qp="";render()}));
   const qpi=$("#qp");if(qpi)qpi.addEventListener("input",()=>{S.qp=qpi.value;const pos=qpi.selectionStart;render();const nq=$("#qp");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}});
   m.querySelectorAll("[data-open-ped]").forEach(b=>b.addEventListener("click",()=>formPedido(S.pedidos.find(p=>p.id===b.dataset.openPed))));
-  m.querySelectorAll("[data-adv]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;const p=S.pedidos.find(x=>x.id===b.dataset.adv);if(p&&await setEstado(p,b.dataset.to))toast("Pedido "+p.codigo+": "+EST[b.dataset.to][0].toLowerCase());else b.disabled=false}));
+  m.querySelectorAll("[data-adv]").forEach(b=>b.addEventListener("click",async()=>{const p=S.pedidos.find(x=>x.id===b.dataset.adv);if(p&&b.dataset.to==="enviado"){marcarEnviado(p);return}b.disabled=true;if(p&&await setEstado(p,b.dataset.to))toast("Pedido "+p.codigo+": "+EST[b.dataset.to][0].toLowerCase());else b.disabled=false}));
   m.querySelectorAll("[data-label]").forEach(b=>b.addEventListener("click",()=>{const p=S.pedidos.find(x=>x.id===b.dataset.label);copyText((S.cfg.nombre||"Pegasus Hyper").toUpperCase()+" — Pedido "+p.codigo+"\nPara: "+p.cliente+"\nTel: "+(p.telefono||"")+(lugarTxt(p.codigoPostal)?"\nLugar: "+lugarTxt(p.codigoPostal)+" · CP "+p.codigoPostal:"")+"\nDirección exacta: "+(p.direccion||"")+"\nEnvío: "+(p.envio||"")+"\nContenido:\n"+itemsTxt(p)+(/contra entrega/i.test(p.pago||"")?"\nCOBRAR AL ENTREGAR: "+crc(totalP(p)):""),"Etiqueta copiada")}));
   m.querySelectorAll("[data-copyprov]").forEach(b=>b.addEventListener("click",()=>{const xs=listaCompras(!!S.incNuevos).filter(x=>x.comprar>0&&x.proveedor===b.dataset.copyprov);copyText("Hola, buenas. Quisiera hacer un pedido:\n"+xs.map(x=>"• "+x.comprar+" x "+x.nombre).join("\n")+"\n¿Me confirma disponibilidad y total? Gracias.\n— "+(S.cfg.nombre||"Pegasus Hyper"),"Lista copiada para el proveedor")}));
   const inc=$("#incN");if(inc)inc.addEventListener("change",()=>{S.incNuevos=inc.checked;render()});
