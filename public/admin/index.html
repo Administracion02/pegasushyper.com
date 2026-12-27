@@ -395,6 +395,18 @@ main>*{animation:dUp .5s cubic-bezier(.2,.7,.2,1) both}
 .num{font-family:inherit!important;font-variant-numeric:tabular-nums}
 .dpanel h2{text-transform:none!important;letter-spacing:-.01em!important;font-size:16px!important;font-weight:600!important;font-family:inherit!important}
 .btn.primary{background:#141416;border-color:#141416}
+/* tabla: ganancia según costo */
+.gc{margin-top:16px}.gc-wrap{overflow-x:auto;margin-top:6px}
+.gc-t{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
+.gc-t th,.gc-t td{padding:10px 12px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}
+.gc-t thead th{border-top:0;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.gc-t .num{text-align:right;font-variant-numeric:tabular-nums}
+.gc-t tbody th,.gc-t tfoot th{font-weight:600;text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--ink)}
+.gc-g span.gc-in{display:inline-flex;align-items:center;justify-content:flex-end;gap:10px}
+.gc-bar{display:block;width:90px;height:6px;border-radius:4px;background:var(--line);overflow:hidden}.gc-bar i{display:block;height:100%;border-radius:4px;background:var(--good)}
+.gc-tot th,.gc-tot td{border-top:2px solid var(--line);font-weight:700}
+.gc-bad{color:var(--bad);font-size:12px;font-weight:600}
+.gc-t .pill{min-width:52px;text-align:center}
 </style>
 </head>
 <body>
@@ -589,7 +601,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798402918";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798403196";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -1879,7 +1891,19 @@ function vInicio(){const k=S.month,r=resumenMes(k);
   const al=alertasAgrupadas(k);const LIM=8,ver=S.verTodas?al:al.slice(0,LIM);
   const pend='<div class="panel"><h2>Pendientes</h2>'+(al.length?'<div class="list">'+ver.map(a=>'<div class="item" style="grid-template-columns:auto minmax(0,1fr) auto;align-items:center"><span class="pill '+a.c+'" style="width:10px;height:10px;padding:0;border-radius:50%"></span><span class="t">'+esc(a.t)+'</span><a class="btn small" href="#'+a.go+'">'+a.l+'</a></div>').join("")+'</div>'+(al.length>LIM?'<button class="btn small" data-act="verTodas" style="margin-top:8px">'+(S.verTodas?'Ver menos':'Ver las '+al.length)+'</button>':''):'<p style="margin:0">Todo al día.</p>')+'</div>';
   setTimeout(animarDash,20);
-  return first+header("Hola, "+esc(S.cfg.nombre),monthLabel(k)+" · resumen de su tienda",monthnav+' <button class="btn" data-act="demoMenu">Ver ejemplo</button> <button class="btn primary" data-act="newVenta">+ Venta</button>')+dashHTML(k,r)+'<div class="dgrid dg-b">'+pend.replace('class="panel"','class="panel dpanel"')+topProdHTML(k)+'</div>'}
+  return first+header("Hola, "+esc(S.cfg.nombre),monthLabel(k)+" · resumen de su tienda",monthnav+' <button class="btn" data-act="demoMenu">Ver ejemplo</button> <button class="btn primary" data-act="newVenta">+ Venta</button>')+dashHTML(k,r)+'<div class="dgrid dg-b">'+pend.replace('class="panel"','class="panel dpanel"')+topProdHTML(k)+'</div>'+gananciaCostoHTML()}
+/* ganancia promedio por rango de costo, con los precios actuales del catálogo */
+const RANGOS_COSTO=[[0,10000,"Hasta ₡10 000"],[10000,25000,"₡10 000 – 25 000"],[25000,50000,"₡25 000 – 50 000"],[50000,100000,"₡50 000 – 100 000"],[100000,250000,"₡100 000 – 250 000"],[250000,500000,"₡250 000 – 500 000"],[500000,Infinity,"Más de ₡500 000"]];
+function gananciaCostoHTML(){
+  const P=S.productos.filter(p=>p.visible!==false&&!noApto(p)&&n(p.costo)>0).map(p=>({p,c:calcProducto(p)}));
+  if(!P.length)return "";
+  const filas=RANGOS_COSTO.map(([a,b,l])=>{const L=P.filter(x=>n(x.p.costo)>=a&&n(x.p.costo)<b);if(!L.length)return null;const k=L.length,sum=f=>L.reduce((t,x)=>t+f(x),0);
+    const util=sum(x=>x.c.util)/k,neto=sum(x=>x.c.neto);return{l,k,costo:sum(x=>n(x.p.costo))/k,precio:sum(x=>x.c.precio)/k,util,margen:neto?sum(x=>x.c.util)/neto:0,malos:L.filter(x=>x.c.estado==="bad").length}}).filter(Boolean);
+  const T=(()=>{const k=P.length,sum=f=>P.reduce((t,x)=>t+f(x),0),neto=sum(x=>x.c.neto);return{l:"Todos",k,costo:sum(x=>n(x.p.costo))/k,precio:sum(x=>x.c.precio)/k,util:sum(x=>x.c.util)/k,margen:neto?sum(x=>x.c.util)/neto:0,malos:P.filter(x=>x.c.estado==="bad").length}})();
+  const mx=Math.max(1,...filas.map(f=>f.util)),est=m=>m>=0.10-1e-4?"good":m>=0.07?"warn":"bad";
+  const fila=(f,tot)=>'<tr'+(tot?' class="gc-tot"':'')+'><th scope="row">'+esc(f.l)+'</th><td class="num">'+f.k+(f.malos?' <span class="gc-bad" title="No rentables en este rango">'+f.malos+' ⚠</span>':'')+'</td><td class="num">'+crc(Math.round(f.costo))+'</td><td class="num">'+crc(Math.round(f.precio))+'</td><td class="num gc-g"><span class="gc-in"><b'+(f.util<0?' style="color:var(--bad)"':'')+'>'+crc(Math.round(f.util))+'</b>'+(tot?'':'<span class="gc-bar"><i style="width:'+Math.max(2,f.util/mx*100).toFixed(1)+'%"></i></span>')+'</span></td><td class="num"><span class="pill '+est(f.margen)+'">'+pct(f.margen)+'</span></td></tr>';
+  return '<div class="panel dpanel gc"><div class="dp-h"><h2>Cuánto gana según el costo '+infoBtn("Promedio por producto del catálogo con sus precios actuales. Ganancia = precio sin IVA menos costo, empaque, envío, comisión y publicidad. Los gastos fijos del mes no se incluyen.")+'</h2><span class="muted">por unidad vendida</span></div>'+
+    '<div class="gc-wrap"><table class="gc-t"><thead><tr><th scope="col">Costo del producto</th><th scope="col" class="num">Productos</th><th scope="col" class="num">Costo prom.</th><th scope="col" class="num">Precio prom.</th><th scope="col" class="num">Gana por unidad</th><th scope="col" class="num">Margen</th></tr></thead><tbody>'+filas.map(f=>fila(f)).join("")+'</tbody><tfoot>'+fila(T,true)+'</tfoot></table></div></div>'}
 /* ---------- tablero moderno ---------- */
 function sparkSVG(vals,cls){const W=120,H=34,mx=Math.max(...vals),mn=Math.min(...vals),rg=(mx-mn)||1;const pts=vals.map((v,i)=>[i*(W/(vals.length-1)),H-3-(v-mn)/rg*(H-8)]);const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
   return '<svg class="spark '+cls+'" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><path class="sa" d="'+d+' L'+W+' '+H+' L0 '+H+' Z"/><path class="sl" d="'+d+'" pathLength="1"/></svg>'}
