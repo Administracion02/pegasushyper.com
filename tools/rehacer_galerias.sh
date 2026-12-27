@@ -47,5 +47,6 @@ $T TABLET107 /home/claude/m12/g9.png /home/claude/m12/g1.png /home/claude/m12/g3
 $T SH658301 /home/claude/sh/s11_1.jpg /home/claude/sh/s11_2.jpg
 $T SH652774 /home/claude/sh/dmax_1.jpg
 $T SH638341 /home/claude/sh/studio_1.jpg
+$T SH694712 /home/claude/sh/time_n1.jpg
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
