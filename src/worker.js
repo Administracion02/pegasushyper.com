@@ -725,7 +725,12 @@ export default {
     // www.pegasushyper.com → pegasushyper.com (one address, one login)
     if (url.hostname.startsWith("www.")) { url.hostname = url.hostname.slice(4); return Response.redirect(url.toString(), 301); }
     if (path === "/feed.xml") { await ensureSchema(env.DB); return await feed(env, url); }
-    if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
+    if (!path.startsWith("/api/")) {
+      const r = await env.ASSETS.fetch(req);
+      // las páginas siempre se revisan para que nadie se quede con una versión vieja
+      if ((r.headers.get("content-type") || "").includes("text/html")) { const h = new Headers(r.headers); h.set("cache-control", "no-cache"); return new Response(r.body, { status: r.status, headers: h }); }
+      return r;
+    }
     try {
       await ensureSchema(env.DB);
       if (path === "/api/catalog" && req.method === "GET") return await catalog(env);
