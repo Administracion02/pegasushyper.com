@@ -57,6 +57,13 @@ async function getCfg(db) {
   const c = { ...DEFAULT_CFG, ...(r ? JSON.parse(r.data) : {}) };
   // laptops: tope de publicidad por unidad si la configuración guardada todavía no lo tiene
   if (c.porCat && c.porCat.Laptops && c.porCat.Laptops.pubMax == null) c.porCat = { ...c.porCat, Laptops: { ...c.porCat.Laptops, pubMax: 10000 } };
+  // solo se cobra por SINPE Móvil, transferencia o efectivo: sin comisión de tarjeta en los precios
+  if (c.soloSinComision !== false) {
+    c.comision = 0;
+    const ok = (c.pagos || []).filter((x) => /sinpe|transfer|efectivo|dep[oó]sito/i.test(String(x)));
+    for (const [re, nom] of [[/sinpe/i, "SINPE Móvil"], [/transfer/i, "Transferencia"], [/efectivo/i, "Efectivo contra entrega"]]) if (!ok.some((x) => re.test(String(x)))) ok.push(nom);
+    c.pagos = ok;
+  }
   return c;
 }
 async function listCol(db, col) {

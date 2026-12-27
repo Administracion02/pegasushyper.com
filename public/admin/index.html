@@ -501,7 +501,7 @@ function bindLogin(){
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798349508";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798350069";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -660,7 +660,7 @@ function vPreciosCfg(){
    row("s-publicidad","Reserva para publicidad (%)","Parte de cada venta que guarda para anuncios",(c.publicidad*100).toFixed(1))+
    row("s-pubMax","Tope de publicidad por unidad (₡)","Lo máximo que se aparta para anuncios por cada producto vendido. 0 = sin tope",n(c.pubMax))+
    row("s-fijos","Gastos fijos del negocio (%)","Parte de cada venta para pagar factura electrónica, contador y otros gastos del mes",(n(c.fijos)*100).toFixed(1))+
-   row("s-comision","Comisión de tarjeta o link (%)","Lo que le cobra el banco o la plataforma. SINPE no cobra",(c.comision*100).toFixed(1))+
+   (c.soloSinComision!==false?'<label class="setrow" for="s-comision"><span class="t">Comisión de tarjeta o link (%)</span><span class="m">Desactivada: la tienda solo acepta SINPE Móvil, transferencia o efectivo, que no cobran comisión. Por eso no se suma a los precios.</span><input id="s-comision" value="0" readonly aria-readonly="true" style="opacity:.6"></label>':row("s-comision","Comisión de tarjeta o link (%)","Lo que le cobra el banco o la plataforma. SINPE no cobra",(c.comision*100).toFixed(1)))+
    row("s-envio","Envío que paga usted (₡)","0 si el cliente paga el envío",c.envio)+
    row("s-redondeo","Redondear precios a (₡)","500 convierte ₡12.340 en ₡12.500",c.redondeo)+
    row("s-roas","Retorno mínimo de anuncios (x)","Ventas por cada ₡1 invertido para escalar un anuncio",c.roas)+
