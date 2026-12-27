@@ -295,7 +295,7 @@ function correoHTML(host, d) {
     '<p style="margin:0;' + F + 'font-size:12px;color:#9A9AA8"><a href="' + base + '" style="color:#5A57C9;text-decoration:none">' + base.replace("https://", "") + "</a> · Este correo se envió automáticamente, no hace falta responderlo.</p></td></tr>" +
     "</table></td></tr></table></body></html>";
 }
-const b64 = (t) => btoa(String.fromCharCode(...enc.encode(t))).replace(/.{76}/g, "$&\r\n");
+const b64t = (t) => btoa(String.fromCharCode(...enc.encode(t))).replace(/.{76}/g, "$&\r\n");
 async function enviarCorreo(env, host, to, asunto, txt, d) {
   if (!env.CORREO || !to) return false;
   const dom = String(host || "pegasushyper.com").replace(/^www\./, ""), from = "informes@" + dom;
@@ -303,8 +303,8 @@ async function enviarCorreo(env, host, to, asunto, txt, d) {
   let raw;
   if (d) {
     const bd = "ph-" + crypto.randomUUID();
-    raw = [...head, 'Content-Type: multipart/alternative; boundary="' + bd + '"', "", "--" + bd, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(txt), "--" + bd, 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(correoHTML(dom, d)), "--" + bd + "--", ""].join("\r\n");
-  } else raw = [...head, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(txt)].join("\r\n");
+    raw = [...head, 'Content-Type: multipart/alternative; boundary="' + bd + '"', "", "--" + bd, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(txt), "--" + bd, 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(correoHTML(dom, d)), "--" + bd + "--", ""].join("\r\n");
+  } else raw = [...head, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(txt)].join("\r\n");
   try { const { EmailMessage } = await import("cloudflare:email"); await env.CORREO.send(new EmailMessage(from, to, raw)); return true; } catch { return false; }
 }
 // dispositivo de confianza: 30 días sin pedir código; deja de valer si cambia la contraseña
