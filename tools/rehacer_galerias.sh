@@ -35,5 +35,7 @@ $T TABLET396 /home/claude/s10/p1.png /home/claude/s10/p6.png /home/claude/s10/p3
 $T TABLET800 /home/claude/a11/p3.png /home/claude/a11/p5.png /home/claude/a11/p6.png
 $T TABLET403 /home/claude/tabone/1.png /home/claude/tabone/2.png /home/claude/tabone/5.png /home/claude/tabone/3.png
 $T TABLET000 /home/claude/tcl/1.png /home/claude/tcl/3.png /home/claude/tcl/4.png /home/claude/tcl/2.png
+$T TABLET113 /home/claude/zeno/azul.png
+$T TABLET114 /home/claude/zeno/gris.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
