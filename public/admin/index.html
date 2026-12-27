@@ -407,6 +407,18 @@ main>*{animation:dUp .5s cubic-bezier(.2,.7,.2,1) both}
 .nv b{font-size:14px}.nv small{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nv-r{text-align:right;font-size:13px}.nv-r small{white-space:nowrap}
 .nv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#D8D8E2}.nv-dot.on{background:#16A34A;animation:nvp 1.8s infinite}
 @keyframes nvp{0%{box-shadow:0 0 0 0 rgba(22,163,74,.5)}70%{box-shadow:0 0 0 7px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+.pmenu{position:relative}.pmenu summary{list-style:none;cursor:pointer}.pmenu summary::-webkit-details-marker{display:none}
+.pmenu-l{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(20,20,22,.12);padding:6px;display:grid;min-width:220px}
+.pmenu-l button,.pmenu-l a{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;font-size:13.5px;color:var(--ink)}.pmenu-l button:hover,.pmenu-l a:hover{background:#F4F4F8}
+/* pedidos en lista: una fila por pedido a todo el ancho */
+.plist{display:grid;background:#fff;border:1px solid var(--line);border-radius:14px}.prow:first-child{border-radius:14px 14px 0 0}.prow:last-child{border-radius:0 0 14px 14px}
+.prow{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(200px,1.6fr) minmax(130px,.9fr) minmax(150px,1fr) 100px minmax(200px,auto);gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);font-size:13.5px}
+.prow:first-child{border-top:0}.prow:hover{background:#FAFAFD}
+.prow b{font-size:14px}.prow small{display:block;color:var(--muted);font-size:12.5px}
+.pr-it{line-height:1.4;color:var(--ink)}.pr-est{display:flex;flex-wrap:wrap;gap:4px}.pr-tot{font-weight:700;text-align:right;font-size:14.5px}
+.pr-act{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+@media(max-width:1100px){.prow{grid-template-columns:1fr 1fr;gap:8px 14px}.pr-tot{text-align:left}.pr-act{grid-column:1/-1;justify-content:flex-start}}
+@media(max-width:600px){.prow{grid-template-columns:1fr}}
 /* tabla: ganancia según costo */
 .gc{margin-top:16px}.gc-wrap{overflow-x:auto;margin-top:6px}
 .gc-t{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
@@ -615,7 +627,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798405075";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798405290";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -2428,14 +2440,27 @@ function resumenPedido(p){
   docAbrir("Pedido "+(p.codigo||""),html);
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-resped]");if(b)resumenPedido(S.pedidos.find(p=>p.id===b.dataset.resped))});
-function pedidoCard(p,actions){
-  const e=EST[p.estado]||EST.nuevo;
-  return '<div class="prod" style="cursor:default"><div class="top"><div><div class="name">'+esc(p.cliente||"Cliente sin nombre")+'</div><div class="cat num">'+esc(p.codigo||"")+' · '+fmtDate(p.fecha)+(p.clienteId?' · <span style="color:var(--iris)">con cuenta</span>':'')+'</div></div><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+(fePill(p)?'<div>'+fePill(p).trim()+'</div>':'')+
-   (p.comprobante?'<div><span class="pill '+({pendiente:"warn",verificado:"good",rechazado:"bad"}[p.comprobante.estado]||"neutral")+'">'+({pendiente:"Comprobante por revisar",verificado:"Pago verificado",rechazado:"Comprobante rechazado"}[p.comprobante.estado]||"Comprobante")+'</span></div>':'')+
-   '<div class="m" style="white-space:pre-line;font-size:13.5px">'+esc(itemsTxt(p))+'</div>'+
-   '<div class="foot"><span>'+esc(p.envio||"Sin envío")+' · '+esc(p.pago||"")+'</span><span class="num" style="color:var(--ink);font-weight:600">'+crc(totalP(p))+'</span></div>'+
-   '<div class="toolbar">'+(p.comprobante?'<button class="btn small'+(p.comprobante.estado==="pendiente"?' primary':'')+'" data-comp="'+esc(p.id)+'">'+(p.comprobante.estado==="pendiente"?'Revisar comprobante':'Ver comprobante')+'</button>':'')+actions+(waCliente(p,p.estado)?'<a class="btn small" href="'+esc(waCliente(p,p.estado))+'" target="_blank" rel="noopener">'+WA_LBL[p.estado]+'</a>':'')+'</div></div>';
+function pedidoCard(p,actions,extra){
+  const e=EST[p.estado]||EST.nuevo,cp=p.comprobante;
+  const cpP=cp?'<span class="pill '+({pendiente:"warn",verificado:"good",rechazado:"bad"}[cp.estado]||"neutral")+'">'+({pendiente:"Comprobante por revisar",verificado:"Pago verificado",rechazado:"Comprobante rechazado"}[cp.estado]||"Comprobante")+'</span>':'';
+  return '<div class="prow">'+
+   '<div class="pr-cli"><b>'+esc(p.cliente||"Cliente sin nombre")+'</b><small class="num">'+esc(p.codigo||"")+' · '+fmtDate(p.fecha)+(p.clienteId?' · <span style="color:var(--iris)">con cuenta</span>':'')+'</small></div>'+
+   '<div class="pr-it">'+esc(itemsTxt(p)).replace(/\n/g,"<br>")+'</div>'+
+   '<div class="pr-env"><span>'+esc(p.envio||"Sin envío")+'</span><small>'+esc(p.pago||"")+'</small></div>'+
+   '<div class="pr-est"><span class="pill '+e[1]+'">'+e[0]+'</span>'+cpP+(fePill(p)?fePill(p).trim():'')+'</div>'+
+   '<div class="pr-tot num">'+crc(totalP(p))+'</div>'+
+   '<div class="pr-act">'+(cp&&cp.estado==="pendiente"?'<button class="btn small primary" data-comp="'+esc(p.id)+'">Revisar comprobante</button>':actions)+
+     '<details class="pmenu"><summary class="btn small" aria-label="Más acciones">Más ▾</summary><div class="pmenu-l">'+
+       (cp&&cp.estado==="pendiente"?actions.replace(/btn small primary/g,"").replace(/class=""/g,""):'')+(cp&&cp.estado!=="pendiente"?'<button type="button" data-comp="'+esc(p.id)+'">Ver comprobante</button>':'')+
+       '<button type="button" data-resped="'+esc(p.id)+'">Resumen para imprimir</button><button type="button" data-wapdf="'+esc(p.id)+'">Enviar PDF por WhatsApp</button>'+(waCliente(p,p.estado)?'<a href="'+esc(waCliente(p,p.estado))+'" target="_blank" rel="noopener">'+WA_LBL[p.estado]+'</a>':'')+(extra||'')+'<button type="button" data-open-ped="'+esc(p.id)+'">Editar pedido</button></div></details></div></div>';
 }
+document.addEventListener("click",e=>{document.querySelectorAll("details.pmenu[open]").forEach(d=>{if(!d.contains(e.target)||e.target.closest(".pmenu-l"))d.open=false})});
+// manda al cliente el enlace al PDF del pedido por WhatsApp
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-wapdf]");if(!b)return;const p=S.pedidos.find(x=>x.id===b.dataset.wapdf);if(!p)return;
+  let tel=String(p.telefono||"").replace(/[^\d]/g,"");if(tel.length===8)tel="506"+tel;if(tel.length<10){toast("Este pedido no tiene un teléfono válido.");return}
+  const w=window.open("","_blank");try{const r=await api("/api/admin/pedido-pdf/"+encodeURIComponent(p.id)+"?link=1");const nom=(p.cliente||"").split(" ")[0];
+    const msg="¡Hola"+(nom?" "+nom:"")+"! Le compartimos el desglose de su pedido "+p.codigo+" de "+(S.cfg.nombre||"Pegasus Hyper")+" ("+crc(totalP(p))+"):\n"+r.url;
+    const u="https://wa.me/"+tel+"?text="+encodeURIComponent(msg);if(w)w.location.href=u;else location.href=u}catch(err){if(w)w.close();if(err.code!=="auth")toast("No se pudo crear el enlace del PDF.")}});
 
 function vPedidos(){
   const sub=["lista","comprar","enviar","config"].includes(S.pv)?S.pv:"lista";
@@ -2451,7 +2476,7 @@ function vPedidos(){
     const ps=S.pedidos.filter(p=>qp?hasP(p):(f==="activos"?ACTIVOS.includes(p.estado):p.estado===f)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||String(b.codigo).localeCompare(String(a.codigo)));
     const NEXT={nuevo:["pagado","Marcar pagado"],pagado:["listo","Ya lo tengo · listo"],listo:["enviado","Marcar enviado"],enviado:["entregado","Marcar entregado"]};
     const sb='<div class="toolbar"><input class="search" id="qp" type="search" placeholder="Buscar por número, cliente, teléfono o producto" value="'+esc(S.qp||"")+'" aria-label="Buscar pedido">'+(qp?'<span class="muted" style="font-size:13.5px">'+ps.length+' resultado'+(ps.length===1?'':'s')+' en todos los estados</span>':'')+'</div>';
-    body=sb+fc+(ps.length?'<div class="pgrid">'+ps.map(p=>pedidoCard(p,(NEXT[p.estado]?'<button class="btn small primary" data-adv="'+esc(p.id)+'" data-to="'+NEXT[p.estado][0]+'">'+NEXT[p.estado][1]+'</button>':'')+'<button class="btn small" data-resped="'+esc(p.id)+'">Resumen / PDF</button><button class="btn small" data-open-ped="'+esc(p.id)+'">Editar</button>')).join("")+'</div>'
+    body=sb+fc+(ps.length?'<div class="plist">'+ps.map(p=>pedidoCard(p,(NEXT[p.estado]?'<button class="btn small primary" data-adv="'+esc(p.id)+'" data-to="'+NEXT[p.estado][0]+'">'+NEXT[p.estado][1]+'</button>':''))).join("")+'</div>'
       :'<div class="panel empty"><b>'+(qp?'Ningún pedido coincide con la búsqueda':'No hay pedidos aquí')+'</b><span>Cuando un cliente le mande un pedido desde el catálogo, péguelo con "Pegar pedido de WhatsApp" y queda registrado.</span></div>');
   }else if(sub==="comprar"){
     const inc=!!S.incNuevos, L=listaCompras(inc), buy=L.filter(x=>x.comprar>0);
@@ -2464,7 +2489,7 @@ function vPedidos(){
     body=head+tog+(buy.length?gr+done:'<div class="panel empty"><b>No tiene que comprar nada</b><span>'+(S.pedidos.some(p=>p.estado==="pagado")?'Los pedidos pagados se cubren con su stock. Márquelos como listos en Pedidos.':'Cuando entren pedidos pagados, aquí verá qué comprarle a cada proveedor.')+'</span></div>');
   }else{
     const listos=S.pedidos.filter(p=>p.estado==="listo"),env=S.pedidos.filter(p=>p.estado==="enviado");
-    const sec=(t,ps,btn)=>'<h2 style="margin:6px 0 0">'+t+' ('+ps.length+')</h2>'+(ps.length?'<div class="pgrid">'+ps.map(p=>pedidoCard(p,'<button class="btn small" data-label="'+esc(p.id)+'">Copiar etiqueta</button>'+btn(p))).join("")+'</div>':'<p class="muted" style="margin:0">Nada por ahora.</p>');
+    const sec=(t,ps,btn)=>'<h2 style="margin:6px 0 0">'+t+' ('+ps.length+')</h2>'+(ps.length?'<div class="plist">'+ps.map(p=>pedidoCard(p,btn(p),'<button type="button" data-label="'+esc(p.id)+'">Copiar etiqueta</button>')).join("")+'</div>':'<p class="muted" style="margin:0">Nada por ahora.</p>');
     body=sec("Por despachar",listos,p=>'<button class="btn small primary" data-adv="'+esc(p.id)+'" data-to="enviado">Marcar enviado</button>')+sec("En camino",env,p=>'<button class="btn small primary" data-adv="'+esc(p.id)+'" data-to="entregado">Marcar entregado</button>');
   }
   if(sub==="config")body=vEnviosCfg();

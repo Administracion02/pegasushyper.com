@@ -320,6 +320,7 @@ footer button.fl2:hover,footer a:hover{color:#fff}
 .rform{display:grid;gap:8px}.rform textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;resize:vertical;background:#fff}
 .rpick{display:flex;gap:2px}.rpick button{border:0;background:none;padding:2px;cursor:pointer;font-size:24px;line-height:1;color:#E2E2EA}.rpick button.on{color:#F59E0B}
 .acc-verif{display:grid;gap:4px;padding:12px;border-radius:10px;background:#FFF8EB;border:1px solid #F5D9A8;font-size:13.5px}.acc-verif span{color:#6B6B7B;font-size:13px}.acc-verif .lnk2{justify-self:start}
+.acc-pdf{justify-self:start;font-size:13px;text-decoration:none}
 .acc-mail{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.acc-mail span{display:block;font-size:12px;color:var(--muted)}.acc-mail b{font-size:14px;word-break:break-all}
 .acc-mf{padding:12px;border:1px solid var(--line);border-radius:10px;background:#F6F7FB}
 .acc-hi{display:flex;align-items:center;gap:12px}.acc-hi b{display:block;font-size:17px}.acc-hi span{font-size:13px;color:var(--muted)}
@@ -1448,12 +1449,15 @@ function openCart(){
   const bf=(id,key,re)=>{const el=document.getElementById(id);if(!el)return;el.addEventListener(re?"change":"input",()=>{form[key]=el.value;persist();if(re)openCart();else updSend()})};
   bf("c-nombre","nombre");bf("c-tel","telefono");bf("c-correo","correo");bf("c-ced","cedula");bf("c-dir","direccion");bindLugar("c",cp=>{form.cp=cp;persist();updSend()});bf("c-notas","notas");bf("c-env","envio",1);bf("c-pago","pago",1);
   const s=$("#send");if(s)s.addEventListener("click",async ev=>{ev.preventDefault();if(s.getAttribute("aria-disabled")==="true"||s.dataset.busy)return;s.dataset.busy="1";s.lastChild.textContent="Enviando pedido…";
-    const href="https://wa.me/"+STORE.whatsapp+"?text="+encodeURIComponent(message());
+    let href="https://wa.me/"+STORE.whatsapp+"?text="+encodeURIComponent(message());const cod=orderCode(),tot=subtotal()+envioSel().c;
     try{const r=await fetch("/api/orders",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({codigo:orderCode(),items:Object.entries(cart).map(([id,cantidad])=>({id,cantidad})),cliente:form.nombre,telefono:form.telefono,correo:form.correo||(CUST?CUST.usuario:""),cedula:form.cedula,direccion:form.direccion,codigoPostal:form.cp,envio:form.envio,pago:form.pago,notas:form.notas})});
       // la sesión venció: hay que volver a ingresar antes de comprar
       if(r.status===401){setCust(null);delete s.dataset.busy;closeCart();volverCarrito=true;toast("Ingrese a su cuenta para enviar el pedido.");openAuth("in");return}
       if(r.status===403){const d=await r.json().catch(()=>({}));delete s.dataset.busy;s.lastChild.textContent="Enviar pedido por WhatsApp";closeCart();volverCarrito=true;openAccount(d.error||"Confirme su correo para comprar.");return}
       if(!r.ok){const d=await r.json().catch(()=>({}));delete s.dataset.busy;s.lastChild.textContent="Enviar pedido por WhatsApp";toast(d.error||"No se pudo enviar el pedido. Intente de nuevo.");return}
+      // el desglose completo va en un PDF; por WhatsApp solo va un mensaje corto con el enlace
+      const d=await r.json().catch(()=>({}));
+      if(d.pdf)href="https://wa.me/"+STORE.whatsapp+"?text="+encodeURIComponent("🛒 Pedido "+(d.codigo||cod)+" — "+STORE.nombre+"\nNombre: "+form.nombre+"\nTotal: "+crc(d.total||tot)+"\n\n📄 Desglose del pedido (PDF):\n"+d.pdf);
     }catch(e){delete s.dataset.busy;s.lastChild.textContent="Enviar pedido por WhatsApp";toast("Sin conexión. Revise su internet e intente de nuevo.");return}
     trk("pedido",{p:Object.keys(cart).join(","),m:subtotal()+envioSel().c,q:orderCode()});
     cart={};code=null;persist();closeCart();refreshCounts();rerenderCards();toast("¡Gracias! Recibimos su pedido"+(CUST?". Puede seguirlo en Mi cuenta.":"."));location.href=href});
@@ -1535,7 +1539,7 @@ function ordHTML(p){
     return '<div class="acc-res"><div class="row"><span>'+(r?'Su reseña de <b>'+esc(i.nombre)+'</b>':'¿Qué le pareció <b>'+esc(i.nombre)+'</b>?')+'</span>'+(r?estrellas(r.estrellas):'')+'</div>'+(r?'<span class="acc-msg">'+(r.estado==="publicada"?"Publicada en la tienda. ¡Gracias!":r.estado==="oculta"?"No se publicó.":"En revisión: la publicamos pronto.")+'</span>':'')+
       '<form class="rform" data-rp="'+esc(i.productoId)+'"'+(r?' hidden':'')+'><div class="rpick" role="radiogroup" aria-label="Estrellas">'+[1,2,3,4,5].map(k=>'<button type="button" data-st="'+k+'" aria-label="'+k+' estrella'+(k>1?'s':'')+'" class="'+(r&&r.estrellas>=k?'on':'')+'">★</button>').join("")+'</div><textarea rows="2" maxlength="600" placeholder="Cuéntenos su experiencia (opcional)">'+esc(r?r.texto:"")+'</textarea><button class="btnp" type="submit">Publicar reseña</button><span class="acc-msg"></span></form>'+(r?'<button type="button" class="lnk2" data-redit style="justify-self:start">Editar mi reseña</button>':'')+'</div>'}).join("")}
   const env=p.estado==="enviado"&&p.guia?'<div class="hint" style="text-align:left">Número de guía: <b>'+esc(p.guia)+'</b></div>':"";
-  return '<div class="ord"><div class="top"><span>Pedido '+esc(p.codigo)+'</span><b class="num">'+crc(tot)+'</b></div><div class="hint" style="text-align:left">'+esc(p.fecha||"")+' · '+p.items.map(i=>esc(i.cantidad+" × "+i.nombre)).join(", ")+'</div>'+paso+pago+env+res+'</div>';
+  return '<div class="ord"><div class="top"><span>Pedido '+esc(p.codigo)+'</span><b class="num">'+crc(tot)+'</b></div>'+(p.pdf?'<a class="lnk2 acc-pdf" href="'+esc(p.pdf)+'" target="_blank" rel="noopener">📄 Ver desglose en PDF</a>':'')+'<div class="hint" style="text-align:left">'+esc(p.fecha||"")+' · '+p.items.map(i=>esc(i.cantidad+" × "+i.nombre)).join(", ")+'</div>'+paso+pago+env+res+'</div>';
 }
 // las fotos se achican en el teléfono antes de subirlas, para que suban rápido
 async function archivoComprobante(f){

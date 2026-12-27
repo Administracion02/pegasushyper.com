@@ -6,6 +6,7 @@
 import { informePDF, enviarInforme, informeMensual } from "./informe.js";
 import { CR } from "./cr.js";
 import { equipo, adminEquipo, loginEmpleado } from "./equipo.js";
+import { pedidoPDF } from "./pedidopdf.js";
 // código postal → { provincia, canton, distrito }
 const LUGAR = {};
 for (const [prov, cants] of CR) for (const [cant, dists] of cants) for (const [cp, dist] of dists) LUGAR[cp] = { provincia: prov, canton: cant, distrito: dist };
@@ -411,6 +412,13 @@ async function correoVerif(env, url, id, c) {
   return enviarCorreo(env, url.hostname, c.usuario, "Confirme su cuenta en Pegasus Hyper",
     "Hola " + String(c.nombre || "").split(" ")[0] + ",\r\n\r\nGracias por crear su cuenta en Pegasus Hyper.\r\n\r\nPara confirmar que este es su correo, abra este enlace:\r\n\r\n" + link + "\r\n\r\nEl enlace vence en 7 días. Si usted no creó esta cuenta, ignore este mensaje.\r\n\r\nPegasus Hyper · pegasushyper.com\r\n");
 }
+// enlace firmado al PDF del desglose de un pedido (se manda por WhatsApp y está en la cuenta del cliente)
+async function linkPDF(env, origin, id) { return origin.replace("://www.", "://") + "/api/pedido.pdf?i=" + encodeURIComponent(id) + "&s=" + (await hmac(env.ADMIN_PASSWORD, "pdf:" + id)).slice(0, 32); }
+async function respPDF(env, p, inline) {
+  const cfg = await getCfg(env.DB), cli = p.clienteId ? await getDoc(env.DB, "clientes", p.clienteId) : null;
+  const bytes = await pedidoPDF(p, cfg, cli || {});
+  return new Response(bytes, { headers: { "content-type": "application/pdf", "content-disposition": (inline ? "inline" : "attachment") + '; filename="Pedido-' + String(p.codigo || "").replace(/[^\w-]/g, "") + '.pdf"', "cache-control": "private, no-store", "x-robots-tag": "noindex" } });
+}
 // cédula de Costa Rica: física 9 dígitos, jurídica 10, DIMEX 11 o 12
 const cedNorm = (v) => String(v ?? "").replace(/\D/g, "").slice(0, 12);
 const cedOk = (v) => [9, 10, 11, 12].includes(cedNorm(v).length);
@@ -466,8 +474,9 @@ async function cuenta(req, env, path) {
   const c = await currentCustomer(req, env);
   if (!c) return json({ error: "Inicie sesión" }, 401);
   if (path === "/api/cuenta" && req.method === "GET") {
-    const pedidos = (await listCol(db, "pedidos")).filter((p) => p.clienteId === c.id)
-      .map((p) => ({ codigo: p.codigo, fecha: p.fecha, estado: p.estado, items: (p.items || []).map((i) => ({ productoId: i.productoId || "", nombre: i.nombre, cantidad: i.cantidad, precio: i.precio })), envio: p.envio, envioCosto: p.envioCosto, pago: p.pago || "", guia: p.guia || "", comprobante: p.comprobante ? { ts: p.comprobante.ts, estado: p.comprobante.estado, nota: p.comprobante.nota || "" } : null }))
+    const origin = new URL(req.url).origin;
+    const pedidos = (await Promise.all((await listCol(db, "pedidos")).filter((p) => p.clienteId === c.id).map(async (p) => ({ ...p, _pdf: await linkPDF(env, origin, p.id) }))))
+      .map((p) => ({ pdf: p._pdf, codigo: p.codigo, fecha: p.fecha, estado: p.estado, items: (p.items || []).map((i) => ({ productoId: i.productoId || "", nombre: i.nombre, cantidad: i.cantidad, precio: i.precio })), envio: p.envio, envioCosto: p.envioCosto, pago: p.pago || "", guia: p.guia || "", comprobante: p.comprobante ? { ts: p.comprobante.ts, estado: p.comprobante.estado, nota: p.comprobante.nota || "" } : null }))
       .sort((a, b) => String(b.fecha + b.codigo).localeCompare(String(a.fecha + a.codigo)));
     const resenas = (await listCol(db, "resenas")).filter((r) => r.clienteId === c.id).map((r) => ({ productoId: r.productoId, estrellas: r.estrellas, texto: r.texto, estado: r.estado }));
     return json({ cliente: publicCustomer(c), pedidos, resenas });
@@ -623,9 +632,10 @@ async function createOrder(req, env) {
     envio: env0.n, envioCosto: costoEnvio(env0, lines.reduce((a, l) => a + l.cantidad * l.kg, 0)), pesoKg: Math.round(lines.reduce((a, l) => a + l.cantidad * l.kg, 0) * 10) / 10, pago, items: lines, origen: "web",
     ...(cli ? { clienteId: cli.id, clienteUsuario: cli.usuario } : {}),
   };
-  await putDoc(env.DB, "pedidos", newId(), pedido);
+  const pid = newId();
+  await putDoc(env.DB, "pedidos", pid, pedido);
   const total = lines.reduce((a, l) => a + l.cantidad * l.precio, 0) + pedido.envioCosto;
-  return json({ ok: true, codigo, total });
+  return json({ ok: true, codigo, total, pdf: await linkPDF(env, new URL(req.url).origin, pid) });
 }
 
 async function foto(env, id) {
@@ -1003,6 +1013,14 @@ async function manejar(req, env) {
       if (path === "/api/logout") return json({ ok: true }, 200, { "set-cookie": cookie("", 0) });
       if (path.startsWith("/api/equipo/")) return await equipo(req, env, path, url);
       if (path.startsWith("/api/recuperar") && req.method === "POST") return await recuperar(req, env, path, url);
+      if (path === "/api/pedido.pdf" && req.method === "GET") {
+        await ensureSchema(env.DB);
+        const id = url.searchParams.get("i") || "", sig = url.searchParams.get("s") || "";
+        if (!env.ADMIN_PASSWORD || !id || !safeEqual(sig, (await hmac(env.ADMIN_PASSWORD, "pdf:" + id)).slice(0, 32))) return json({ error: "Enlace no válido" }, 404);
+        const p = await getDoc(env.DB, "pedidos", id);
+        if (!p) return json({ error: "Ese pedido ya no existe" }, 404);
+        return await respPDF(env, { id, ...p }, true);
+      }
       if (path === "/api/cuenta/verificar" && req.method === "GET") {
         await ensureSchema(env.DB);
         const id = url.searchParams.get("i") || "", exp = +url.searchParams.get("e") || 0, sig = url.searchParams.get("s") || "";
@@ -1077,6 +1095,12 @@ async function manejar(req, env) {
           const r = await getDoc(env.DB, "comprobantes", decodeURIComponent(path.slice(23)));
           if (!r) return json({ error: "Este pedido no tiene comprobante." }, 404);
           return json({ ts: r.ts, tipo: r.tipo, nombre: r.nombre, archivo: r.archivo });
+        }
+        if (path.startsWith("/api/admin/pedido-pdf/") && req.method === "GET") {
+          const id = decodeURIComponent(path.slice(22)), p = await getDoc(env.DB, "pedidos", id);
+          if (!p) return json({ error: "No existe ese pedido" }, 404);
+          if (url.searchParams.get("link")) return json({ url: await linkPDF(env, url.origin, id) });
+          return await respPDF(env, { id, ...p }, false);
         }
         if (path === "/api/admin/comprobante-revisar" && req.method === "POST") {
           let b = {}; try { b = await req.json(); } catch {}
