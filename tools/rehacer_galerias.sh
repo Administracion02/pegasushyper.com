@@ -28,5 +28,7 @@ $T NBLEN795 /home/claude/tb14b/1.png /home/claude/tb14b/4.png /home/claude/tb14b
 $T NBLEN604 /home/claude/tb16/1.png /home/claude/tb16/3.png /home/claude/tb16/2.png /home/claude/tb16/4.png
 $T NBLEN092 /home/claude/e16a/2.png /home/claude/e16a/1.png /home/claude/e16a/0.jpg /home/claude/e16a/3.png /home/claude/e16a/4.png
 $T NBLEN698 /home/claude/v15g5/0.jpg /home/claude/v15g5/3.png
+$T NBLEN808 /home/claude/v14/NBLEN808-0.jpg /home/claude/v14/3.png /home/claude/v14/1.png /home/claude/v14/2.png
+$T NBLEN810 /home/claude/v14/NBLEN810-0.jpg /home/claude/v14/3.png /home/claude/v14/1.png /home/claude/v14/2.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
