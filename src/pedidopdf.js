@@ -66,20 +66,21 @@ export async function pedidoPDF(p, cfg, cli) {
   // desglose
   seccion("Desglose");
   const cx = { cant: M + CW * 0.62, pu: M + CW * 0.82, st: W - M };
-  const encabezado = () => { t("PRODUCTO", M, y, 7.5, B, MUTED); tr("CANT.", cx.cant, y, 7.5, B, MUTED); tr("PRECIO UNIT.", cx.pu, y, 7.5, B, MUTED); tr("SUBTOTAL", cx.st, y, 7.5, B, MUTED); y -= 8; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: LINE }); y -= 14; };
+  const encabezado = () => { t("PRODUCTO", M, y, 7.5, B, MUTED); tr("CANT.", cx.cant, y, 7.5, B, MUTED); tr("PRECIO SIN IVA", cx.pu, y, 7.5, B, MUTED); tr("SUBTOTAL SIN IVA", cx.st, y, 7.5, B, MUTED); y -= 8; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: LINE }); y -= 14; };
   encabezado();
-  let sub = 0;
+  // los precios de la tienda ya traen el IVA (13 %): en el desglose se muestran sin IVA y el impuesto se suma al final
+  let sub = 0, subNeto = 0;
   for (const it of p.items || []) {
     const ls = wrap(it.nombre || "", 10, F, CW * 0.52), h = ls.length * 12 + 8;
     if (y - h < 70) { nueva(); encabezado(); }
     ls.forEach((l, j) => t(l, M, y - j * 12, 10));
-    const q = num(it.cantidad), pu = num(it.precio); sub += q * pu;
-    tr(String(q), cx.cant, y, 10); tr(crc(pu), cx.pu, y, 10); tr(crc(q * pu), cx.st, y, 10, B);
+    const q = num(it.cantidad), pu = num(it.precio), neto = Math.round(q * pu / 1.13); sub += q * pu; subNeto += neto;
+    tr(String(q), cx.cant, y, 10); tr(crc(pu / 1.13), cx.pu, y, 10); tr(crc(neto), cx.st, y, 10, B);
     y -= h; page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.5, color: LINE });
   }
-  const envio = num(p.envioCosto), total = sub + envio, iva = total - total / 1.13;
+  const envio = num(p.envioCosto), envNeto = Math.round(envio / 1.13), total = sub + envio, iva = total - subNeto - envNeto;
   const fila = (l, v, bold) => { need(18); t(l, M + CW * 0.45, y, 10, bold ? B : F, bold ? INK : MUTED); tr(v, W - M, y, 10, bold ? B : F); y -= 16; };
-  y -= 4; fila("Productos", crc(sub)); fila("Envío", crc(envio)); fila("IVA incluido (13 %)", crc(iva));
+  y -= 4; fila("Subtotal sin IVA", crc(subNeto)); if (envio) fila("Envío sin IVA", crc(envNeto)); fila("IVA (13 %)", crc(iva)); page.drawLine({ start: { x: M + CW * 0.45, y: y + 11 }, end: { x: W - M, y: y + 11 }, thickness: 0.6, color: LINE });
   need(50); y -= 4;
   page.drawRectangle({ x: M, y: y - 34, width: CW, height: 40, color: NAVY });
   t("TOTAL DEL PEDIDO", M + 16, y - 18, 9, B, rgb(0.73, 0.72, 0.94));

@@ -627,7 +627,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798405290";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798405509";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -2424,15 +2424,17 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-comp]");if
 function resumenPedido(p){
   if(!p)return;const cli=(S.clientes||[]).find(c=>c.id===p.clienteId)||{};
   const lug=[p.distrito||cli.distrito,p.canton||cli.canton,p.provincia||cli.provincia].filter(Boolean).join(", ");
-  const correo=p.correo||p.clienteUsuario||cli.usuario||"",est=EST[p.estado]||EST.nuevo,sub=subtotalP(p),tot=totalP(p),iva=tot-tot/1.13;
+  const correo=p.correo||p.clienteUsuario||cli.usuario||"",est=EST[p.estado]||EST.nuevo,tot=totalP(p);
+  // precios sin IVA en el desglose; el IVA (13 %) se suma al final
+  const subN=(p.items||[]).reduce((a,i)=>a+Math.round(n(i.cantidad)*n(i.precio)/1.13),0),envN=Math.round(n(p.envioCosto)/1.13);
   const cp=p.comprobante?({pendiente:"Por revisar",verificado:"Verificado",rechazado:"Rechazado"}[p.comprobante.estado]||"—"):"No subido";
   const t=(l,v)=>'<div class="tile"><div class="lab">'+l+'</div><b>'+(v?esc(String(v)):'<span class="mut">—</span>')+'</b></div>';
   const html='<div class="hoja">'+banda("Resumen de pedido","Pedido "+(p.codigo||""),fmtDate(p.fecha))+'<div class="cuerpo grid" style="gap:18px">'+
     '<div><h3 class="sec">Pedido</h3><div class="grid g4">'+t("Número de pedido",p.codigo)+t("Fecha",fmtDate(p.fecha))+t("Estado",est[0])+t("Canal",p.canal||"Catálogo")+'</div></div>'+
     '<div><h3 class="sec">Cliente</h3><div class="grid g3">'+t("Nombre completo",p.facturaNombre||p.cliente||cli.nombre)+t("Cédula",p.cedula)+t("Correo",correo)+t("Teléfono",p.telefono||cli.telefono)+'<div class="tile" style="grid-column:span 2"><div class="lab">Dirección de entrega</div><b>'+esc([lug,p.direccion||cli.direccion].filter(Boolean).join(" · ")||"—")+'</b></div></div></div>'+
-    '<div><h3 class="sec">Desglose</h3><table class="t"><thead><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Precio unitario</th><th class="n">Subtotal</th></tr></thead><tbody>'+
-      (p.items||[]).map(i=>'<tr><td>'+esc(i.nombre||"")+'</td><td class="n">'+n(i.cantidad)+'</td><td class="n">'+crc(n(i.precio))+'</td><td class="n">'+crc(n(i.cantidad)*n(i.precio))+'</td></tr>').join("")+
-      '<tr><td colspan="3" class="mut">Productos</td><td class="n">'+crc(sub)+'</td></tr><tr><td colspan="3" class="mut">Envío · '+esc(p.envio||"Sin envío")+'</td><td class="n">'+crc(n(p.envioCosto))+'</td></tr><tr><td colspan="3" class="mut">IVA incluido (13%)</td><td class="n">'+crc(Math.round(iva))+'</td></tr></tbody></table>'+
+    '<div><h3 class="sec">Desglose</h3><table class="t"><thead><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Precio sin IVA</th><th class="n">Subtotal sin IVA</th></tr></thead><tbody>'+
+      (p.items||[]).map(i=>'<tr><td>'+esc(i.nombre||"")+'</td><td class="n">'+n(i.cantidad)+'</td><td class="n">'+crc(Math.round(n(i.precio)/1.13))+'</td><td class="n">'+crc(Math.round(n(i.cantidad)*n(i.precio)/1.13))+'</td></tr>').join("")+
+      '<tr><td colspan="3" class="mut">Subtotal sin IVA</td><td class="n">'+crc(subN)+'</td></tr>'+(n(p.envioCosto)?'<tr><td colspan="3" class="mut">Envío sin IVA · '+esc(p.envio||"")+'</td><td class="n">'+crc(envN)+'</td></tr>':'')+'<tr><td colspan="3" class="mut">IVA (13%)</td><td class="n">'+crc(tot-subN-envN)+'</td></tr></tbody></table>'+
       '<div class="neto"><span class="lab" style="margin:0">Total del pedido</span><span class="v">'+crc(tot)+'</span></div></div>'+
     '<div><h3 class="sec">Pago y entrega</h3><div class="grid g4">'+t("Forma de pago",p.pago)+t("Comprobante",cp)+t("Número de guía",p.guia)+t("Factura",p.factura&&p.factura.estado?({hecha:"Hecha",pendiente:"Pendiente",no:"No requiere"}[p.factura.estado]||p.factura.estado):"")+'</div></div>'+
     (p.notas?'<div><h3 class="sec">Notas</h3><div class="card">'+esc(p.notas)+'</div></div>':'')+
