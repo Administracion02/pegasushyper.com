@@ -503,7 +503,7 @@ function bindLogin(){
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798354652";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798358818";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -617,13 +617,14 @@ function vProductos(){
   const pv=["catalogo","enfoque","precios"].includes(S.pv)?S.pv:"catalogo";const ptabs='<div class="seg" role="tablist">'+[["catalogo","Catálogo"],["enfoque","Qué vender"],["precios","Precios y márgenes"]].map(([k,l])=>'<button type="button" role="tab" data-pv="'+k+'" aria-selected="'+(pv===k)+'">'+l+'</button>').join("")+'</div>';
   if(pv==="precios")return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+ptabs+vPreciosCfg();
   if(pv==="enfoque")return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+ptabs+vEnfoque();
-  const q=S.q.toLowerCase(),F=S.pf=S.pf||{marca:"",min:"",max:"",orden:"nombre"},ent=v=>{const d=String(v||"").replace(/\D/g,"");return d?+d:null};
-  const mn=ent(F.min),mx=ent(F.max),marcas=[...new Set(S.productos.map(p=>p.marca).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
+  const q=S.q.toLowerCase(),F=S.pf=S.pf||{cat:"",marca:"",min:"",max:"",orden:"nombre"},ent=v=>{const d=String(v||"").replace(/\D/g,"");return d?+d:null};
+  const mn=ent(F.min),mx=ent(F.max),cats=[...new Set(S.productos.map(p=>p.categoria).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")),marcas=[...new Set(S.productos.filter(p=>!F.cat||p.categoria===F.cat).map(p=>p.marca).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
   const conP=S.productos.map(p=>({p,c:calcProducto(p)}));
-  const ps=conP.filter(({p,c})=>(!q||[p.nombre,p.categoria,p.modelo,p.marca,p.codigo,p.id].join(" ").toLowerCase().includes(q))&&(!F.marca||p.marca===F.marca)&&(mn==null||c.precio>=mn)&&(mx==null||c.precio<=mx))
+  const ps=conP.filter(({p,c})=>(!q||[p.nombre,p.categoria,p.modelo,p.marca,p.codigo,p.id].join(" ").toLowerCase().includes(q))&&(!F.cat||p.categoria===F.cat)&&(!F.marca||p.marca===F.marca)&&(mn==null||c.precio>=mn)&&(mx==null||c.precio<=mx))
     .sort((a,b)=>F.orden==="pa"?a.c.precio-b.c.precio:F.orden==="pd"?b.c.precio-a.c.precio:F.orden==="ga"?b.c.util-a.c.util:String(a.p.nombre).localeCompare(b.p.nombre,"es")).map(x=>x.p);
-  const filtrando=q||F.marca||mn!=null||mx!=null;
+  const filtrando=q||F.cat||F.marca||mn!=null||mx!=null;
   const tb='<div class="toolbar pfilt"><input class="search" id="q" type="search" placeholder="Buscar por nombre, marca, modelo o código" value="'+esc(S.q)+'" aria-label="Buscar producto">'+
+    '<select id="pf-cat" data-filtro aria-label="Tipo de producto"><option value="">Todos los tipos</option>'+cats.map(m=>'<option'+(m===F.cat?' selected':'')+'>'+esc(m)+'</option>').join("")+'</select>'+
     '<select id="pf-marca" data-filtro aria-label="Marca"><option value="">Todas las marcas</option>'+marcas.map(m=>'<option'+(m===F.marca?' selected':'')+'>'+esc(m)+'</option>').join("")+'</select>'+
     '<span class="prango"><input id="pf-min" data-filtro inputmode="numeric" placeholder="Precio desde ₡" value="'+esc(F.min)+'" aria-label="Precio desde"><span aria-hidden="true">–</span><input id="pf-max" data-filtro inputmode="numeric" placeholder="hasta ₡" value="'+esc(F.max)+'" aria-label="Precio hasta"></span>'+
     '<select id="pf-orden" data-filtro aria-label="Ordenar"><option value="nombre"'+(F.orden==="nombre"?' selected':'')+'>Nombre A–Z</option><option value="pa"'+(F.orden==="pa"?' selected':'')+'>Precio: menor a mayor</option><option value="pd"'+(F.orden==="pd"?' selected':'')+'>Precio: mayor a menor</option><option value="ga"'+(F.orden==="ga"?' selected':'')+'>Mayor ganancia</option></select>'+
@@ -2971,11 +2972,11 @@ function bindView(){
   const imp=$("#imp");if(imp)imp.addEventListener("change",async()=>{const f=imp.files[0];if(!f)return;try{const data=JSON.parse(await f.text());const cols=["productos","ventas","campanas","gastos","pedidos","fotos"];const parts=[];const base={merge:!!data.merge};if(data.cfg)parts.push({...base,cfg:data.cfg});cols.forEach(c=>{const a=Array.isArray(data[c])?data[c]:[];for(let i=0;i<a.length;i+=40)parts.push({...base,[c]:a.slice(i,i+40)})});["borrar","ocultar"].forEach(k=>{const a=Array.isArray(data[k])?data[k]:[];for(let i=0;i<a.length;i+=40)parts.push({[k]:a.slice(i,i+40)})});let n=0;for(let i=0;i<parts.length;i++){if(parts.length>1)toast("Importando… "+Math.round(i/parts.length*100)+"%");const r=await api("/api/admin/import",{method:"POST",body:JSON.stringify(parts[i])});n+=r.importados||0}toast("Respaldo importado: "+n+" registros");await reload()}catch(e){if(e.code!=="auth")toast("No se pudo importar. Revise que sea el archivo de respaldo correcto.")}imp.value=""});
   const q=$("#q");if(q)q.addEventListener("input",()=>{S.q=q.value;const pos=q.selectionStart;render();const nq=$("#q");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}});
   const pfSet=(id,k,ev)=>{const el=$("#"+id);if(!el)return;el.addEventListener(ev,()=>{S.pf[k]=el.value;const pos=el.selectionStart;clearTimeout(S.pfT);S.pfT=setTimeout(()=>{render();const ne=$("#"+id);if(ev==="input"&&ne){ne.focus();try{ne.setSelectionRange(pos,pos)}catch(e){}}},ev==="input"?350:0)})};
-  pfSet("pf-marca","marca","change");pfSet("pf-orden","orden","change");pfSet("pf-min","min","input");pfSet("pf-max","max","input");
+  pfSet("pf-cat","cat","change");pfSet("pf-marca","marca","change");pfSet("pf-orden","orden","change");pfSet("pf-min","min","input");pfSet("pf-max","max","input");
 }
 document.addEventListener("click",e=>{const c=e.target.closest(".sheet-f [data-close]");if(c)closeSheet()});
 document.addEventListener("click",e=>{if(e.target.closest('[data-act="borrarSobran"]'))formBorrarSobran()});
-document.addEventListener("click",e=>{if(e.target.closest('[data-act="pfLimpiar"]')){S.q="";S.pf={marca:"",min:"",max:"",orden:(S.pf||{}).orden||"nombre"};render()}});
+document.addEventListener("click",e=>{if(e.target.closest('[data-act="pfLimpiar"]')){S.q="";S.pf={cat:"",marca:"",min:"",max:"",orden:(S.pf||{}).orden||"nombre"};render()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-env-rm]");if(b)b.closest(".env-row").remove()});
 
 boot();

@@ -130,3 +130,5 @@ if __name__ == "__main__":
         destino = f"public/img/{codigo}.jpg" if i == 1 else f"public/img/{codigo}-{i}.jpg"
         procesar(f, tapas.get(i)).save(destino, quality=92, optimize=True, progressive=True)
         print(destino)
+    import subprocess, sys as _s
+    subprocess.run([_s.executable, "-I", "tools/listar_imgs.py"], check=False)
