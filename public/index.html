@@ -1067,7 +1067,7 @@ function card(p){
   const sp=o?'<ul class="cspec">'+[["cpu",cpuTag(o)+esc(o.cpuC)],["pan",esc(o.pan)+(o.tactil?' táctil':'')],["ram",esc(o.ram||"—")+' RAM'],["ssd",esc(o.disco||"—")]].map(x=>'<li>'+spIco(x[0])+'<span>'+x[1]+'</span></li>').join("")+'</ul>':connHTML(p,"conn");
   return '<article class="card c2">'+
    '<button class="fav" type="button" data-fav="'+esc(p.id)+'" aria-pressed="'+favs.has(p.id)+'" aria-label="Guardar en favoritos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5c-2.2 4.6-9.2 9-9.2 9z"/></svg></button>'+
-   '<button class="ph" type="button" data-open="'+esc(p.id)+'" aria-label="Ver '+esc(p.nombre)+'">'+(p.foto?'<img loading="lazy" src="'+esc(p.foto)+'" alt="" width="400" height="400" onerror="this.style.visibility=\'hidden\'">':'')+
+   '<button class="ph" type="button" data-open="'+esc(p.id)+'" aria-label="Ver '+esc(p.nombre)+'">'+(p.foto?'<img loading="lazy" src="'+esc(p.foto)+'" alt="" width="400" height="400" onerror="var c=this.closest(\'.card\');if(c)c.remove()">':'')+
      '<span class="etqs">'+(p.agotado?'<i class="et out">Agotado</i>':'')+et.map(e=>'<i class="et e'+e[0]+'">'+esc(e[1])+'</i>').join("")+'</span></button>'+
    '<div class="info"><span class="brandl">'+esc(p.marca||"")+'</span><button class="name cname2" type="button" data-open="'+esc(p.id)+'" title="'+esc(p.nombre)+'">'+esc(o&&p.modelo?p.modelo:shortName(p))+'</button>'+
    '<span class="ideal">'+esc(tipoDe(p))+'</span>'+sp+

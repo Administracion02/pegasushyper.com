@@ -596,6 +596,7 @@ function noApto(p) {
   if (/reacondicionad|refurbish|open box/i.test(t)) return true;
   if (/sin Windows|FreeDOS|sin sistema operativo|Windows 10|modo S\b|S mode/i.test(t)) return true;
   if (/\bHDD\b|disco duro mec/i.test(t)) return true;
+  if (!/laptop|port[aá]til/i.test(String(p.categoria || "") + " " + String(p.nombre || ""))) return false; // lo siguiente aplica solo a laptops
   const ram = t.match(/(\d+)\s*GB(?:\s*DDR\d\w*)?\s*de memoria RAM/i);
   if (ram && ![8, 16, 32, 64, 128].includes(+ram[1])) return true;
   const d = t.match(/(?:SSD|disco)[^.\n]{0,20}?de (\d+)\s*GB/i);
