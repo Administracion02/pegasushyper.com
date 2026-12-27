@@ -603,7 +603,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798403410";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798403450";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -710,7 +710,7 @@ function noApto(p) {
 // productos que dejan menos del margen mínimo de su categoría
 function noRentables(){return S.productos.filter(p=>p.visible!==false&&!noApto(p)&&calcProducto(p).estado==="bad")}
 // categorías nuevas que todavía no tienen su margen: se les pone el mismo que a laptops (precio competitivo)
-const MARGEN_CAT={"Tablets":{margen:0.12,publicidad:0.04,margenMin:0.08},"Smart Home":{margen:0.12,publicidad:0.04,margenMin:0.08},"Mouses":{margen:0.20,publicidad:0.04,margenMin:0.12}};
+const MARGEN_CAT={"Tablets":{margen:0.12,publicidad:0.04,margenMin:0.08},"Smart Home":{margen:0.12,publicidad:0.04,margenMin:0.08},"Mouses":{margen:0.20,publicidad:0.04,margenMin:0.12},"Monitores":{margen:0.10,publicidad:0.04,margenMin:0.07}};
 // una sola vez: guarda los márgenes ideales y quita el precio fijo de smart home y mouses para que tomen el de su categoría
 async function migrarMargenes(){if(S.demo||S.cfg.margenesV>=2||S.migMarg)return;S.migMarg=1;
   const pc={...(S.cfg.porCat||{}),...MARGEN_CAT};await saveCfg({...S.cfg,porCat:pc,gananciaMin:S.cfg.gananciaMin??2000,margenesV:2});

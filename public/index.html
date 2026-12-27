@@ -1011,6 +1011,7 @@ const ICON={
  "Smart y redes":'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>',
  "Smart Home":'<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.2 14.2a4 4 0 0 1 5.6 0"/><path d="M10.6 16.4a1.6 1.6 0 0 1 2.8 0"/>',
  "Mouses":'<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v6M6 9h12"/>',
+ "Monitores":'<rect x="2" y="4" width="20" height="13" rx="1.5"/><path d="M9 21h6M12 17v4"/>',
  "Tablets":'<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M8 7l5 5M9 15l6-6"/>',
  "Fundas":'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/>',
  "Anteojos":'<circle cx="6.5" cy="14" r="3.5"/><circle cx="17.5" cy="14" r="3.5"/><path d="M10 14a2 2 0 0 1 4 0M3 13l2-6M21 13l-2-6"/>',
@@ -1029,7 +1030,7 @@ const OLDH={"MER0052": [2749014700, 4225107671], "MER0038": [3831885688, 4225107
 function hh(t){let h=5381;t=String(t).trim();for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return h}
 const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 // laptops, tablets y smart home se muestran como Marca / Modelo / características
-function conModelo(p){return !!(p.modelo&&(specsOf(p)||/smart ?home|mouse/i.test(p.categoria||"")))}
+function conModelo(p){return !!(p.modelo&&(specsOf(p)||/smart ?home|mouse|monitor/i.test(p.categoria||"")))}
 function shortName(p){let s=" "+p.nombre+" ";
   [p.modelo,p.marca,p.marca==="Marvo"?"Scorpion":""].filter(x=>x&&x!=="Genérico").forEach(t=>{s=s.replace(new RegExp("(^|[\\s(])"+rxe(t)+"(?=[\\s),]|$)","gi"),"$1")});
   s=s.replace(/\(\s*\)/g,"").replace(/\s{2,}/g," ").replace(/\s+([),])/g,"$1").trim();return s||p.nombre}

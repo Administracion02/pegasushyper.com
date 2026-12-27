@@ -52,12 +52,13 @@ const json = (body, status = 200, extra = {}) =>
 const num = (v) => { const x = parseFloat(String(v ?? "").replace(/[^\d.\-]/g, "")); return isFinite(x) ? x : 0; };
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 
-const MARGENES_IDEALES = {"Tablets":{margen: 0.12,publicidad:0.04,margenMin:0.08},"Smart Home":{margen: 0.12,publicidad:0.04,margenMin:0.08},"Mouses":{margen: 0.20,publicidad:0.04,margenMin:0.12}};
+const MARGENES_IDEALES = {"Tablets":{margen: 0.12,publicidad:0.04,margenMin:0.08},"Smart Home":{margen: 0.12,publicidad:0.04,margenMin:0.08},"Mouses":{margen: 0.20,publicidad:0.04,margenMin:0.12},"Monitores":{margen: 0.10,publicidad:0.04,margenMin:0.07}};
 async function getCfg(db) {
   const r = await db.prepare("SELECT data FROM docs WHERE col='tienda' AND id='config'").first();
   const c = { ...DEFAULT_CFG, ...(r ? JSON.parse(r.data) : {}) };
   // márgenes ideales por categoría (dic 2026): laptops bajo, tablets y smart home medio, accesorios como mouses más alto
   if (!c.margenesV) c.porCat = { ...(c.porCat || {}), ...MARGENES_IDEALES };
+  else { const pc = { ...(c.porCat || {}) }; for (const [k, v] of Object.entries(MARGENES_IDEALES)) if (!pc[k]) pc[k] = v; c.porCat = pc; }  // categorías nuevas
   // laptops: tope de publicidad por unidad si la configuración guardada todavía no lo tiene
   if (c.porCat && c.porCat.Laptops && c.porCat.Laptops.pubMax == null) c.porCat = { ...c.porCat, Laptops: { ...c.porCat.Laptops, pubMax: 10000 } };
   // solo se cobra por SINPE Móvil, transferencia o efectivo: sin comisión de tarjeta en los precios
