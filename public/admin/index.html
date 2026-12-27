@@ -546,6 +546,7 @@ async function reload(quiet){
     knownOrders=new Set(web);
     S.mode="live";S.loaded=true;S.stale=false;if(S.emp==null&&!S.empLoading){S.empLoading=1;cargarEmp().finally(()=>{S.empLoading=0})}
     if(!S.ev&&!S.evLoading&&!S.demo)setTimeout(()=>loadEv(),300);
+    if(!S.provAdd)setTimeout(()=>agregarProvNuevos(),500);
     // no redibujar en segundo plano mientras la persona escribe o tiene cambios sin guardar
     const ae=document.activeElement,editando=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
     if(quiet&&(editando||S.dirty)){S.pendiente=true;return}
@@ -588,7 +589,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798398838";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798398969";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -2677,11 +2678,15 @@ function bindCarritos(m){
 /* ---------- proveedores ---------- */
 const PEST={activo:["Activo","good"],contactar:["Por contactar","neutral"],contactado:["Contactado","warn"],negociacion:["En negociación","warn"],descartado:["Descartado","bad"]};
 const PROV_INICIAL=[
+  {nombre:"Dataformas",estado:"contactar",web:"https://www.dataformas.com/todos_los_productos/",telefono:"+506 6261 0558",ubicacion:"Pavas, San José",vende:"Importador y distribuidor de tecnología y suministros de oficina (Dataformas de Costa Rica S.A.). Revisar en su catálogo laptops, tablets y accesorios.",notas:"Posible proveedor. Preguntar: precios de mayorista, requisitos para cuenta de revendedor, compra mínima, crédito, garantía y tiempos de entrega."},
   {nombre:"Planet Group",estado:"activo",web:"https://planetgroupcr.com",vende:"Accesorios tecnológicos: audífonos, parlantes, cargadores, cables, power banks, soportes, gaming. Marcas Joyroom, Remax, Marvo, Lenovo, Ipega, UGREEN y más.",notas:"Proveedor actual. Lista de precios en PDF con precio público y precio de mayorista."},
   {nombre:"Eurocomp",estado:"contactar",ubicacion:"Curridabat, San José",vende:"Mayorista de tecnología (B2B). Distribuidor de Brother y de redes TP-Link Omada, entre otras marcas.",notas:"Preguntar: requisitos para abrir cuenta de revendedor, compra mínima, crédito y si tienen accesorios para celular."},
   {nombre:"Solution Box",estado:"contactar",ubicacion:"Heredia",telefono:"2106-5610",vende:"Mayorista regional de tecnología con más de 100 marcas: HP, Lenovo, Samsung, Cisco, MikroTik y otras.",notas:"Preguntar: requisitos para abrir cuenta, compra mínima y líneas de accesorios y periféricos."},
   {nombre:"CDC Internacional",estado:"contactar",ubicacion:"Avenida 10, Calle 19, San José",vende:"Distribuidor de cómputo: laptops, componentes y accesorios. Socio de Intel.",notas:"Preguntar: catálogo de accesorios y periféricos, precios de revendedor y condiciones."},
   {nombre:"NeosCR",estado:"contactar",vende:"",notas:"Buscar datos de contacto y qué marcas maneja."}];
+// proveedores agregados después de la lista inicial: se guardan una sola vez si no están
+const PROV_NUEVOS=[PROV_INICIAL[0]];
+async function agregarProvNuevos(){if(S.demo||S.provAdd||!(S.proveedores||[]).length)return;S.provAdd=1;for(const p of PROV_NUEVOS){const k="prov-agregado-"+normx(p.nombre);let ya=false;try{ya=!!localStorage.getItem(k);localStorage.setItem(k,"1")}catch(e){}if(!ya&&!S.proveedores.some(x=>normx(x.nombre).replace(/[^a-z0-9]/g,"")===normx(p.nombre).replace(/[^a-z0-9]/g,"")))await saveDoc("proveedores",null,{...p,creado:today()})}}
 async function seedProv(){if(S.provSeeding||S.demo)return;S.provSeeding=true;for(const p of PROV_INICIAL){await saveDoc("proveedores",null,{...p,creado:today()})}S.provSeeding=false;S.provSeeded=true;render()}
 function provCount(nombre){const k=normx(nombre).replace(/[^a-z0-9]/g,"");return S.productos.filter(p=>{const x=normx(p.proveedor).replace(/[^a-z0-9]/g,"");return x&&(x.includes(k)||k.includes(x))}).length}
 function vProveedores(){
