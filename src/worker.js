@@ -448,9 +448,29 @@ async function cuenta(req, env, path) {
   if (!c) return json({ error: "Inicie sesión" }, 401);
   if (path === "/api/cuenta" && req.method === "GET") {
     const pedidos = (await listCol(db, "pedidos")).filter((p) => p.clienteId === c.id)
-      .map((p) => ({ codigo: p.codigo, fecha: p.fecha, estado: p.estado, items: (p.items || []).map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, precio: i.precio })), envio: p.envio, envioCosto: p.envioCosto }))
+      .map((p) => ({ codigo: p.codigo, fecha: p.fecha, estado: p.estado, items: (p.items || []).map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, precio: i.precio })), envio: p.envio, envioCosto: p.envioCosto, pago: p.pago || "", guia: p.guia || "", comprobante: p.comprobante ? { ts: p.comprobante.ts, estado: p.comprobante.estado, nota: p.comprobante.nota || "" } : null }))
       .sort((a, b) => String(b.fecha + b.codigo).localeCompare(String(a.fecha + a.codigo)));
     return json({ cliente: publicCustomer(c), pedidos });
+  }
+  // el cliente sube el comprobante de pago de un pedido suyo (foto o PDF)
+  if (path === "/api/cuenta/comprobante" && req.method === "POST") {
+    const ped = (await listCol(db, "pedidos")).find((p) => p.clienteId === c.id && p.codigo === String(b.codigo || ""));
+    if (!ped) return json({ error: "No encontramos ese pedido en su cuenta." }, 404);
+    if (ped.estado !== "nuevo") return json({ error: "Este pedido ya no necesita comprobante." }, 400);
+    if (ped.comprobante && ped.comprobante.estado === "verificado") return json({ error: "El pago de este pedido ya fue verificado." }, 400);
+    const a = String(b.archivo || "");
+    const m = a.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/);
+    if (!m) return json({ error: "Suba una foto (JPG o PNG) o un PDF del comprobante." }, 400);
+    if (a.length > 1400000) return json({ error: "El archivo es muy pesado. Suba una foto o un PDF de menos de 1 MB." }, 400);
+    const L = await limite(env, req, "comp-" + c.id);
+    if (L.bloqueado) return msjBloqueo(L.bloqueado);
+    await fallo(env, L); // cuenta cada subida: máximo 5 cada 15 minutos
+    const ts = Date.now();
+    await putDoc(db, "comprobantes", ped.id, { pedidoId: ped.id, codigo: ped.codigo, clienteId: c.id, ts, tipo: m[1], nombre: s(b.nombre, 120), archivo: a });
+    await putDoc(db, "pedidos", ped.id, { ...ped, comprobante: { ts, estado: "pendiente", tipo: m[1] } });
+    await correoAdmin(env, new URL(req.url).hostname, "Comprobante de pago: pedido " + ped.codigo,
+      "Hola,\r\n\r\n" + (c.nombre || "Un cliente") + " subió el comprobante de pago del pedido " + ped.codigo + ".\r\n\r\nRevíselo en el panel: Pedidos → " + ped.codigo + " → Ver comprobante.\r\n");
+    return json({ ok: true, comprobante: { ts, estado: "pendiente" } });
   }
   if (path === "/api/cuenta" && req.method === "PUT") {
     const { id, ...rest } = c;
@@ -483,7 +503,7 @@ async function catalog(env) {
   const prods = vis
     .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: pc[p.id], agotado: !!p.agotado || sinStock(p), tam: tamDe(p) }))
     .sort((a, b) => (a.categoria + a.nombre).localeCompare(b.categoria + b.nombre, "es"));
-  const store = { nombre: c.nombre, whatsapp: c.whatsapp, prefijo: c.prefijo || "PH", envios: c.envios, pagos: c.pagos, tams: c.tams || null };
+  const store = { nombre: c.nombre, whatsapp: c.whatsapp, prefijo: c.prefijo || "PH", envios: c.envios, pagos: c.pagos, tams: c.tams || null, datosPago: String(c.datosPago || "").slice(0, 600) };
   return json({ store, productos: prods }, 200, { "cache-control": "public, max-age=30" });
 }
 
@@ -958,6 +978,21 @@ async function manejar(req, env) {
           // la copia descargable no lleva las contraseñas cifradas de los clientes
           if (Array.isArray(r.clientes)) r.clientes = r.clientes.map(({ hash, salt, ...x }) => x);
           return json(r);
+        }
+        if (path.startsWith("/api/admin/comprobante/") && req.method === "GET") {
+          const r = await getDoc(env.DB, "comprobantes", decodeURIComponent(path.slice(23)));
+          if (!r) return json({ error: "Este pedido no tiene comprobante." }, 404);
+          return json({ ts: r.ts, tipo: r.tipo, nombre: r.nombre, archivo: r.archivo });
+        }
+        if (path === "/api/admin/comprobante-revisar" && req.method === "POST") {
+          let b = {}; try { b = await req.json(); } catch {}
+          const p = await getDoc(env.DB, "pedidos", String(b.pedidoId || ""));
+          if (!p || !p.comprobante) return json({ error: "No hay comprobante para revisar." }, 404);
+          const ok = !!b.ok, nota = String(b.nota || "").trim().slice(0, 300);
+          const upd = { ...p, comprobante: { ...p.comprobante, estado: ok ? "verificado" : "rechazado", nota: ok ? "" : nota || "No pudimos confirmar el pago. Revise los datos y suba el comprobante de nuevo.", revisado: Date.now() } };
+          if (ok && p.estado === "nuevo") upd.estado = "pagado";
+          await putDoc(env.DB, "pedidos", p.id, upd);
+          return json({ ok: true, pedido: { id: p.id, ...upd } });
         }
         return await admin(req, env, path);
       }

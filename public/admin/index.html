@@ -604,7 +604,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798403991";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798404471";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -846,6 +846,7 @@ function vEnviosCfg(){
    '<b style="font-size:13.5px">Costo de embalaje por producto según su tamaño (₡)</b><p class="muted" style="margin:0;font-size:12.5px">Caja, burbuja o espuma, cinta y etiqueta. Se suma al costo de cada producto, así el precio sugerido lo cubre. Si un producto necesita otro monto, póngalo en el campo Empaque del producto.</p><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("em-"+k,t,(S.cfg.empaqueTam&&n(S.cfg.empaqueTam[k]))||EMP_TAM[k],{num:1})).join("")+'</div>'+
    '<b style="font-size:13.5px">Peso de cada tamaño (kg, con empaque)</b><div class="fields">'+Object.entries(TAM_N).map(([k,t])=>fld("tm-"+k,t,kgTam(k,S.cfg.tams),{num:1})).join("")+'</div><p class="muted" style="margin:0;font-size:12.5px">El tamaño de cada producto se escoge en el producto. Si no tiene, se toma uno según su categoría.</p></div><div class="panel"><h2>Formas de pago</h2><div class="setgrid">'+
    '<label class="setrow" for="s-pagos" style="grid-template-columns:1fr"><span class="t">Formas de pago</span><span class="m">Separadas por coma</span><input id="s-pagos" style="grid-row:auto;grid-column:1;text-align:left;font-family:var(--f-body)" value="'+esc(pagos().join(", "))+'"></label>'+
+   '<label class="setrow" for="s-dpago" style="grid-template-columns:1fr"><span class="t">Datos para pagar</span><span class="m">El cliente los ve en su cuenta junto al botón para subir el comprobante. Ej.: SINPE Móvil 6161-1731 a nombre de …, cuenta IBAN CR…</span><textarea id="s-dpago" rows="3" style="grid-row:auto;grid-column:1;font-family:var(--f-body);border:1px solid var(--line);border-radius:9px;padding:9px 11px">'+esc(S.cfg.datosPago||"")+'</textarea></label>'+
    '</div></div>'+'<div><button class="btn primary" data-act="saveCfg">Guardar envíos y pagos</button></div>';
 }
 
@@ -1874,6 +1875,7 @@ function formSug(s){const body='<div style="display:grid;gap:10px"><div><span cl
 /* ---------- inicio resumido ---------- */
 function alertasAgrupadas(k){const al=[],add=(c,t,l,go)=>al.push({c,t,l,go});
   const pn=S.pedidos.filter(p=>p.estado==="nuevo").length,pp=S.pedidos.filter(p=>p.estado==="pagado").length,pl=S.pedidos.filter(p=>p.estado==="listo").length;
+  {const cr=S.pedidos.filter(p=>p.comprobante&&p.comprobante.estado==="pendiente").length;if(cr)add("bad",cr+" comprobante"+(cr>1?"s":"")+" de pago por revisar","Revisar","pedidos")}
   if(pp)add("warn",pp+" pedido"+(pp>1?"s":"")+" pagado"+(pp>1?"s":"")+" por comprar","Comprar","pedidos");if(pl)add("warn",pl+" por despachar","Despachar","pedidos");if(pn)add("neutral",pn+" esperando el pago","Ver","pedidos");
   const sn=sugNuevas(),q=(S.sugerencias||[]).filter(s=>s.tipo==="Queja"&&s.estado==="nueva").length;if(sn)add(q?"bad":"neutral",sn+" mensaje"+(sn>1?"s":"")+" nuevo"+(sn>1?"s":"")+" en el buzón"+(q?" ("+q+" queja"+(q>1?"s":"")+")":""),"Leer","sugerencias");
   try{eventosPago(ymd(new Date(Date.now()-10*864e5)),ymd(new Date(Date.now()+5*864e5))).filter(e=>!e.done).forEach(e=>{const d=diasHasta(e.f);add(d<0?"bad":d<=1?"warn":"neutral",e.t+(d<0?" · atrasado":d===0?" · hoy":" · en "+d+" d"),"Ver","fechas")})}catch(e){}
@@ -2358,12 +2360,30 @@ async function setEstado(p,est){
   return saveDoc("pedidos",p.id,{...base,estado:est,["f_"+est]:today()});
 }
 
+// comprobante de pago subido por el cliente desde su cuenta: verlo, verificarlo o rechazarlo
+async function verComprobante(id){
+  const p=S.pedidos.find(x=>x.id===id);if(!p)return;
+  openSheet("Comprobante · pedido "+(p.codigo||""),'<div class="empty">Cargando…</div>','<div class="right"><button class="btn" data-close="1">Cerrar</button></div>');
+  let r;try{r=await api("/api/admin/comprobante/"+encodeURIComponent(id))}catch(e){if(e.code!=="auth")toast(e.message||"No se pudo abrir el comprobante.");return}
+  const est=p.comprobante||{},pend=est.estado==="pendiente"||est.estado==="rechazado";
+  const vis=/pdf/.test(r.tipo)?'<a class="btn" href="'+r.archivo+'" download="comprobante-'+esc(p.codigo)+'.pdf">Descargar el PDF del comprobante</a>':'<a href="'+r.archivo+'" target="_blank" rel="noopener"><img src="'+r.archivo+'" alt="Comprobante" style="max-width:100%;max-height:60vh;border-radius:10px;border:1px solid var(--line);display:block;margin:auto"></a>';
+  const body='<div class="calc" style="gap:6px"><div class="row"><span>Cliente</span><b>'+esc(p.cliente||"")+'</b></div><div class="row"><span>Total a cobrar</span><b class="num">'+crc(totalP(p))+'</b></div><div class="row"><span>Forma de pago</span><span>'+esc(p.pago||"—")+'</span></div><div class="row"><span>Subido</span><span>'+new Date(r.ts).toLocaleString("es-CR")+'</span></div></div>'+vis+
+    '<p class="muted" style="margin:0;font-size:13px">Revise en su banco o app de SINPE que el dinero entró: monto, nombre y fecha. Al verificar, el pedido pasa a <b>Pagado</b> y el cliente lo ve en su cuenta.</p>'+
+    (pend?fld("cp-nota","Si lo rechaza, dígale al cliente por qué (opcional)","",{wide:1,ph:"Ej.: el monto no coincide, no aparece en el banco"}):'<span class="pill '+(est.estado==="verificado"?"good":"bad")+'">'+(est.estado==="verificado"?"Pago verificado":"Rechazado")+'</span>');
+  const foot=pend?'<button class="btn danger" id="cp-no">Rechazar</button><div class="right"><button class="btn" data-close="1">Cerrar</button><button class="btn primary" id="cp-ok">Verificar pago</button></div>':'<div class="right"><button class="btn" data-close="1">Cerrar</button></div>';
+  closeSheet();openSheet("Comprobante · pedido "+(p.codigo||""),body,foot,()=>{
+    const go=async ok=>{const b=$(ok?"#cp-ok":"#cp-no");b.disabled=true;try{const x=await api("/api/admin/comprobante-revisar",{method:"POST",body:JSON.stringify({pedidoId:id,ok,nota:ok?"":val("cp-nota")})});const i=S.pedidos.findIndex(q=>q.id===id);if(i>=0)S.pedidos[i]=x.pedido;closeSheet();toast(ok?"Pago verificado: el pedido "+p.codigo+" pasó a Pagado. Ya puede prepararlo y enviarlo.":"Comprobante rechazado. El cliente verá el motivo en su cuenta.");render()}catch(e){if(e.code!=="auth")toast(e.message||"No se pudo guardar");b.disabled=false}};
+    const a=$("#cp-ok");if(a)a.addEventListener("click",()=>go(true));const n2=$("#cp-no");if(n2)n2.addEventListener("click",()=>go(false));
+  });
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-comp]");if(b&&b.closest("#app,main,body")&&!b.matches("input")){verComprobante(b.dataset.comp)}});
 function pedidoCard(p,actions){
   const e=EST[p.estado]||EST.nuevo;
   return '<div class="prod" style="cursor:default"><div class="top"><div><div class="name">'+esc(p.cliente||"Cliente sin nombre")+'</div><div class="cat num">'+esc(p.codigo||"")+' · '+fmtDate(p.fecha)+(p.clienteId?' · <span style="color:var(--iris)">con cuenta</span>':'')+'</div></div><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+(fePill(p)?'<div>'+fePill(p).trim()+'</div>':'')+
+   (p.comprobante?'<div><span class="pill '+({pendiente:"warn",verificado:"good",rechazado:"bad"}[p.comprobante.estado]||"neutral")+'">'+({pendiente:"Comprobante por revisar",verificado:"Pago verificado",rechazado:"Comprobante rechazado"}[p.comprobante.estado]||"Comprobante")+'</span></div>':'')+
    '<div class="m" style="white-space:pre-line;font-size:13.5px">'+esc(itemsTxt(p))+'</div>'+
    '<div class="foot"><span>'+esc(p.envio||"Sin envío")+' · '+esc(p.pago||"")+'</span><span class="num" style="color:var(--ink);font-weight:600">'+crc(totalP(p))+'</span></div>'+
-   '<div class="toolbar">'+actions+(waCliente(p,p.estado)?'<a class="btn small" href="'+esc(waCliente(p,p.estado))+'" target="_blank" rel="noopener">'+WA_LBL[p.estado]+'</a>':'')+'</div></div>';
+   '<div class="toolbar">'+(p.comprobante?'<button class="btn small'+(p.comprobante.estado==="pendiente"?' primary':'')+'" data-comp="'+esc(p.id)+'">'+(p.comprobante.estado==="pendiente"?'Revisar comprobante':'Ver comprobante')+'</button>':'')+actions+(waCliente(p,p.estado)?'<a class="btn small" href="'+esc(waCliente(p,p.estado))+'" target="_blank" rel="noopener">'+WA_LBL[p.estado]+'</a>':'')+'</div></div>';
 }
 
 function vPedidos(){
@@ -3147,6 +3167,7 @@ function bindView(){
       if(has("pc-panel")){const pc={};document.querySelectorAll("#pc-panel tr[data-cat]").forEach(tr=>{const i=tr.dataset.i,o={};[["m","margen"],["p","publicidad"],["t","pubMax"],["n","margenMin"]].forEach(([x,k])=>{const v=val("pc-"+x+"-"+i).trim();if(v!=="")o[k]=k==="pubMax"?n(v):n(v)/100});if(Object.keys(o).length)pc[tr.dataset.cat]=o});c.porCat=pc;c.igualarComp=val("s-igualar")!=="no"}
       if(has("s-margen")){c.margen=pc("s-margen");c.margenMin=pc("s-margenMin");c.publicidad=pc("s-publicidad");c.pubMax=n(val("s-pubMax"));c.comision=pc("s-comision");c.fijos=pc("s-fijos");c.envio=n(val("s-envio"));c.redondeo=n(val("s-redondeo"))||1;c.roas=n(val("s-roas"))||1}
       if(has("env-list")){c.envios=leerEnvios();c.tams=leerTams();c.empaqueTam=Object.fromEntries(Object.keys(TAM_N).map(k=>[k,n(val("em-"+k))]).filter(x=>x[1]>0))}
+      if(has("s-dpago"))c.datosPago=val("s-dpago").slice(0,600);
       if(has("s-pagos"))c.pagos=val("s-pagos").split(",").map(x=>x.trim()).filter(Boolean);
       if(c.margen+c.publicidad+c.comision+n(c.fijos)>=0.95){toast("Margen + publicidad + comisión suman demasiado. Bájele a alguno.");return}
       saveCfg(c);toast("Guardado")}}));

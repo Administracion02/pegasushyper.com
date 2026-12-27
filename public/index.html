@@ -301,6 +301,25 @@ footer button.fl2:hover,footer a:hover{color:#fff}
 .lnk2{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px;padding:0}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);font-weight:500}
 .chk input{margin-top:3px;accent-color:var(--iris)}
+.acc-hi{display:flex;align-items:center;gap:12px}.acc-hi b{display:block;font-size:17px}.acc-hi span{font-size:13px;color:var(--muted)}
+.acc-av{width:44px;height:44px;border-radius:50%;background:#1E2B45;color:#fff!important;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+.acc-tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:4px 0 2px}
+.acc-tabs button{border:0;background:none;padding:10px 4px;margin-right:10px;font:inherit;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.acc-tabs button[aria-selected="true"]{color:var(--ink);border-color:#1E2B45}
+.acc-tabs i{font-style:normal;font-size:11.5px;background:var(--soft);border-radius:999px;padding:1px 7px;color:var(--muted)}
+.acc-tabs em{font-style:normal;font-size:11.5px;background:#C2410C;color:#fff;border-radius:999px;padding:1px 7px}
+.acc-p{display:grid;gap:12px}
+.acc-empty{display:grid;gap:4px;padding:18px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:14px}.acc-empty span{color:var(--muted);font-size:13px}
+.steps{list-style:none;margin:6px 0 2px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.steps li{display:grid;gap:5px;font-size:11px;color:var(--muted);text-align:center;line-height:1.2}
+.steps li i{height:4px;border-radius:3px;background:var(--line)}
+.steps li.done i{background:#1E2B45}.steps li.now i{background:#16A34A}.steps li.now span{color:var(--ink);font-weight:700}.steps li.done span{color:var(--ink)}
+.acc-cancel{font-size:13px;font-weight:700;color:#B91C1C}
+.acc-pay{display:grid;gap:6px;padding:12px;border-radius:10px;background:#F6F7FB;border:1px solid var(--line);font-size:13.5px}
+.acc-pay span{color:var(--muted);font-size:13px}.acc-pay.rev{background:#FFF8EB;border-color:#F5D9A8}.acc-pay.bad{background:#FEF2F2;border-color:#FBCACA}.acc-pay.bad b{color:#B91C1C}.acc-pay.ok{background:#F0FDF4;border-color:#BBF7D0;color:#15803D}
+.acc-datos{white-space:pre-line;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;user-select:all}
+.acc-up{display:inline-flex;justify-content:center;cursor:pointer;margin-top:2px}.acc-ch{justify-self:start;cursor:pointer}
+.acc-msg{font-size:12.5px;color:var(--muted)}.acc-msg.bad{color:#B91C1C}
 .ord{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px;font-size:14px}
 .ord .top{display:flex;justify-content:space-between;gap:8px;font-weight:700}
 .st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
@@ -1457,16 +1476,52 @@ function olvidoAdmin(){
     try{await capi("/api/recuperar/codigo",{method:"POST",body:JSON.stringify({codigo:$("#o-c").value,nueva:$("#o-n").value})});location.href="/admin/"}catch(err){er.textContent=err.message;bt.disabled=false}});
   $("#o-mail").addEventListener("click",async ev=>{const b=ev.currentTarget;b.disabled=true;b.textContent="Enviando…";try{const r=await capi("/api/recuperar/correo",{method:"POST"});$("#o-m").textContent=r.mensaje}catch(err){$("#o-m").textContent=err.message}b.textContent="Enviarme un enlace";setTimeout(()=>{b.disabled=false},120000)});
 }
+// ---------- Mi cuenta: pedidos con su estado y comprobante de pago ----------
+let ACC_TAB="pedidos";
+const PASOS=[["nuevo","Recibido"],["pagado","Pago confirmado"],["listo","Preparando"],["enviado","Enviado"],["entregado","Entregado"]];
+function ordHTML(p){
+  const tot=p.items.reduce((a,i)=>a+i.cantidad*i.precio,0)+(p.envioCosto||0),cp=p.comprobante,ix=PASOS.findIndex(x=>x[0]===p.estado);
+  const fch=ts=>new Date(ts).toLocaleString("es-CR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const paso=p.estado==="cancelado"?'<div class="acc-cancel">Pedido cancelado</div>':'<ol class="steps">'+PASOS.map(([k,l],j)=>'<li class="'+(j<ix?"done":j===ix?"now":"")+'"><i></i><span>'+(k==="nuevo"&&cp&&cp.estado==="pendiente"?"Pago en revisión":l)+'</span></li>').join("")+'</ol>';
+  let pago="";
+  if(p.estado==="nuevo"){
+    const sube=(t)=>'<label class="btnp acc-up"><input type="file" accept="image/*,application/pdf" data-comp="'+esc(p.codigo)+'" hidden>'+t+'</label><span class="acc-msg" data-compm="'+esc(p.codigo)+'"></span>';
+    if(cp&&cp.estado==="pendiente")pago='<div class="acc-pay rev"><b>Estamos verificando su pago</b><span>Lo recibimos el '+fch(cp.ts)+' y le avisamos al confirmarlo</span><label class="lnk2 acc-ch"><input type="file" accept="image/*,application/pdf" data-comp="'+esc(p.codigo)+'" hidden>Cambiar comprobante</label><span class="acc-msg" data-compm="'+esc(p.codigo)+'"></span></div>';
+    else pago='<div class="acc-pay'+(cp&&cp.estado==="rechazado"?" bad":"")+'">'+(cp&&cp.estado==="rechazado"?'<b>No pudimos confirmar el pago</b><span>'+esc(cp.nota||"")+'</span>':'<b>Pague '+crc(tot)+' y suba el comprobante</b><span>Por SINPE Móvil o transferencia. Con el comprobante confirmamos su pago más rápido.</span>')+(STORE.datosPago?'<div class="acc-datos">'+esc(STORE.datosPago)+'</div>':'')+sube(cp?"Subir otro comprobante":"Subir comprobante")+'</div>';
+  }else if(cp&&cp.estado==="verificado")pago='<div class="acc-pay ok"><b>✓ Pago verificado</b></div>';
+  const env=p.estado==="enviado"&&p.guia?'<div class="hint" style="text-align:left">Número de guía: <b>'+esc(p.guia)+'</b></div>':"";
+  return '<div class="ord"><div class="top"><span>Pedido '+esc(p.codigo)+'</span><b class="num">'+crc(tot)+'</b></div><div class="hint" style="text-align:left">'+esc(p.fecha||"")+' · '+p.items.map(i=>esc(i.cantidad+" × "+i.nombre)).join(", ")+'</div>'+paso+pago+env+'</div>';
+}
+// las fotos se achican en el teléfono antes de subirlas, para que suban rápido
+async function archivoComprobante(f){
+  if(f.type==="application/pdf"){if(f.size>1000000)throw new Error("El PDF pesa mucho. Suba una captura de pantalla del comprobante.");return await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}
+  if(!/^image\//.test(f.type))throw new Error("Suba una foto o un PDF del comprobante.");
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("No pudimos leer esa imagen."));i.src=URL.createObjectURL(f)});
+  const k=Math.min(1,1600/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+  const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+  let q=.85,u=cv.toDataURL("image/jpeg",q);while(u.length>1300000&&q>.4){q-=.15;u=cv.toDataURL("image/jpeg",q)}return u}
+async function subirComprobante(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;const m=document.querySelector('[data-compm="'+CSS.escape(inp.dataset.comp)+'"]');if(m){m.className="acc-msg";m.textContent="Subiendo…"}
+  try{const a=await archivoComprobante(f);await capi("/api/cuenta/comprobante",{method:"POST",body:JSON.stringify({codigo:inp.dataset.comp,archivo:a,nombre:f.name})});trk("comprobante");ACC_TAB="pedidos";openAccount("¡Listo! Recibimos su comprobante. Le avisamos cuando confirmemos el pago.")}
+  catch(e){if(m){m.className="acc-msg bad";m.textContent=e.message||"No se pudo subir. Intente de nuevo."}inp.value=""}
+}
 async function openAccount(msg){
   if(!CUST){openAuth();return}
   modal("Mi cuenta",'<div class="empty">Cargando…</div>');
   let d;try{d=await capi("/api/cuenta")}catch(e){setCust(null);openAuth();return}
   setCust(d.cliente);const c=d.cliente;
-  const ords=d.pedidos.length?d.pedidos.map(p=>{const tot=p.items.reduce((a,i)=>a+i.cantidad*i.precio,0)+(p.envioCosto||0);return '<div class="ord"><div class="top"><span>'+esc(p.codigo)+'</span><span class="st'+(p.estado==="entregado"||p.estado==="enviado"?" ok":"")+'">'+esc(EST_C[p.estado]||p.estado)+'</span></div><div class="hint" style="text-align:left">'+p.items.map(i=>esc(i.cantidad+" × "+i.nombre)).join("<br>")+'</div><div style="display:flex;justify-content:space-between"><span class="hint">'+esc(p.fecha||"")+'</span><b class="num">'+crc(tot)+'</b></div></div>'}).join(""):'<div class="hint" style="text-align:left">Todavía no tiene pedidos con esta cuenta.</div>';
-  $("#modal-root .db").innerHTML=(msg?'<div class="ok-msg">'+esc(msg)+'</div>':'')+'<h3 style="margin:0;font-family:var(--f-display)">Mis pedidos</h3>'+ords+
-   '<h3 style="margin:8px 0 0;font-family:var(--f-display)">Mis datos</h3><form id="fme" class="fields"><div class="hint" style="text-align:left">Usuario: <b>'+esc(c.usuario)+'</b></div><label class="f" for="m-n">Nombre<input id="m-n" value="'+esc(c.nombre)+'"></label><label class="f" for="m-t">Teléfono<input id="m-t" type="tel" value="'+esc(c.telefono)+'"></label>'+lugarHTML("m",c.codigoPostal)+'<label class="f" for="m-d">Dirección exacta<textarea id="m-d" rows="2" required placeholder="Barrio, calle, número de casa, color, señas">'+esc(c.direccion)+'</textarea></label><label class="f" for="m-p">Nueva contraseña (opcional)<input id="m-p" type="password" autocomplete="new-password" minlength="8"></label><div class="err" id="m-err"></div><button class="btnp" type="submit">Guardar cambios</button></form>'+
-   '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><button class="lnk2" id="m-out" type="button">Cerrar sesión</button><button class="lnk2" id="m-del" type="button">Eliminar mi cuenta</button></div>';
+  const ords=d.pedidos.length?d.pedidos.map(ordHTML).join(""):'<div class="acc-empty"><b>Todavía no tiene pedidos</b><span>Cuando haga un pedido, aquí verá en qué estado está y podrá subir su comprobante de pago.</span></div>';
+  const pend=d.pedidos.filter(p=>p.estado==="nuevo"&&(!p.comprobante||p.comprobante.estado==="rechazado")).length;
+  const tab=ACC_TAB==="datos"?"datos":"pedidos";
+  $("#modal-root .db").innerHTML=(msg?'<div class="ok-msg">'+esc(msg)+'</div>':'')+
+   '<div class="acc-hi"><span class="acc-av">'+esc((c.nombre||c.usuario||"?").trim().charAt(0).toUpperCase())+'</span><div><b>Hola, '+esc((c.nombre||"").split(" ")[0]||"")+'</b><span>'+esc(c.usuario)+'</span></div></div>'+
+   '<div class="acc-tabs" role="tablist"><button type="button" role="tab" data-acct="pedidos" aria-selected="'+(tab==="pedidos")+'">Mis pedidos'+(d.pedidos.length?' <i>'+d.pedidos.length+'</i>':'')+(pend?' <em title="Pedidos esperando su comprobante">'+pend+'</em>':'')+'</button><button type="button" role="tab" data-acct="datos" aria-selected="'+(tab==="datos")+'">Mis datos</button></div>'+
+   '<div class="acc-p" data-accp="pedidos"'+(tab!=="pedidos"?' hidden':'')+'>'+ords+'</div><div class="acc-p" data-accp="datos"'+(tab!=="datos"?' hidden':'')+'>'+
+   '<form id="fme" class="fields"><div class="hint" style="text-align:left">Usuario: <b>'+esc(c.usuario)+'</b></div><label class="f" for="m-n">Nombre<input id="m-n" value="'+esc(c.nombre)+'"></label><label class="f" for="m-t">Teléfono<input id="m-t" type="tel" value="'+esc(c.telefono)+'"></label>'+lugarHTML("m",c.codigoPostal)+'<label class="f" for="m-d">Dirección exacta<textarea id="m-d" rows="2" required placeholder="Barrio, calle, número de casa, color, señas">'+esc(c.direccion)+'</textarea></label><label class="f" for="m-p">Nueva contraseña (opcional)<input id="m-p" type="password" autocomplete="new-password" minlength="8"></label><div class="err" id="m-err"></div><button class="btnp" type="submit">Guardar cambios</button></form>'+
+   '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><button class="lnk2" id="m-out" type="button">Cerrar sesión</button><button class="lnk2" id="m-del" type="button">Eliminar mi cuenta</button></div></div>';
   bindLugar("m");
+  $$("[data-acct]").forEach(b=>b.addEventListener("click",()=>{ACC_TAB=b.dataset.acct;$$("[data-acct]").forEach(x=>x.setAttribute("aria-selected",x===b));$$("[data-accp]").forEach(x=>x.hidden=x.dataset.accp!==ACC_TAB)}));
+  $$("[data-comp]").forEach(inp=>inp.addEventListener("change",()=>subirComprobante(inp)));
   $("#fme").addEventListener("submit",async e=>{e.preventDefault();const bt=e.target.querySelector("button");bt.disabled=true;$("#m-err").textContent="";try{const r=await capi("/api/cuenta",{method:"PUT",body:JSON.stringify({nombre:$("#m-n").value,telefono:$("#m-t").value,direccion:$("#m-d").value,codigoPostal:lugarVal("m"),password:$("#m-p").value||undefined})});form.nombre=r.cliente.nombre;form.telefono=r.cliente.telefono;form.direccion=r.cliente.direccion;form.cp=r.cliente.codigoPostal;persist();setCust(r.cliente);openAccount("Datos guardados")}catch(err){$("#m-err").textContent=err.message;bt.disabled=false}});
   $("#m-out").addEventListener("click",async()=>{try{await capi("/api/cuenta/logout",{method:"POST"})}catch(e){}setCust(null);closeModal()});
   const del=$("#m-del");del.addEventListener("click",async()=>{if(!del.dataset.armed){del.dataset.armed="1";del.textContent="Toque otra vez para eliminar su cuenta";return}try{await capi("/api/cuenta",{method:"DELETE"})}catch(e){}setCust(null);closeModal()});
