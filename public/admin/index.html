@@ -453,6 +453,7 @@ async function api(path,opt={}){
   if(!r.ok)throw {code:"http",message:d.error||("Error "+r.status)};
   return d;
 }
+["input","change"].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&!t.closest("#sheet-root")&&t.type!=="search")S.dirty=true},true));
 async function reload(quiet){
   if(S.demo)return;
   try{
@@ -463,6 +464,9 @@ async function reload(quiet){
     knownOrders=new Set(web);
     S.mode="live";S.loaded=true;S.stale=false;if(S.emp==null&&!S.empLoading){S.empLoading=1;cargarEmp().finally(()=>{S.empLoading=0})}
     if(!S.ev&&!S.evLoading&&!S.demo)setTimeout(()=>loadEv(),300);
+    // no redibujar en segundo plano mientras la persona escribe o tiene cambios sin guardar
+    const ae=document.activeElement,editando=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+    if(quiet&&(editando||S.dirty)){S.pendiente=true;return}
     if(!quiet||!document.querySelector("#sheet-root .scrim"))render();
   }catch(e){if(e&&e.code==="auth")return;S.stale=true;S.loaded=true;if(!quiet)render()}
 }
@@ -497,7 +501,7 @@ function bindLogin(){
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798348879";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798349508";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -514,7 +518,7 @@ function route(){let h=(location.hash||"").slice(1);if(h==="oficina")h="contab";
 window.addEventListener("hashchange",()=>{if((location.hash||"")==="#equipo"){S.bit=null;S.emp=null}const mt=(location.hash||"").match(/^#restablecer=([0-9a-f]{48})$/);if(mt){S.rtoken=mt[1];try{history.replaceState(null,"",location.pathname)}catch(e){}S.mode="restablecer"}route();render();window.scrollTo(0,0)});
 
 /* ---------- render ---------- */
-function render(){
+function render(){S.dirty=false;S.pendiente=false;
   killCharts();
   
   {const gi={inicio:"inicio",gventas:"ventas",gprod:"productos",gmkt:"publicidad",gdinero:"finanzas",gequipo:"equipo"},cur=grupoDe(S.view)[0];S.ultSub=S.ultSub||{};
