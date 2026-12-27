@@ -337,7 +337,7 @@ async function catalog(env) {
   if (c.autoAgotado !== false) for (const v of await listCol(env.DB, "ventas")) vendidos[v.productoId] = (vendidos[v.productoId] || 0) + num(v.cantidad);
   // a product whose stock is tracked shows as sold out on its own when the stock runs out
   const sinStock = (p) => c.autoAgotado !== false && num(p.stockInicial) + num(p.entradas) > 0 && num(p.stockInicial) + num(p.entradas) - (vendidos[p.id] || 0) <= 0;
-  const vis = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false);
+  const vis = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false && !/reacondicionad/i.test(p.nombre + " " + (p.descripcion || "")));
   const pc = preciosCoherentes(vis, c);
   const prods = vis
     .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: pc[p.id], agotado: !!p.agotado || sinStock(p), tam: tamDe(p) }))
@@ -355,12 +355,12 @@ async function createOrder(req, env) {
   if (!s(b.cliente, 120) || !s(b.telefono, 40)) return json({ error: "Faltan nombre o teléfono" }, 400);
   const c = await getCfg(env.DB);
   const prods = await listCol(env.DB, "productos");
-  const pc = preciosCoherentes(prods.filter((p) => p.nombre && p.visible !== false), c);
+  const pc = preciosCoherentes(prods.filter((p) => p.nombre && p.visible !== false && !/reacondicionad/i.test(p.nombre + " " + (p.descripcion || ""))), c);
   const lines = [];
   for (const it of items) {
     const p = prods.find((x) => x.id === String(it.id));
     const q = Math.max(1, Math.min(50, Math.floor(num(it.cantidad))));
-    if (!p || p.visible === false) return json({ error: "Un producto del pedido ya no está disponible. Recargue la página." }, 409);
+    if (!p || p.visible === false || /reacondicionad/i.test(p.nombre + " " + (p.descripcion || ""))) return json({ error: "Un producto del pedido ya no está disponible. Recargue la página." }, 409);
     lines.push({ productoId: p.id, nombre: p.nombre, cantidad: q, precio: pc[p.id] ?? precioDe(p, c), kg: kgTam(tamDe(p), c.tams) });
   }
   const env0 = (c.envios || []).find((e) => e.n === b.envio) || (c.envios || [])[0] || { n: "", c: 0 };
@@ -691,7 +691,7 @@ async function feed(env, url) {
   const x = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const vend = {};
   for (const v of await listCol(env.DB, "ventas")) vend[v.productoId] = (vend[v.productoId] || 0) + num(v.cantidad);
-  const visF = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false);
+  const visF = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false && !/reacondicionad/i.test(p.nombre + " " + (p.descripcion || "")));
   const pcF = preciosCoherentes(visF, c);
   const items = visF.map((p) => {
     const tracked = num(p.stockInicial) + num(p.entradas) > 0;
