@@ -253,6 +253,9 @@ async function exito(env, L) { await env.DB.prepare("DELETE FROM docs WHERE col=
 const msjBloqueo = (m) => json({ error: "Demasiados intentos fallidos. Por seguridad, espere " + m + " minuto" + (m === 1 ? "" : "s") + " e intente de nuevo." }, 429);
 async function correoAdmin(env, host, asunto, txt) {
   const c = await getCfg(env.DB), to = c.adminCorreo || normUser(env.ADMIN_EMAIL) || c.informeCorreo;
+  return enviarCorreo(env, host, to, asunto, txt);
+}
+async function enviarCorreo(env, host, to, asunto, txt) {
   if (!env.CORREO || !to) return false;
   const from = "informes@" + String(host || "pegasushyper.com").replace(/^www\./, "");
   const raw = ["From: Pegasus Hyper <" + from + ">", "To: " + to, "Subject: =?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode(asunto))) + "?=", "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomUUID() + "@" + from.split("@")[1] + ">", "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", btoa(String.fromCharCode(...enc.encode(txt))).replace(/.{76}/g, "$&\r\n")].join("\r\n");
@@ -398,7 +401,21 @@ async function currentCustomer(req, env) {
   return c ? { id, ...c } : null;
 }
 const custCookie = (v, maxAge) => `ph_c=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
-const publicCustomer = (c) => ({ usuario: c.usuario, nombre: c.nombre || "", telefono: c.telefono || "", direccion: c.direccion || "", codigoPostal: c.codigoPostal || "", provincia: c.provincia || "", canton: c.canton || "", distrito: c.distrito || "" });
+// confirmación del correo del cliente: enlace firmado que vence en 7 días
+async function linkVerif(env, origin, id) {
+  const exp = Date.now() + 7 * 864e5;
+  return origin + "/api/cuenta/verificar?i=" + encodeURIComponent(id) + "&e=" + exp + "&s=" + (await hmac(env.ADMIN_PASSWORD, "v:" + id + ":" + exp));
+}
+async function correoVerif(env, url, id, c) {
+  const link = await linkVerif(env, url.origin.replace("://www.", "://"), id);
+  return enviarCorreo(env, url.hostname, c.usuario, "Confirme su cuenta en Pegasus Hyper",
+    "Hola " + String(c.nombre || "").split(" ")[0] + ",\r\n\r\nGracias por crear su cuenta en Pegasus Hyper.\r\n\r\nPara confirmar que este es su correo, abra este enlace:\r\n\r\n" + link + "\r\n\r\nEl enlace vence en 7 días. Si usted no creó esta cuenta, ignore este mensaje.\r\n\r\nPegasus Hyper · pegasushyper.com\r\n");
+}
+// cédula de Costa Rica: física 9 dígitos, jurídica 10, DIMEX 11 o 12
+const cedNorm = (v) => String(v ?? "").replace(/\D/g, "").slice(0, 12);
+const cedOk = (v) => [9, 10, 11, 12].includes(cedNorm(v).length);
+const CED_ERR = "Escriba su cédula: física de 9 dígitos (ej. 1-2345-6789), jurídica de 10 o DIMEX de 11 o 12.";
+const publicCustomer = (c) => ({ usuario: c.usuario, verificado: !!c.verificado, verifPend: !c.verificado && !!c.verifEnviado, cedula: c.cedula || "", nombre: c.nombre || "", telefono: c.telefono || "", direccion: c.direccion || "", codigoPostal: c.codigoPostal || "", provincia: c.provincia || "", canton: c.canton || "", distrito: c.distrito || "" });
 // código postal de Costa Rica: 5 dígitos
 const cpDe = (v) => String(v ?? "").replace(/\D/g, "").slice(0, 5);
 const cpOk = (v) => !!LUGAR[cpDe(v)];
@@ -415,6 +432,7 @@ async function cuenta(req, env, path) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usuario)) return json({ error: "Escriba un correo válido como usuario." }, 400);
     if (String(b.password || "").length < 8) return json({ error: "La contraseña debe tener al menos 8 caracteres." }, 400);
     if (!s(b.nombre, 120)) return json({ error: "Escriba su nombre." }, 400);
+    if (!cedOk(b.cedula)) return json({ error: CED_ERR }, 400);
     if (!cpOk(b.codigoPostal)) return json({ error: "Escoja su provincia, cantón y distrito." }, 400);
     if (!s(b.direccion, 400)) return json({ error: "Escriba su dirección exacta." }, 400);
     if (!b.acepta) return json({ error: "Debe aceptar el uso de sus datos para crear la cuenta." }, 400);
@@ -422,7 +440,8 @@ async function cuenta(req, env, path) {
     if (await getDoc(db, "clientes", id)) return json({ error: "Ya existe una cuenta con ese correo. Inicie sesión." }, 409);
     const { hash, salt } = await hashPassword(String(b.password));
     const now = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
-    const c = { usuario, nombre: s(b.nombre, 120), telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), ...lugarDe(b.codigoPostal), hash, salt, creado: now, acepta: now };
+    const c = { usuario, nombre: s(b.nombre, 120), cedula: cedNorm(b.cedula), telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), ...lugarDe(b.codigoPostal), hash, salt, creado: now, acepta: now };
+    if (await correoVerif(env, new URL(req.url), id, c)) c.verifEnviado = Date.now();
     await putDoc(db, "clientes", id, c);
     return json({ ok: true, cliente: publicCustomer(c) }, 200, { "set-cookie": custCookie(await custSession(env, id), 60 * 86400) });
   }
@@ -452,6 +471,45 @@ async function cuenta(req, env, path) {
       .sort((a, b) => String(b.fecha + b.codigo).localeCompare(String(a.fecha + a.codigo)));
     const resenas = (await listCol(db, "resenas")).filter((r) => r.clienteId === c.id).map((r) => ({ productoId: r.productoId, estrellas: r.estrellas, texto: r.texto, estado: r.estado }));
     return json({ cliente: publicCustomer(c), pedidos, resenas });
+  }
+  if (path === "/api/cuenta/reenviar" && req.method === "POST") {
+    if (c.verificado) return json({ ok: true, ya: true });
+    const L = await limite(env, req, "verif-" + c.id);
+    if (L.bloqueado) return msjBloqueo(L.bloqueado);
+    await fallo(env, L);
+    const { id, ...rest } = c;
+    if (!(await correoVerif(env, new URL(req.url), id, rest))) return json({ error: "No pudimos enviar el correo en este momento. Intente más tarde." }, 503);
+    await putDoc(db, "clientes", id, { ...rest, verifEnviado: Date.now() });
+    return json({ ok: true });
+  }
+  // cambiar el correo (que es el usuario): pide la contraseña actual y mueve todo lo del cliente a la cuenta nueva
+  if (path === "/api/cuenta/correo" && req.method === "POST") {
+    const nuevo = normUser(b.correo);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevo)) return json({ error: "Escriba un correo válido." }, 400);
+    if (nuevo === c.usuario) return json({ error: "Ese ya es su correo." }, 400);
+    const L = await limite(env, req, "correo-" + c.id);
+    if (L.bloqueado) return msjBloqueo(L.bloqueado);
+    if (!safeEqual((await hashPassword(String(b.password || ""), c.salt)).hash, c.hash)) { await fallo(env, L); return json({ error: "La contraseña no es correcta." }, 401); }
+    if ((await adminCorreos(env)).has(nuevo)) return json({ error: "Ese correo no se puede usar." }, 400);
+    const nid = await clienteId(nuevo);
+    if (await getDoc(db, "clientes", nid)) return json({ error: "Ya existe una cuenta con ese correo." }, 409);
+    const { id: viejo, ...rest } = c;
+    const nc = { ...rest, usuario: nuevo, verificado: "" };
+    delete nc.verifEnviado;
+    if (await correoVerif(env, new URL(req.url), nid, nc)) nc.verifEnviado = Date.now();
+    await putDoc(db, "clientes", nid, nc);
+    for (const p of (await listCol(db, "pedidos")).filter((p) => p.clienteId === viejo)) {
+      const { id, _u, ...d } = p;
+      await putDoc(db, "pedidos", id, { ...d, clienteId: nid, clienteUsuario: nuevo, ...(d.correo === c.usuario || !d.correo ? { correo: nuevo } : {}) });
+    }
+    for (const r of (await listCol(db, "resenas")).filter((r) => r.clienteId === viejo)) {
+      const { id, _u, ...d } = r;
+      await putDoc(db, "resenas", "r-" + nid + "-" + d.productoId, { ...d, clienteId: nid });
+      await db.prepare("DELETE FROM docs WHERE col='resenas' AND id=?").bind(id).run();
+    }
+    for (const col of ["comprobantes", "sugerencias"]) for (const x of (await listCol(db, col)).filter((x) => x.clienteId === viejo)) { const { id, _u, ...d } = x; await putDoc(db, col, id, { ...d, clienteId: nid }); }
+    await db.prepare("DELETE FROM docs WHERE col='clientes' AND id=?").bind(viejo).run();
+    return json({ ok: true, cliente: publicCustomer(nc) }, 200, { "set-cookie": custCookie(await custSession(env, nid), 60 * 86400) });
   }
   // reseñas: solo de productos que el cliente compró y ya recibió; una por producto (la puede editar)
   if (path === "/api/cuenta/resena" && req.method === "POST") {
@@ -493,7 +551,8 @@ async function cuenta(req, env, path) {
     const { id, ...rest } = c;
     if (!cpOk(b.codigoPostal)) return json({ error: "Escoja su provincia, cantón y distrito." }, 400);
     if (!s(b.direccion, 400)) return json({ error: "Escriba su dirección exacta." }, 400);
-    const upd = { ...rest, nombre: s(b.nombre, 120) || rest.nombre, telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), ...lugarDe(b.codigoPostal) };
+    if (!cedOk(b.cedula)) return json({ error: CED_ERR }, 400);
+    const upd = { ...rest, nombre: s(b.nombre, 120) || rest.nombre, cedula: cedNorm(b.cedula), telefono: s(b.telefono, 40), direccion: s(b.direccion, 400), ...lugarDe(b.codigoPostal) };
     if (b.password) {
       if (String(b.password).length < 8) return json({ error: "La contraseña debe tener al menos 8 caracteres." }, 400);
       Object.assign(upd, await hashPassword(String(b.password)));
@@ -551,12 +610,16 @@ async function createOrder(req, env) {
   if (!cpOk(codigoPostal)) return json({ error: "Escoja la provincia, el cantón y el distrito de entrega." }, 400);
   const direccion = s(b.direccion, 400) || s(cli.direccion, 400);
   if (!direccion) return json({ error: "Escriba la dirección exacta de entrega." }, 400);
+  if (cli.verifEnviado && !cli.verificado) return json({ error: "Confirme su correo antes de comprar: le enviamos un enlace a " + cli.usuario + ". Si no lo ve, revise la carpeta de spam o pida otro desde Mi cuenta.", cuenta: true }, 403);
+  const cedula = cedOk(b.cedula) ? cedNorm(b.cedula) : cli.cedula || "";
+  if (!cedOk(cedula)) return json({ error: CED_ERR }, 400);
+  if (!cli.cedula) { const { id, ...rest } = cli; await putDoc(env.DB, "clientes", cli.id, { ...rest, cedula }); }
   const now = new Date(Date.now() - 6 * 3600e3); // Costa Rica (UTC-6)
   const pedido = {
     codigo, fecha: now.toISOString().slice(0, 10), estado: "nuevo", canal: "Catálogo",
     cliente: s(b.cliente, 120), telefono: s(b.telefono, 40), direccion, ...lugarDe(codigoPostal), notas: s(b.notas, 400),
     correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.correo, 120)) ? s(b.correo, 120).toLowerCase() : (cli ? cli.usuario : ""),
-    cedula: s(b.cedula, 20).replace(/[^\dA-Za-z]/g, ""), facturaNombre: s(b.facturaNombre, 120),
+    cedula, facturaNombre: s(b.facturaNombre, 120),
     envio: env0.n, envioCosto: costoEnvio(env0, lines.reduce((a, l) => a + l.cantidad * l.kg, 0)), pesoKg: Math.round(lines.reduce((a, l) => a + l.cantidad * l.kg, 0) * 10) / 10, pago, items: lines, origen: "web",
     ...(cli ? { clienteId: cli.id, clienteUsuario: cli.usuario } : {}),
   };
@@ -940,6 +1003,14 @@ async function manejar(req, env) {
       if (path === "/api/logout") return json({ ok: true }, 200, { "set-cookie": cookie("", 0) });
       if (path.startsWith("/api/equipo/")) return await equipo(req, env, path, url);
       if (path.startsWith("/api/recuperar") && req.method === "POST") return await recuperar(req, env, path, url);
+      if (path === "/api/cuenta/verificar" && req.method === "GET") {
+        await ensureSchema(env.DB);
+        const id = url.searchParams.get("i") || "", exp = +url.searchParams.get("e") || 0, sig = url.searchParams.get("s") || "";
+        const ok = env.ADMIN_PASSWORD && exp > Date.now() && safeEqual(sig, await hmac(env.ADMIN_PASSWORD, "v:" + id + ":" + exp));
+        const c = ok ? await getDoc(env.DB, "clientes", id) : null;
+        if (c && !c.verificado) await putDoc(env.DB, "clientes", id, { ...c, verificado: crDate() });
+        return Response.redirect(url.origin + "/#" + (c ? "cuenta-verificada" : "enlace-vencido"), 302);
+      }
       if (path.startsWith("/api/cuenta")) return await cuenta(req, env, path);
       if (path.startsWith("/api/admin/")) {
         if (!(await isAdmin(req, env))) return json({ error: "Sesión vencida" }, 401);

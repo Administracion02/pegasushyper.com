@@ -396,6 +396,13 @@ main>*{animation:dUp .5s cubic-bezier(.2,.7,.2,1) both}
 .dpanel h2{text-transform:none!important;letter-spacing:-.01em!important;font-size:16px!important;font-weight:600!important;font-family:inherit!important}
 .btn.primary{background:#141416;border-color:#141416}
 .pfilt{flex-wrap:wrap}.pfilt .search{flex:1 1 260px;min-width:220px}
+.clw{overflow-x:auto}.clt{width:100%;border-collapse:collapse;font-size:13.5px;min-width:860px}
+.clt th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:12px 14px;border-bottom:1px solid var(--line);background:#FAFAFC}
+.clt td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}.clt tr:last-child td{border-bottom:0}.clt tbody tr:hover{background:#FAFAFD}
+.clt td small{display:block;color:var(--muted);font-size:12.5px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clt .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.clt td:nth-child(2),.clt td:nth-child(3){text-align:left}
+.clt .ok{color:var(--good);font-weight:700}.clt .wa{color:var(--warn,#b26b00);font-size:11.5px}
+.clt .acts{text-align:right;width:1%}.clt .acts .btn{display:block;width:100%;margin:0 0 6px}.clt .acts .btn:last-child{margin:0}.clt th,.clt td{padding-left:12px;padding-right:12px}
 /* tabla: ganancia según costo */
 .gc{margin-top:16px}.gc-wrap{overflow-x:auto;margin-top:6px}
 .gc-t{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
@@ -604,7 +611,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798404741";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798404994";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -2541,15 +2548,19 @@ function bindPedidos(m){
 function vClientes(){
   const q=(S.qc||"").toLowerCase();
   const stats=c=>{const ps=S.pedidos.filter(p=>p.clienteId===c.id&&p.estado!=="cancelado");return{n:ps.length,t:ps.reduce((a,p)=>a+totalP(p),0),u:ps.map(p=>p.fecha).sort().pop()||""}};
-  const cs=S.clientes.map(c=>({...c,_s:stats(c)})).filter(c=>!q||(c.nombre+" "+c.usuario+" "+(c.telefono||"")).toLowerCase().includes(q)).sort((a,b)=>b._s.t-a._s.t||String(b.creado).localeCompare(String(a.creado)));
+  const cs=S.clientes.map(c=>({...c,_s:stats(c)})).filter(c=>!q||(c.nombre+" "+c.usuario+" "+(c.telefono||"")+" "+(c.cedula||"")).toLowerCase().includes(q)).sort((a,b)=>b._s.t-a._s.t||String(b.creado).localeCompare(String(a.creado)));
   const tot=S.clientes.length,comp=S.clientes.filter(c=>stats(c).n>0).length;
   const kp='<div class="kpis"><div class="kpi"><span class="lab">Clientes registrados</span><span class="val">'+tot+'</span></div><div class="kpi"><span class="lab">Ya compraron</span><span class="val">'+comp+'</span><span class="note">'+(tot?pct(comp/tot):"—")+' de los registrados</span></div><div class="kpi"><span class="lab">Pedidos con cuenta</span><span class="val">'+S.pedidos.filter(p=>p.clienteId).length+'</span></div></div>';
-  const list=cs.length?'<div class="pgrid">'+cs.map(c=>'<div class="prod" style="cursor:default"><div class="top"><div style="min-width:0"><div class="name">'+esc(c.nombre||"Sin nombre")+'</div><div class="cat">'+esc(c.usuario)+'</div></div>'+(c._s.n?'<span class="pill good">'+c._s.n+' pedido'+(c._s.n>1?'s':'')+'</span>':'<span class="pill neutral">Sin compras</span>')+'</div>'+
-    '<div class="m" style="font-size:13.5px">Tel: <span class="num">'+esc(c.telefono||"—")+'</span><br>'+(lugarTxt(c.codigoPostal)?esc(lugarTxt(c.codigoPostal))+' · CP <span class="num">'+esc(c.codigoPostal)+'</span><br>':'')+esc(c.direccion||"Sin dirección")+'</div>'+
-    '<div class="foot"><span>Registrado '+esc(fmtDate(c.creado))+(c._s.u?' · última compra '+esc(fmtDate(c._s.u)):'')+'</span><span class="num" style="color:var(--ink);font-weight:600">'+crc(c._s.t)+'</span></div>'+
-    '<div class="toolbar"><button class="btn small" data-reset="'+esc(c.id)+'">Restablecer contraseña</button><button class="btn small danger" data-delc="'+esc(c.id)+'">Borrar</button></div></div>').join("")+'</div>'
+  const ced=v=>{const d=String(v||"").replace(/\D/g,"");return d.length===9?d[0]+"-"+d.slice(1,5)+"-"+d.slice(5):d.length===10?d[0]+"-"+d.slice(1,4)+"-"+d.slice(4):d||"—"};
+  const list=cs.length?'<div class="panel" style="padding:0;overflow:hidden"><div class="clw"><table class="clt"><thead><tr><th>Cliente</th><th>Cédula</th><th>Teléfono</th><th>Ubicación</th><th>Registrado</th><th class="num">Pedidos</th><th class="num">Compró</th><th></th></tr></thead><tbody>'+cs.map(c=>
+    '<tr><td><b>'+esc(c.nombre||"Sin nombre")+'</b><small>'+esc(c.usuario||"")+(c.verificado?' <span class="ok">✓</span>':c.verifEnviado?' <span class="wa" title="Todavía no confirma su correo">sin confirmar</span>':'')+'</small></td>'+
+    '<td class="num">'+esc(ced(c.cedula))+'</td><td class="num">'+esc(c.telefono||"—")+'</td>'+
+    '<td><span title="'+esc(c.direccion||"")+'">'+esc(lugarTxt(c.codigoPostal)||"—")+'</span><small title="'+esc(c.direccion||"")+'">'+esc(c.direccion||"")+'</small></td>'+
+    '<td>'+esc(fmtDate(c.creado))+(c._s.u?'<small>últ. compra '+esc(fmtDate(c._s.u))+'</small>':'')+'</td>'+
+    '<td class="num">'+(c._s.n?'<span class="pill good">'+c._s.n+'</span>':'<span class="pill neutral">0</span>')+'</td><td class="num"><b>'+crc(c._s.t)+'</b></td>'+
+    '<td class="acts"><button class="btn small" data-reset="'+esc(c.id)+'" title="Restablecer contraseña">Contraseña</button><button class="btn small danger" data-delc="'+esc(c.id)+'">Borrar</button></td></tr>').join("")+'</tbody></table></div></div>'
     :'<div class="panel empty"><b>'+(tot?'Ningún cliente coincide':'Todavía no hay clientes registrados')+'</b><span>Cuando un cliente cree su cuenta en el catálogo, aparece aquí con sus datos, sus pedidos y cuánto ha comprado.</span></div>';
-  return header("Clientes","Clientes que crearon su cuenta en pegasushyper.com")+kp+'<div class="toolbar"><input class="search" id="qc" type="search" placeholder="Buscar por nombre, correo o teléfono" value="'+esc(S.qc||"")+'" aria-label="Buscar cliente"></div>'+list;
+  return header("Clientes","Clientes que crearon su cuenta en pegasushyper.com")+kp+'<div class="toolbar"><input class="search" id="qc" type="search" placeholder="Buscar por nombre, correo, cédula o teléfono" value="'+esc(S.qc||"")+'" aria-label="Buscar cliente"></div>'+list;
 }
 function bindClientes(m){
   const q=$("#qc");if(q)q.addEventListener("input",()=>{S.qc=q.value;const pos=q.selectionStart;render();const nq=$("#qc");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}});
