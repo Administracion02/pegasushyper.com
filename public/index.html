@@ -491,6 +491,29 @@ ul.specs-lg,ul.specs{padding-left:0!important;margin-left:0!important}
 .pd .x{z-index:4}
 .xm{display:none}
 @media(max-width:900px){.pd .x{display:none}.xm{display:grid;place-items:center;position:fixed;z-index:80;top:calc(env(safe-area-inset-top,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:20px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer}}
+
+/* portada animada */
+.hfx{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+.hfx .sheen{position:absolute;top:-50%;left:-60%;width:40%;height:200%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.07),transparent);transform:rotate(12deg);animation:sheen 7s ease-in-out infinite}
+.hfx .parts{position:absolute;inset:-40% 0 0 0;background-image:radial-gradient(1.6px 1.6px at 12% 20%,rgba(255,255,255,.55),transparent 60%),radial-gradient(1.2px 1.2px at 32% 70%,rgba(180,175,255,.6),transparent 60%),radial-gradient(1.8px 1.8px at 58% 35%,rgba(120,220,235,.5),transparent 60%),radial-gradient(1.3px 1.3px at 78% 80%,rgba(255,255,255,.45),transparent 60%),radial-gradient(1.5px 1.5px at 90% 15%,rgba(180,175,255,.5),transparent 60%),radial-gradient(1.1px 1.1px at 45% 92%,rgba(255,255,255,.4),transparent 60%);background-size:100% 50%;animation:parts 16s linear infinite;opacity:.9}
+@keyframes sheen{0%,55%{left:-60%}100%{left:130%}}
+@keyframes parts{from{transform:translateY(0)}to{transform:translateY(25%)}}
+.slide .im.cut{position:relative}
+.slide .im.cut::before{content:"";position:absolute;left:50%;top:52%;width:62%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(130,125,255,.45),rgba(59,184,201,.12) 55%,transparent 70%);filter:blur(6px);animation:halo 5s ease-in-out infinite;z-index:-1}
+@keyframes halo{0%,100%{transform:translate(-50%,-50%) scale(.92);opacity:.7}50%{transform:translate(-50%,-50%) scale(1.08);opacity:1}}
+.slide.on .im.cut img{animation:popIn 1s var(--ease) both,flota 5s ease-in-out 1s infinite}
+@keyframes flota{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-16px) rotate(1.2deg)}}
+.slide.on .cta{animation:fadeUp .8s var(--ease) .32s both,ctaPulse 2.8s ease-in-out 1.4s infinite}
+@keyframes ctaPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}50%{box-shadow:0 0 0 10px rgba(255,255,255,0)}}
+.dots button{position:relative;overflow:hidden}
+.dots button.on{background:rgba(255,255,255,.3)}
+.dots button.on::after{content:"";position:absolute;inset:0;background:#fff;transform-origin:left;animation:dotFill 5.5s linear both}
+@keyframes dotFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.side .mini img{animation:miniF 4.5s ease-in-out infinite}.side .mini:nth-child(2) img{animation-delay:-2.2s}
+@keyframes miniF{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.side>*:hover img{animation-play-state:paused}
+.slide .tx{padding-bottom:54px}
+.mini .mspec{display:block;font-size:12.5px;color:var(--muted,#6b6b7b);margin:2px 0 4px}
 </style>
 </head>
 <body>
@@ -795,18 +818,19 @@ function renderHero(){
   const lap=PRODUCTS.find(p=>p.id==="NBTOS848"&&!p.agotado);
   const slides=[
     lap&&{p:lap,open:lap.id,e:"Laptop 2 en 1 · Dynabook Portégé X30W",h:"Laptop y tablet en un solo equipo",t:"Core Ultra 7 · 32 GB RAM · SSD 512 GB. Pantalla táctil de 13,3\" que gira 360°, con lápiz.",img:"img/hero-x30w.webp?v="+IMGV,cut:1,precio:lap.precio},
+    ...[["NBTOS002","Laptop 2 en 1 · Dynabook Portégé X45W-M","Laptop, tienda o tableta","hero-x45w"],["NBLEN811","Lenovo ThinkPad E16","Potencia para todo el día","hero-e16"],["NBTOS852","Dynabook Tecra A60-M","Pantalla grande para la oficina","hero-a60"]].map(([id,e,h,im])=>{const p=PRODUCTS.find(x=>x.id===id&&!x.agotado);if(!p)return null;const o=specsOf(p);return{p,open:id,e,h,t:o?[o.cpu,o.ram?o.ram+" RAM":"",o.disco,"pantalla "+(o.tactil?"táctil ":"")+"de "+o.pan].filter(Boolean).join(" · ")+".":"",img:"img/"+im+".webp?v="+IMGV,cut:1,precio:p.precio}}),
     {p:pick("Audífonos"),e:"Audio inalámbrico",h:"Su música, sin cables",t:"Audífonos Bluetooth con estuche de carga y cancelación de ruido."},
     {p:pick("Moto"),e:"Para motociclistas",h:"Hable y escuche música en la moto",t:"Intercomunicadores Bluetooth para casco, fáciles de instalar."},
     {p:pick("Iluminación")||pick("Parlantes"),e:"Ambiente y estilo",h:"Ilumine su espacio",t:"Luces y parlantes con colores RGB para su cuarto, escritorio o setup gamer."}
-  ].filter(s=>s.p);
-  $("#slides").innerHTML=slides.map((s,i)=>'<div class="slide'+(i===0?' on':'')+'" aria-hidden="'+(i!==0)+'"><div class="tx"><span class="eyebrow">'+esc(s.e)+'</span><h2>'+esc(s.h)+'</h2><p>'+esc(s.t)+'</p><span class="price">'+(s.precio?crc(s.precio)+' <small class="ivah">IVA incluido</small>':'Desde '+crc(Math.min(...PRODUCTS.filter(p=>p.categoria===s.p.categoria).map(p=>p.precio))))+'</span>'+(s.open?'<button class="cta" type="button" data-open="'+esc(s.open)+'">Ver laptop →</button>':'<button class="cta" type="button" data-cat="'+esc(s.p.categoria)+'">Ver '+esc(s.p.categoria.toLowerCase())+' →</button>')+'</div><div class="im'+(s.cut?' cut':'')+'"><img src="'+esc(s.img||s.p.foto)+'" alt="'+esc(s.p.nombre)+'" width="'+(s.cut?450:310)+'" height="'+(s.cut?417:310)+'"></div></div>').join("")+
+  ].filter(s=>s&&s.p);
+  $("#slides").innerHTML='<div class="hfx" aria-hidden="true"><i class="sheen"></i><i class="parts"></i></div>'+slides.map((s,i)=>'<div class="slide'+(i===0?' on':'')+'" aria-hidden="'+(i!==0)+'"><div class="tx"><span class="eyebrow">'+esc(s.e)+'</span><h2>'+esc(s.h)+'</h2><p>'+esc(s.t)+'</p><span class="price">'+(s.precio?crc(s.precio)+' <small class="ivah">IVA incluido</small>':'Desde '+crc(Math.min(...PRODUCTS.filter(p=>p.categoria===s.p.categoria).map(p=>p.precio))))+'</span>'+(s.open?'<button class="cta" type="button" data-open="'+esc(s.open)+'">Ver laptop →</button>':'<button class="cta" type="button" data-cat="'+esc(s.p.categoria)+'">Ver '+esc(s.p.categoria.toLowerCase())+' →</button>')+'</div><div class="im'+(s.cut?' cut':'')+'"><img src="'+esc(s.img||s.p.foto)+'" alt="'+esc(s.p.nombre)+'" width="'+(s.cut?450:310)+'" height="'+(s.cut?417:310)+'"></div></div>').join("")+
     '<div class="dots">'+slides.map((s,i)=>'<button type="button" aria-label="Ver banner '+(i+1)+'" class="'+(i===0?'on':'')+'" data-dot="'+i+'"></button>').join("")+'</div>';
   const go=i=>{heroI=i;$$(".slide").forEach((s,k)=>{s.classList.toggle("on",k===i);s.setAttribute("aria-hidden",k!==i)});$$("[data-dot]").forEach((d,k)=>d.classList.toggle("on",k===i))};
   $$("[data-dot]").forEach(d=>d.addEventListener("click",()=>{go(+d.dataset.dot);clearInterval(heroT)}));
   clearInterval(heroT);if(slides.length>1&&!matchMedia("(prefers-reduced-motion: reduce)").matches)heroT=setInterval(()=>go((heroI+1)%slides.length),5500);
   let side=[pick("Power banks")||pick("Cargadores"),pick("Relojes")||pick("Gaming")].filter(Boolean);
   if(side.length<2){const L=PRODUCTS.filter(p=>p.categoria==="Laptops"&&!p.agotado&&p.id!=="NBTOS848");const top=[...L].sort((a,b)=>b.precio-a.precio)[0],bar=[...L].sort((a,b)=>a.precio-b.precio)[0];const byP=[...L].sort((a,b)=>b.precio-a.precio);side=side.concat(byP.slice(0,3),[...byP].reverse().slice(0,3)).filter((x,i,a)=>x&&a.indexOf(x)===i).slice(0,6)}
-  $("#side").innerHTML=side.map(p=>'<button class="mini" type="button" data-open="'+esc(p.id)+'"><div><span class="eyebrow">'+esc(p.categoria)+'</span><h3>'+esc(p.nombre)+'</h3><span class="num">'+crc(p.precio)+'</span></div><img src="'+esc(p.foto)+'" alt="" width="96" height="96" onerror="this.closest(\'.mini\').remove()"></button>').join("");
+  $("#side").innerHTML=side.map(p=>'<button class="mini" type="button" data-open="'+esc(p.id)+'"><div><span class="eyebrow">'+esc(p.marca||p.categoria)+'</span><h3>'+esc(specsOf(p)&&p.modelo?p.modelo:p.nombre)+'</h3>'+(specsOf(p)?'<span class="mspec">'+esc(specsOf(p).cpuC+' · '+(specsOf(p).ram||'')+' · '+specsOf(p).pan)+'</span>':'')+'<span class="num">'+crc(p.precio)+'</span></div><img src="'+esc(p.foto)+'" alt="" width="96" height="96" onerror="this.closest(\'.mini\').remove()"></button>').join("");
 }
 
 /* ---------- product detail ---------- */
