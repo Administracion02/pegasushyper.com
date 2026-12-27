@@ -254,14 +254,57 @@ async function fallo(env, L) {
 }
 async function exito(env, L) { await env.DB.prepare("DELETE FROM docs WHERE col='limites' AND id=?").bind(L.ku).run(); }
 const msjBloqueo = (m) => json({ error: "Demasiados intentos fallidos. Por seguridad, espere " + m + " minuto" + (m === 1 ? "" : "s") + " e intente de nuevo." }, 429);
-async function correoAdmin(env, host, asunto, txt) {
+async function correoAdmin(env, host, asunto, txt, d) {
   const c = await getCfg(env.DB), to = c.adminCorreo || normUser(env.ADMIN_EMAIL) || c.informeCorreo;
-  return enviarCorreo(env, host, to, asunto, txt);
+  return enviarCorreo(env, host, to, asunto, txt, d);
 }
-async function enviarCorreo(env, host, to, asunto, txt) {
+// fecha y hora de Costa Rica para los correos
+function horaCR(ts) {
+  try { return new Date(ts || Date.now()).toLocaleString("es-CR", { timeZone: "America/Costa_Rica", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }); }
+  catch { return new Date((ts || Date.now()) - 6 * 3600e3).toISOString().slice(0, 16).replace("T", " ") + " (hora de Costa Rica)"; }
+}
+const escH = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+// plantilla de los correos con el diseño de la tienda (tablas y estilos en línea para que se vea bien en Gmail, Outlook y el celular)
+// d: { pre, eye, titulo, parr:[], codigo, codigoNota, datos:[[k,v]], boton:[texto,url], parr2:[], nota }
+function correoHTML(host, d) {
+  const base = "https://" + String(host || "pegasushyper.com").replace(/^www\./, "");
+  const F = "font-family:Figtree,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
+  const p = (t, st) => '<p style="margin:0 0 14px;' + F + 'font-size:15px;line-height:1.6;color:#3A3A46;' + (st || "") + '">' + escH(t) + "</p>";
+  let h = "";
+  if (d.eye) h += '<p style="margin:0 0 8px;' + F + 'font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#5A57C9">' + escH(d.eye) + "</p>";
+  if (d.titulo) h += '<h1 style="margin:0 0 16px;' + F + 'font-size:24px;line-height:1.25;font-weight:700;color:#121216">' + escH(d.titulo) + "</h1>";
+  (d.parr || []).forEach((t) => (h += p(t)));
+  if (d.codigo) h += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td align="center" style="background:#F1F0FF;border:1px solid #DCDAFB;border-radius:14px;padding:22px 12px">' +
+    '<div style="font-family:\'SF Mono\',Menlo,Consolas,\'Courier New\',monospace;font-size:36px;font-weight:700;letter-spacing:10px;color:#121216;padding-left:10px">' + escH(d.codigo) + "</div>" +
+    (d.codigoNota ? '<div style="' + F + 'font-size:13px;color:#6A6A76;margin-top:8px">' + escH(d.codigoNota) + "</div>" : "") + "</td></tr></table>";
+  if (d.boton) h += '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="border-radius:12px;background:#121216"><a href="' + escH(d.boton[1]) + '" style="display:inline-block;padding:14px 26px;' + F + 'font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px">' + escH(d.boton[0]) + " &rarr;</a></td></tr></table>";
+  if (d.datos && d.datos.length) h += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border-top:1px solid #E4E4EA">' + d.datos.filter((x) => x[1]).map((x) =>
+    '<tr><td style="padding:11px 0;border-bottom:1px solid #E4E4EA;' + F + 'font-size:13.5px;color:#6A6A76;width:38%;vertical-align:top">' + escH(x[0]) + '</td><td style="padding:11px 0;border-bottom:1px solid #E4E4EA;' + F + 'font-size:14px;color:#121216;font-weight:600;vertical-align:top">' + escH(x[1]) + "</td></tr>").join("") + "</table>";
+  (d.parr2 || []).forEach((t) => (h += p(t, "font-size:13px;color:#6A6A76;overflow-wrap:anywhere;word-break:normal")));
+  if (d.nota) h += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 4px"><tr><td style="background:#FBF7EC;border-left:3px solid #C79A2E;border-radius:8px;padding:12px 14px;' + F + 'font-size:13.5px;line-height:1.5;color:#4A4636">' + escH(d.nota) + "</td></tr></table>";
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>' + escH(d.titulo || "Pegasus Hyper") + "</title></head>" +
+    '<body style="margin:0;padding:0;background:#F4F4F7">' +
+    (d.pre ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">' + escH(d.pre) + "</div>" : "") +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F4F7"><tr><td align="center" style="padding:28px 14px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid #E4E4EA">' +
+    '<tr><td style="background:#0A0A0C;padding:26px 32px 22px"><a href="' + base + '" style="text-decoration:none"><img src="' + base + '/img/logo-correo.png" width="230" height="17" alt="PEGASUS HYPER" style="display:block;border:0;width:230px;height:auto;color:#FFFFFF;' + F + 'font-size:18px;letter-spacing:4px"></a>' +
+    '<div style="' + F + 'font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#9A9AA8;margin-top:10px">Tecnología · Costa Rica</div></td></tr>' +
+    '<tr><td style="height:3px;line-height:3px;font-size:0;background:#6C69D6;background-image:linear-gradient(90deg,#6C69D6,#8E8BF0,#3BB8C9)">&nbsp;</td></tr>' +
+    '<tr><td style="padding:32px 32px 18px">' + h + "</td></tr>" +
+    '<tr><td style="padding:18px 32px 26px;border-top:1px solid #EEEEF3"><p style="margin:0 0 4px;' + F + 'font-size:12.5px;color:#6A6A76"><b style="color:#121216">Pegasus Hyper</b> · Envíos a todo Costa Rica · 1 año de garantía</p>' +
+    '<p style="margin:0;' + F + 'font-size:12px;color:#9A9AA8"><a href="' + base + '" style="color:#5A57C9;text-decoration:none">' + base.replace("https://", "") + "</a> · Este correo se envió automáticamente, no hace falta responderlo.</p></td></tr>" +
+    "</table></td></tr></table></body></html>";
+}
+const b64 = (t) => btoa(String.fromCharCode(...enc.encode(t))).replace(/.{76}/g, "$&\r\n");
+async function enviarCorreo(env, host, to, asunto, txt, d) {
   if (!env.CORREO || !to) return false;
-  const from = "informes@" + String(host || "pegasushyper.com").replace(/^www\./, "");
-  const raw = ["From: Pegasus Hyper <" + from + ">", "To: " + to, "Subject: =?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode(asunto))) + "?=", "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomUUID() + "@" + from.split("@")[1] + ">", "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", btoa(String.fromCharCode(...enc.encode(txt))).replace(/.{76}/g, "$&\r\n")].join("\r\n");
+  const dom = String(host || "pegasushyper.com").replace(/^www\./, ""), from = "informes@" + dom;
+  const head = ["From: Pegasus Hyper <" + from + ">", "To: " + to, "Subject: =?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode(asunto))) + "?=", "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomUUID() + "@" + dom + ">", "MIME-Version: 1.0"];
+  let raw;
+  if (d) {
+    const bd = "ph-" + crypto.randomUUID();
+    raw = [...head, 'Content-Type: multipart/alternative; boundary="' + bd + '"', "", "--" + bd, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(txt), "--" + bd, 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(correoHTML(dom, d)), "--" + bd + "--", ""].join("\r\n");
+  } else raw = [...head, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(txt)].join("\r\n");
   try { const { EmailMessage } = await import("cloudflare:email"); await env.CORREO.send(new EmailMessage(from, to, raw)); return true; } catch { return false; }
 }
 // dispositivo de confianza: 30 días sin pedir código; deja de valer si cambia la contraseña
@@ -295,8 +338,11 @@ async function segundoPaso(env, req, url, b) {
     const cod = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
     await putDoc(env.DB, "sistema", "otp", { h: await hmac(env.ADMIN_PASSWORD, "otp:" + cod), exp: Date.now() + 10 * 60000, creado: Date.now(), n: 0 });
     const cf = req.cf || {};
+    const lugar = [cf.city, cf.country].filter(Boolean).join(", ");
     const enviado = await correoAdmin(env, url.hostname, "Código para entrar al panel: " + cod,
-      "Hola,\r\n\r\nSu código para entrar al panel de Pegasus Hyper es:\r\n\r\n        " + cod + "\r\n\r\nVence en 10 minutos.\r\nIntento desde: " + [cf.city, cf.country].filter(Boolean).join(", ") + " (" + dispDe(req) + ").\r\n\r\nSi no fue usted, alguien conoce su contraseña: cámbiela de inmediato en Ajustes → Seguridad.\r\n");
+      "Hola,\r\n\r\nSu código para entrar al panel de Pegasus Hyper es: " + cod + "\r\n\r\nVence en 10 minutos.\r\nIntento desde: " + lugar + " (" + dispDe(req) + ").\r\n\r\nSi no fue usted, alguien conoce su contraseña: cámbiela de inmediato en Ajustes → Seguridad.\r\n",
+      { pre: "Su código es " + cod + ". Vence en 10 minutos.", eye: "Seguridad del panel", titulo: "Su código para entrar", parr: ["Escriba este código en la pantalla de ingreso del panel de Pegasus Hyper."], codigo: cod, codigoNota: "Vence en 10 minutos · sirve una sola vez",
+        datos: [["Intento desde", lugar], ["Dispositivo", dispDe(req)], ["Fecha", horaCR()]], nota: "¿No fue usted? Alguien conoce su contraseña. Cámbiela de inmediato en el panel, en Ajustes → Seguridad, y no comparta este código con nadie." });
     if (!enviado) return null; // si el correo no sale, no se deja a la dueña afuera
   }
   return json({ ok: false, paso: "codigo", mensaje: "Le enviamos un código de 6 dígitos a su correo. Escríbalo para entrar." });
@@ -316,8 +362,11 @@ async function registrarAcceso(env, req, url, ok, quien, tipo) {
   await env.DB.prepare("DELETE FROM docs WHERE col='accesos' AND id NOT IN (SELECT id FROM docs WHERE col='accesos' ORDER BY id DESC LIMIT 300)").run();
   // aviso si la dueña entra desde un país o dispositivo que nunca se había usado
   if (ok && e.tipo === "admin" && previos.length && !previos.some((a) => a.pais === e.pais && a.disp === e.disp)) {
+    const lug = [e.ciudad, e.pais].filter(Boolean).join(", ");
     await correoAdmin(env, url.hostname, "Nuevo acceso al panel de Pegasus Hyper",
-      "Hola,\r\n\r\nAlguien entró al panel desde un dispositivo o lugar nuevo:\r\n\r\n  " + disp + "\r\n  " + [e.ciudad, e.pais].filter(Boolean).join(", ") + "\r\n  " + new Date(e.ts - 6 * 3600e3).toISOString().slice(0, 16).replace("T", " ") + " (hora de Costa Rica)\r\n\r\nSi fue usted, no tiene que hacer nada. Si no, cambie su contraseña de inmediato en Ajustes → Seguridad.\r\n");
+      "Hola,\r\n\r\nAlguien entró al panel desde un dispositivo o lugar nuevo:\r\n\r\n  " + disp + "\r\n  " + lug + "\r\n  " + horaCR(e.ts) + "\r\n\r\nSi fue usted, no tiene que hacer nada. Si no, cambie su contraseña de inmediato en Ajustes → Seguridad.\r\n",
+      { pre: "Entraron al panel desde " + disp + (lug ? " en " + lug : "") + ".", eye: "Seguridad del panel", titulo: "Nuevo acceso al panel", parr: ["Alguien entró al panel de Pegasus Hyper desde un dispositivo o un lugar que no se había usado antes."],
+        datos: [["Dispositivo", disp], ["Lugar", lug], ["Fecha", horaCR(e.ts)]], nota: "Si fue usted, no tiene que hacer nada. Si no, cambie su contraseña de inmediato en Ajustes → Seguridad y use «Cerrar todas las sesiones»." });
   }
 }
 function respAdmin(body, cookies) {
@@ -411,8 +460,11 @@ async function linkVerif(env, origin, id) {
 }
 async function correoVerif(env, url, id, c) {
   const link = await linkVerif(env, url.origin.replace("://www.", "://"), id);
+  const nom = String(c.nombre || "").split(" ")[0];
   return enviarCorreo(env, url.hostname, c.usuario, "Confirme su cuenta en Pegasus Hyper",
-    "Hola " + String(c.nombre || "").split(" ")[0] + ",\r\n\r\nGracias por crear su cuenta en Pegasus Hyper.\r\n\r\nPara confirmar que este es su correo, abra este enlace:\r\n\r\n" + link + "\r\n\r\nEl enlace vence en 7 días. Si usted no creó esta cuenta, ignore este mensaje.\r\n\r\nPegasus Hyper · pegasushyper.com\r\n");
+    "Hola " + nom + ",\r\n\r\nGracias por crear su cuenta en Pegasus Hyper.\r\n\r\nPara confirmar que este es su correo, abra este enlace:\r\n\r\n" + link + "\r\n\r\nEl enlace vence en 7 días. Si usted no creó esta cuenta, ignore este mensaje.\r\n\r\nPegasus Hyper · pegasushyper.com\r\n",
+    { pre: "Confirme su correo para empezar a comprar.", eye: "Su cuenta", titulo: "¡Hola" + (nom ? ", " + nom : "") + "!", parr: ["Gracias por crear su cuenta en Pegasus Hyper.", "Confirme que este es su correo para poder hacer pedidos, subir comprobantes de pago y ver el estado de sus compras."],
+      boton: ["Confirmar mi correo", link], parr2: ["Si el botón no funciona, copie y pegue este enlace en el navegador: " + link], nota: "El enlace vence en 7 días. Si usted no creó esta cuenta, ignore este mensaje." });
 }
 // enlace firmado al PDF del desglose de un pedido (se manda por WhatsApp y está en la cuenta del cliente)
 async function linkPDF(env, origin, id) { return origin.replace("://www.", "://") + "/api/pedido.pdf?i=" + encodeURIComponent(id) + "&s=" + (await hmac(env.ADMIN_PASSWORD, "pdf:" + id)).slice(0, 32); }
@@ -554,8 +606,11 @@ async function cuenta(req, env, path) {
     const ts = Date.now();
     await putDoc(db, "comprobantes", ped.id, { pedidoId: ped.id, codigo: ped.codigo, clienteId: c.id, ts, tipo: m[1], nombre: s(b.nombre, 120), archivo: a });
     await putDoc(db, "pedidos", ped.id, { ...ped, comprobante: { ts, estado: "pendiente", tipo: m[1] } });
-    await correoAdmin(env, new URL(req.url).hostname, "Comprobante de pago: pedido " + ped.codigo,
-      "Hola,\r\n\r\n" + (c.nombre || "Un cliente") + " subió el comprobante de pago del pedido " + ped.codigo + ".\r\n\r\nRevíselo en el panel: Pedidos → " + ped.codigo + " → Ver comprobante.\r\n");
+    { const hst = new URL(req.url).hostname;
+    await correoAdmin(env, hst, "Comprobante de pago: pedido " + ped.codigo,
+      "Hola,\r\n\r\n" + (c.nombre || "Un cliente") + " subió el comprobante de pago del pedido " + ped.codigo + ".\r\n\r\nRevíselo en el panel: Pedidos → " + ped.codigo + " → Ver comprobante.\r\n",
+      { pre: (c.nombre || "Un cliente") + " subió el comprobante del pedido " + ped.codigo + ".", eye: "Pedidos", titulo: "Nuevo comprobante de pago", parr: [(c.nombre || "Un cliente") + " subió el comprobante de pago de su pedido. Revíselo y, si todo está bien, márquelo como verificado para preparar el envío."],
+        datos: [["Pedido", ped.codigo], ["Cliente", c.nombre || ""], ["Total", ped.total ? "₡" + Math.round(ped.total).toLocaleString("es-CR") : ""], ["Recibido", horaCR(ts)]], boton: ["Revisar en el panel", "https://" + hst.replace(/^www\./, "") + "/admin/#pedidos"] }); }
     return json({ ok: true, comprobante: { ts, estado: "pendiente" } });
   }
   if (path === "/api/cuenta" && req.method === "PUT") {
@@ -864,10 +919,11 @@ async function recuperar(req, env, path, url) {
     if (env.CORREO && to && !(prev && Date.now() - prev.creado < 120000)) {
       const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, "0")).join("");
       await putDoc(env.DB, "sistema", "reset", { hash: await hmac(env.ADMIN_PASSWORD, "r:" + token), creado: Date.now(), exp: Date.now() + 30 * 60000 });
-      const link = url.origin + "/admin/#restablecer=" + token, from = "informes@" + url.hostname.replace(/^www\./, "");
+      const link = url.origin.replace("://www.", "://") + "/admin/#restablecer=" + token;
       const txt = "Hola,\r\n\r\nPidieron cambiar la contraseña del panel de " + (c.nombre || "Pegasus Hyper") + ".\r\nPara poner una nueva, abra este enlace (vence en 30 minutos y sirve una sola vez):\r\n\r\n" + link + "\r\n\r\nSi no fue usted, ignore este correo: su contraseña no cambia.\r\n";
-      const raw = ["From: Pegasus Hyper <" + from + ">", "To: " + to, "Subject: =?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode("Recuperar la contraseña del panel"))) + "?=", "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomUUID() + "@" + from.split("@")[1] + ">", "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", btoa(String.fromCharCode(...enc.encode(txt))).replace(/.{76}/g, "$&\r\n")].join("\r\n");
-      try { const { EmailMessage } = await import("cloudflare:email"); await env.CORREO.send(new EmailMessage(from, to, raw)); } catch {}
+      await enviarCorreo(env, url.hostname, to, "Recuperar la contraseña del panel", txt,
+        { pre: "Enlace para poner una contraseña nueva. Vence en 30 minutos.", eye: "Seguridad del panel", titulo: "Cambiar la contraseña", parr: ["Pidieron cambiar la contraseña del panel de " + (c.nombre || "Pegasus Hyper") + ". Para poner una nueva, use este botón:"],
+          boton: ["Poner una contraseña nueva", link], parr2: ["Si el botón no funciona, copie y pegue este enlace en el navegador: " + link], nota: "El enlace vence en 30 minutos y sirve una sola vez. Si no fue usted, ignore este correo: su contraseña no cambia." });
     }
     await espera();
     // la respuesta es la misma siempre, para no revelar si hay un correo configurado
