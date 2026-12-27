@@ -10,7 +10,7 @@ import { equipo, adminEquipo, loginEmpleado } from "./equipo.js";
 const LUGAR = {};
 for (const [prov, cants] of CR) for (const [cant, dists] of cants) for (const [cp, dist] of dists) LUGAR[cp] = { provincia: prov, canton: cant, distrito: dist };
 
-const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios", "sugerencias"];
+const COLS = ["productos", "ventas", "campanas", "gastos", "pedidos", "fotos", "clientes", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios", "sugerencias", "resenas"];
 const DEFAULT_CFG = {
   nombre: "Pegasus Hyper", fijos: 0, iva: false, ivaTasa: 0.13, comision: 0.04, publicidad: 0.10, margen: 0.30,
   margenMin: 0.15, empaque: 300, envio: 0, redondeo: 500, roas: 3, whatsapp: "50661611731", prefijo: "PH",
@@ -448,9 +448,26 @@ async function cuenta(req, env, path) {
   if (!c) return json({ error: "Inicie sesión" }, 401);
   if (path === "/api/cuenta" && req.method === "GET") {
     const pedidos = (await listCol(db, "pedidos")).filter((p) => p.clienteId === c.id)
-      .map((p) => ({ codigo: p.codigo, fecha: p.fecha, estado: p.estado, items: (p.items || []).map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, precio: i.precio })), envio: p.envio, envioCosto: p.envioCosto, pago: p.pago || "", guia: p.guia || "", comprobante: p.comprobante ? { ts: p.comprobante.ts, estado: p.comprobante.estado, nota: p.comprobante.nota || "" } : null }))
+      .map((p) => ({ codigo: p.codigo, fecha: p.fecha, estado: p.estado, items: (p.items || []).map((i) => ({ productoId: i.productoId || "", nombre: i.nombre, cantidad: i.cantidad, precio: i.precio })), envio: p.envio, envioCosto: p.envioCosto, pago: p.pago || "", guia: p.guia || "", comprobante: p.comprobante ? { ts: p.comprobante.ts, estado: p.comprobante.estado, nota: p.comprobante.nota || "" } : null }))
       .sort((a, b) => String(b.fecha + b.codigo).localeCompare(String(a.fecha + a.codigo)));
-    return json({ cliente: publicCustomer(c), pedidos });
+    const resenas = (await listCol(db, "resenas")).filter((r) => r.clienteId === c.id).map((r) => ({ productoId: r.productoId, estrellas: r.estrellas, texto: r.texto, estado: r.estado }));
+    return json({ cliente: publicCustomer(c), pedidos, resenas });
+  }
+  // reseñas: solo de productos que el cliente compró y ya recibió; una por producto (la puede editar)
+  if (path === "/api/cuenta/resena" && req.method === "POST") {
+    const pid = String(b.productoId || ""), est = Math.round(Number(b.estrellas));
+    if (!(est >= 1 && est <= 5)) return json({ error: "Escoja de 1 a 5 estrellas." }, 400);
+    const texto = s(b.texto, 600);
+    const peds = (await listCol(db, "pedidos")).filter((p) => p.clienteId === c.id && p.estado === "entregado" && (p.items || []).some((i) => i.productoId === pid));
+    if (!pid || !peds.length) return json({ error: "Puede calificar un producto cuando ya le haya llegado." }, 400);
+    const L = await limite(env, req, "res-" + c.id);
+    if (L.bloqueado) return msjBloqueo(L.bloqueado);
+    await fallo(env, L);
+    const it = peds[0].items.find((i) => i.productoId === pid), id = "r-" + c.id + "-" + pid;
+    const prev = await getDoc(db, "resenas", id);
+    const partes = String(c.nombre || "Cliente").trim().split(/\s+/), nom = partes[0] + (partes[1] ? " " + partes[1].charAt(0).toUpperCase() + "." : "");
+    await putDoc(db, "resenas", id, { productoId: pid, producto: it ? it.nombre : "", clienteId: c.id, nombre: nom, provincia: c.provincia || "", estrellas: est, texto, fecha: crDate(), pedido: peds[0].codigo, estado: "pendiente", respuesta: prev ? prev.respuesta || "" : "" });
+    return json({ ok: true });
   }
   // el cliente sube el comprobante de pago de un pedido suyo (foto o PDF)
   if (path === "/api/cuenta/comprobante" && req.method === "POST") {
@@ -615,7 +632,7 @@ async function admin(req, env, path) {
   const db = env.DB;
   if (path === "/api/admin/all" && req.method === "GET") {
     const out = { cfg: await getCfg(db) };
-    for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios", "sugerencias"]) out[c] = await listCol(db, c);
+    for (const c of ["productos", "ventas", "campanas", "gastos", "pedidos", "seguimientos", "proveedores", "ingresos", "personal", "planillas", "recordatorios", "sugerencias", "resenas"]) out[c] = await listCol(db, c);
     // una sola vez: agregar a la lista de gastos fijos los cobros que la dueña pidió tomar en cuenta
     const cf = await getDoc(db, "tienda", "config");
     if (cf && Array.isArray(cf.fijosLista) && !cf.migFijos2) {
@@ -902,6 +919,12 @@ async function manejar(req, env) {
       if (path === "/api/orders" && req.method === "POST") return await createOrder(req, env);
       if (path === "/api/evento" && req.method === "POST") return await evento(req, env);
       if (path === "/api/sugerencia" && req.method === "POST") return await sugerencia(req, env);
+      if (path === "/api/resenas" && req.method === "GET") {
+        await ensureSchema(env.DB);
+        const L = (await listCol(env.DB, "resenas")).filter((r) => r.estado === "publicada").sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 400)
+          .map((r) => ({ productoId: r.productoId, producto: r.producto, nombre: r.nombre, provincia: r.provincia, estrellas: r.estrellas, texto: r.texto, fecha: r.fecha, respuesta: r.respuesta || "" }));
+        return json({ resenas: L }, 200, { "cache-control": "public, max-age=120" });
+      }
       if (path.startsWith("/api/foto/") && req.method === "GET") return await foto(env, decodeURIComponent(path.slice(10)));
       if (path === "/api/login" && req.method === "POST") {
         if (!env.ADMIN_PASSWORD) return json({ error: "Falta configurar ADMIN_PASSWORD en Cloudflare" }, 503);
