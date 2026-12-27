@@ -115,6 +115,26 @@ function margenA(p, precio, c0) {
   const c = cfgCat(p, c0), ivaF = c.iva ? 1 + num(c.ivaTasa) : 1, neto = precio / ivaF;
   return neto ? 1 - num(c.comision) - num(c.fijos) - (pubDe(neto, c) + costoCoh(p, c)) / neto : -1;
 }
+// Solo equipos listos para usar: sin reacondicionados, sin Windows 10/modo S/sin Windows, sin HDD, RAM estándar, ≥256 GB, CPU actual.
+const NO_APTO_IDS = ["NBGAT604","NBHP023","NBDEL605","NBHP803","NBLEN901","NBLEN697","NBHP731","NBHP001","NBLEN002","NBLEN201","NBLEN200","NBACE400","NBLEN485","NBDEL600","NBTOS001","NBLEN809","NBLEN804","NBLEN802"];
+function noApto(p) {
+  if (!p) return true;
+  if (NO_APTO_IDS.includes(p.id)) return true;
+  const t = String(p.nombre || "") + " " + String(p.descripcion || "");
+  if (/reacondicionad|refurbish|open box/i.test(t)) return true;
+  if (/sin Windows|FreeDOS|sin sistema operativo|Windows 10|modo S\b|S mode/i.test(t)) return true;
+  if (/\bHDD\b|disco duro mec/i.test(t)) return true;
+  const ram = t.match(/(\d+)\s*GB(?:\s*DDR\d\w*)?\s*de memoria RAM/i);
+  if (ram && ![8, 16, 32, 64, 128].includes(+ram[1])) return true;
+  const d = t.match(/(?:SSD|disco)[^.\n]{0,20}?de (\d+)\s*GB/i);
+  if (d && +d[1] < 256) return true;
+  const ig = t.match(/\bi[3579]-(\d{2})\d{2,3}[A-Z]/);
+  if (ig && +ig[1] <= 11) return true;
+  const ry = t.match(/Ryzen \d(?: Pro)? ([1-5])\d{3}[A-Z]/i);
+  if (ry) return true;
+  return false;
+}
+
 function preciosCoherentes(prods, c) {
   const out = {};
   for (const p of prods) out[p.id] = precioDe(p, c);
@@ -337,7 +357,7 @@ async function catalog(env) {
   if (c.autoAgotado !== false) for (const v of await listCol(env.DB, "ventas")) vendidos[v.productoId] = (vendidos[v.productoId] || 0) + num(v.cantidad);
   // a product whose stock is tracked shows as sold out on its own when the stock runs out
   const sinStock = (p) => c.autoAgotado !== false && num(p.stockInicial) + num(p.entradas) > 0 && num(p.stockInicial) + num(p.entradas) - (vendidos[p.id] || 0) <= 0;
-  const vis = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false && !/reacondicionad/i.test(p.nombre + " " + (p.descripcion || "")));
+  const vis = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false && !noApto(p));
   const pc = preciosCoherentes(vis, c);
   const prods = vis
     .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: pc[p.id], agotado: !!p.agotado || sinStock(p), tam: tamDe(p) }))
@@ -355,12 +375,12 @@ async function createOrder(req, env) {
   if (!s(b.cliente, 120) || !s(b.telefono, 40)) return json({ error: "Faltan nombre o teléfono" }, 400);
   const c = await getCfg(env.DB);
   const prods = await listCol(env.DB, "productos");
-  const pc = preciosCoherentes(prods.filter((p) => p.nombre && p.visible !== false && !/reacondicionad/i.test(p.nombre + " " + (p.descripcion || ""))), c);
+  const pc = preciosCoherentes(prods.filter((p) => p.nombre && p.visible !== false && !noApto(p)), c);
   const lines = [];
   for (const it of items) {
     const p = prods.find((x) => x.id === String(it.id));
     const q = Math.max(1, Math.min(50, Math.floor(num(it.cantidad))));
-    if (!p || p.visible === false || /reacondicionad/i.test(p.nombre + " " + (p.descripcion || ""))) return json({ error: "Un producto del pedido ya no está disponible. Recargue la página." }, 409);
+    if (!p || p.visible === false || noApto(p)) return json({ error: "Un producto del pedido ya no está disponible. Recargue la página." }, 409);
     lines.push({ productoId: p.id, nombre: p.nombre, cantidad: q, precio: pc[p.id] ?? precioDe(p, c), kg: kgTam(tamDe(p), c.tams) });
   }
   const env0 = (c.envios || []).find((e) => e.n === b.envio) || (c.envios || [])[0] || { n: "", c: 0 };
@@ -691,7 +711,7 @@ async function feed(env, url) {
   const x = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const vend = {};
   for (const v of await listCol(env.DB, "ventas")) vend[v.productoId] = (vend[v.productoId] || 0) + num(v.cantidad);
-  const visF = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false && !/reacondicionad/i.test(p.nombre + " " + (p.descripcion || "")));
+  const visF = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false && !noApto(p));
   const pcF = preciosCoherentes(visF, c);
   const items = visF.map((p) => {
     const tracked = num(p.stockInicial) + num(p.entradas) > 0;
