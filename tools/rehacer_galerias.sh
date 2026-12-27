@@ -72,5 +72,7 @@ $T MOSAM300 /home/claude/mon/m8/m3.png /home/claude/mon/m8/m4.png /home/claude/m
 $T MOAOC150 /home/claude/mon/16t/t4.png /home/claude/mon/16t/t3.png /home/claude/mon/16t/t1.png /home/claude/mon/16t/t2.png
 $T MOSAM254 /home/claude/mon/s24/s2.png /home/claude/mon/s24/s4.png
 $T MODEL165 /home/claude/mon/e22/d1.png /home/claude/mon/e22/d2.png /home/claude/mon/e22/d4.png /home/claude/mon/e22/d3.png
+$T MOSAM275 /home/claude/mon/s24/s2.png /home/claude/mon/s24/s4.png
+$T MOSAM328 /home/claude/mon/s24/s2.png /home/claude/mon/s24/s4.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
