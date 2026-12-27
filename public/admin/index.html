@@ -572,18 +572,23 @@ async function saveCfg(cfg){
 }
 function vLogin(){
   return '<div class="panel" style="max-width:420px;margin:40px auto;display:grid;gap:14px"><h1 style="font-size:24px">Administración</h1><p class="sub" style="margin:0">Escriba su correo y su contraseña para entrar al panel de la tienda.</p>'+
-   '<form id="loginf" style="display:grid;gap:12px"><label class="f" for="lg-c">Correo<input id="lg-c" type="email" autocomplete="username" required></label><label class="f" for="pw">Contraseña<input id="pw" type="password" autocomplete="current-password" required></label><div id="loginerr" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="loginb">Entrar</button></form>'+
+   '<form id="loginf" style="display:grid;gap:12px"><label class="f" for="lg-c">Correo<input id="lg-c" type="email" autocomplete="username" required></label><label class="f" for="pw">Contraseña<input id="pw" type="password" autocomplete="current-password" required></label><div id="lg-2" style="display:none;gap:10px"><p class="muted" id="lg-2m" style="margin:0;font-size:13.5px"></p><label class="f" for="lg-k">Código de 6 dígitos<input id="lg-k" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" style="letter-spacing:.3em;font-size:18px"></label><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="lg-r"> No pedir código en este dispositivo por 30 días</label></div><div id="loginerr" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="loginb">Entrar</button></form>'+
    '<button type="button" class="btn" id="forgot" style="justify-self:start">¿Olvidó su contraseña?</button><a href="/" class="muted" style="font-size:13px">← Volver al catálogo</a></div>';
 }
 function bindLogin(){
   const f=$("#loginf");if(!f)return;$("#lg-c").focus();
   $("#forgot").addEventListener("click",()=>{S.mode="recuperar";render()});
   f.addEventListener("submit",async e=>{e.preventDefault();const b=$("#loginb");b.disabled=true;b.textContent="Entrando…";$("#loginerr").textContent="";
-    try{await api("/api/login",{method:"POST",body:JSON.stringify({correo:$("#lg-c").value,password:$("#pw").value})});S.mode="loading";render();await reload();startPoll()}
-    catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
+    try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({correo:$("#lg-c").value,password:$("#pw").value,codigo:$("#lg-k").value,recordar:$("#lg-r").checked})});
+      if(d.paso==="codigo"){$("#lg-2").style.display="grid";$("#lg-2m").textContent=d.mensaje||"Escriba el código que le enviamos a su correo.";$("#lg-k").focus();b.disabled=false;b.textContent="Verificar y entrar";return}
+      S.mode="loading";render();await reload();startPoll()}
+    catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent=$("#lg-2").style.display==="none"?"Entrar":"Verificar y entrar"}});
 }
+// cierre automático tras 60 minutos sin actividad
+let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
+setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798395338";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798398838";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -1219,7 +1224,15 @@ function vSeguridad(){
    '<span style="font-size:13.5px">'+(sg.codigo?'Tiene un código activo, creado el '+fmtDate(sg.codigo.slice(0,10))+'. Si genera otro, el anterior deja de servir.':'<b style="color:var(--bad)">Todavía no tiene un código.</b>')+'</span>'+
    '<div><button class="btn" data-act="sgCode">'+(sg.codigo?'Generar un código nuevo':'Generar código')+'</button></div></div>'+
    '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Correo de acceso y recuperación</b><span class="muted" style="font-size:13.5px">Con este correo y su contraseña entra al panel, y aquí le llega el enlace si olvida la contraseña. Si lo cambia, desde ese momento entra con el nuevo. '+(sg.correo?'El envío de correos está activo.':'Funciona cuando active el envío de correos (Para operar → Informe por correo).')+'</span>'+
-   '<div class="toolbar"><input class="search" id="sg-mail" type="email" value="'+esc(S.cfg.adminCorreo||S.cfg.informeCorreo||"")+'" placeholder="correo@ejemplo.com"><button class="btn" data-act="sgMail">Guardar</button></div></div></div>';
+   '<div class="toolbar"><input class="search" id="sg-mail" type="email" value="'+esc(S.cfg.adminCorreo||S.cfg.informeCorreo||"")+'" placeholder="correo@ejemplo.com"><button class="btn" data-act="sgMail">Guardar</button></div></div>'+
+   '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Protección activa</b><ul class="muted" style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.6">'+
+     '<li>Tras 5 intentos fallidos, ese acceso se bloquea 15 minutos.</li>'+
+     '<li>'+(sg.dosPasos?'Al entrar se pide un código de 6 dígitos que llega a su correo.':'<span style="color:var(--bad)">El código por correo se activa cuando el envío de correos esté configurado en Cloudflare.</span>')+'</li>'+
+     '<li>La sesión dura máximo '+(sg.horas||12)+' horas y se cierra sola tras 60 minutos sin uso.</li>'+
+     '<li>Si alguien entra desde un dispositivo o país nuevo, le llega un aviso al correo.</li></ul>'+
+     '<div><button class="btn" data-act="sgSalir">Cerrar sesión en todos los demás dispositivos</button></div></div>'+
+   '<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px"><b>Últimos accesos</b>'+(S.acc?(S.acc.length?'<div style="overflow-x:auto"><table class="tbl" style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:6px 8px">Fecha</th><th style="text-align:left;padding:6px 8px">Quién</th><th style="text-align:left;padding:6px 8px">Dispositivo</th><th style="text-align:left;padding:6px 8px">Lugar</th><th style="text-align:left;padding:6px 8px">Resultado</th></tr></thead><tbody>'+
+     S.acc.slice(0,30).map(a=>'<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px;white-space:nowrap">'+new Date(a.ts).toLocaleString("es-CR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})+'</td><td style="padding:6px 8px">'+esc(a.tipo==="equipo"?"Equipo: "+a.quien:a.quien)+'</td><td style="padding:6px 8px">'+esc(a.disp)+'</td><td style="padding:6px 8px">'+esc([a.ciudad,a.pais].filter(Boolean).join(", ")||"—")+'</td><td style="padding:6px 8px;color:'+(a.ok?'var(--ok,#1a7f4b)':'var(--bad)')+'">'+(a.ok?'Entró':'Falló')+'</td></tr>').join("")+'</tbody></table></div>':'<span class="muted" style="font-size:13.5px">Todavía no hay accesos registrados.</span>'):'<span class="muted" style="font-size:13.5px">Cargando…</span>')+'</div></div>';
 }
 async function bindSeguridad(m){
   const p=m.querySelector('[data-act="sgPass"]');if(!p)return;
@@ -1230,6 +1243,8 @@ async function bindSeguridad(m){
       openSheet("Su código de recuperación",'<p style="margin:0">Anótelo y guárdelo en un lugar seguro. <b>No se vuelve a mostrar.</b></p><div class="calc" style="text-align:center"><b class="num" style="font-size:22px;letter-spacing:.06em;user-select:all">'+esc(r.codigo)+'</b></div><p class="muted" style="margin:0">Si olvida la contraseña: en el panel toque “¿Olvidó su contraseña?”, escriba este código y ponga una contraseña nueva. Sirve una sola vez.</p>','<div class="right"><button class="btn" id="cd-cp">Copiar</button><button class="btn primary" data-close="1">Ya lo guardé</button></div>',()=>{$("#cd-cp").addEventListener("click",()=>copyText(r.codigo,"Código copiado"))});render()}
     catch(e){if(e.code!=="auth")toast("No se pudo generar el código.")}b.disabled=false});
   m.querySelector('[data-act="sgMail"]').addEventListener("click",()=>{const e=val("sg-mail").toLowerCase();if(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){toast("Revise el correo.");return}if(!e){toast("Escriba un correo: es con el que entra al panel.");return}saveCfg({...S.cfg,adminCorreo:e});toast("Listo: desde ahora entra con "+e)});
+  m.querySelector('[data-act="sgSalir"]').addEventListener("click",async ev=>{const b=ev.currentTarget;b.disabled=true;try{await api("/api/admin/salir-todo",{method:"POST"});toast("Listo: se cerraron las sesiones de los demás dispositivos.")}catch(e){if(e.code!=="auth")toast("No se pudo completar.")}b.disabled=false});
+  if(!S.acc){try{const r=await api("/api/admin/accesos");S.acc=r.accesos||[];if(document.getElementById("seg-panel")&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
   if(!S.seg){try{S.seg=await api("/api/admin/seguridad");if(S.view==="equipo"&&!document.querySelector("#sheet-root .scrim"))render()}catch(e){}}
 }
 

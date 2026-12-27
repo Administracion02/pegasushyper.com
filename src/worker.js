@@ -214,7 +214,7 @@ async function adminCorreos(env) {
 async function esAdminLogin(env, correo, pw) { return (await adminCorreos(env)).has(normUser(correo)) && (await adminPassOk(env, pw)); }
 const claveValida = (pw) => String(pw || "").length >= 10 ? "" : "La contraseña debe tener al menos 10 caracteres.";
 async function makeSession(env) {
-  const exp = Date.now() + SESSION_DAYS * 864e5, v = (await adminPass(env)).ver || 0;
+  const exp = Date.now() + ADMIN_HORAS * 3600e3, v = (await adminPass(env)).ver || 0;
   return exp + "." + v + "." + (await hmac(env.ADMIN_PASSWORD, "s:" + exp + ":" + v));
 }
 async function isAdmin(req, env) {
@@ -227,6 +227,118 @@ async function isAdmin(req, env) {
   return safeEqual(sig, await hmac(env.ADMIN_PASSWORD, "s:" + exp + ":" + v));
 }
 const cookie = (v, maxAge) => `ph_s=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+
+
+// ---------- seguridad de acceso: límite de intentos, código por correo, dispositivos de confianza y registro ----------
+const ADMIN_HORAS = 12; // la sesión del panel dura como máximo 12 horas
+const ipDe = (req) => req.headers.get("cf-connecting-ip") || "x";
+async function limite(env, req, quien) {
+  const ip = ipDe(req), now = Date.now(), win = 15 * 60000;
+  const ku = "lg-" + (await hmac("lim", ip + "|" + normUser(quien))).slice(0, 20), ki = "lgip-" + (await hmac("lim", ip)).slice(0, 20);
+  const fresh = (d) => (d && now - d.t < win ? d : { n: 0, t: now });
+  const U = fresh(await getDoc(env.DB, "limites", ku)), I = fresh(await getDoc(env.DB, "limites", ki));
+  const base = U.n >= 5 ? U.t : I.n >= 20 ? I.t : 0;
+  return { ku, ki, U, I, bloqueado: base ? Math.max(1, Math.ceil((win - (now - base)) / 60000)) : 0 };
+}
+async function fallo(env, L) {
+  await putDoc(env.DB, "limites", L.ku, { n: L.U.n + 1, t: L.U.t });
+  await putDoc(env.DB, "limites", L.ki, { n: L.I.n + 1, t: L.I.t });
+}
+async function exito(env, L) { await env.DB.prepare("DELETE FROM docs WHERE col='limites' AND id=?").bind(L.ku).run(); }
+const msjBloqueo = (m) => json({ error: "Demasiados intentos fallidos. Por seguridad, espere " + m + " minuto" + (m === 1 ? "" : "s") + " e intente de nuevo." }, 429);
+async function correoAdmin(env, host, asunto, txt) {
+  const c = await getCfg(env.DB), to = c.adminCorreo || normUser(env.ADMIN_EMAIL) || c.informeCorreo;
+  if (!env.CORREO || !to) return false;
+  const from = "informes@" + String(host || "pegasushyper.com").replace(/^www\./, "");
+  const raw = ["From: Pegasus Hyper <" + from + ">", "To: " + to, "Subject: =?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode(asunto))) + "?=", "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomUUID() + "@" + from.split("@")[1] + ">", "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", btoa(String.fromCharCode(...enc.encode(txt))).replace(/.{76}/g, "$&\r\n")].join("\r\n");
+  try { const { EmailMessage } = await import("cloudflare:email"); await env.CORREO.send(new EmailMessage(from, to, raw)); return true; } catch { return false; }
+}
+// dispositivo de confianza: 30 días sin pedir código; deja de valer si cambia la contraseña
+async function dispCookie(env) {
+  const exp = Date.now() + 30 * 864e5, v = (await adminPass(env)).ver || 0;
+  return `ph_d=${exp}.${v}.${await hmac(env.ADMIN_PASSWORD, "d:" + exp + ":" + v)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${30 * 86400}`;
+}
+async function dispConfiable(req, env) {
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)ph_d=([^;]+)/);
+  if (!m) return false;
+  const [exp, v, sig] = decodeURIComponent(m[1]).split(".");
+  if (!exp || !sig || +exp < Date.now() || String((await adminPass(env)).ver || 0) !== v) return false;
+  return safeEqual(sig, await hmac(env.ADMIN_PASSWORD, "d:" + exp + ":" + v));
+}
+// segundo paso: código de 6 dígitos al correo de la administradora. Devuelve una respuesta si falta el código, o null si ya puede entrar.
+async function segundoPaso(env, req, url, b) {
+  const c = await getCfg(env.DB);
+  if (!env.CORREO || c.dosPasos === false || (await dispConfiable(req, env))) return null;
+  const codigo = String(b.codigo || "").replace(/\D/g, "");
+  const o = await getDoc(env.DB, "sistema", "otp");
+  if (codigo) {
+    if (o && o.exp > Date.now() && (o.n || 0) < 5 && safeEqual(await hmac(env.ADMIN_PASSWORD, "otp:" + codigo), o.h)) {
+      await env.DB.prepare("DELETE FROM docs WHERE col='sistema' AND id='otp'").run();
+      return null;
+    }
+    if (o) await putDoc(env.DB, "sistema", "otp", { ...o, n: (o.n || 0) + 1 });
+    await new Promise((r) => setTimeout(r, 800));
+    return json({ ok: false, paso: "codigo", error: "El código no es correcto o ya venció." }, 401);
+  }
+  if (!(o && Date.now() - o.creado < 60000 && o.exp > Date.now())) {
+    const cod = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+    await putDoc(env.DB, "sistema", "otp", { h: await hmac(env.ADMIN_PASSWORD, "otp:" + cod), exp: Date.now() + 10 * 60000, creado: Date.now(), n: 0 });
+    const cf = req.cf || {};
+    const enviado = await correoAdmin(env, url.hostname, "Código para entrar al panel: " + cod,
+      "Hola,\r\n\r\nSu código para entrar al panel de Pegasus Hyper es:\r\n\r\n        " + cod + "\r\n\r\nVence en 10 minutos.\r\nIntento desde: " + [cf.city, cf.country].filter(Boolean).join(", ") + " (" + dispDe(req) + ").\r\n\r\nSi no fue usted, alguien conoce su contraseña: cámbiela de inmediato en Ajustes → Seguridad.\r\n");
+    if (!enviado) return null; // si el correo no sale, no se deja a la dueña afuera
+  }
+  return json({ ok: false, paso: "codigo", mensaje: "Le enviamos un código de 6 dígitos a su correo. Escríbalo para entrar." });
+}
+function dispDe(req) {
+  const ua = String(req.headers.get("user-agent") || "");
+  const so = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Otro";
+  const nav = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Otro";
+  return nav + " en " + so;
+}
+async function registrarAcceso(env, req, url, ok, quien, tipo) {
+  const cf = req.cf || {}, disp = dispDe(req);
+  const e = { ts: Date.now(), ok: !!ok, tipo: tipo || "admin", quien: normUser(quien).slice(0, 60), ip: ipDe(req), pais: cf.country || "", ciudad: cf.city || "", disp };
+  let previos = [];
+  if (ok && e.tipo === "admin") previos = (await listCol(env.DB, "accesos")).filter((a) => a.ok && a.tipo === "admin");
+  await putDoc(env.DB, "accesos", Date.now().toString(36) + newId().slice(0, 4), e);
+  await env.DB.prepare("DELETE FROM docs WHERE col='accesos' AND id NOT IN (SELECT id FROM docs WHERE col='accesos' ORDER BY id DESC LIMIT 300)").run();
+  // aviso si la dueña entra desde un país o dispositivo que nunca se había usado
+  if (ok && e.tipo === "admin" && previos.length && !previos.some((a) => a.pais === e.pais && a.disp === e.disp)) {
+    await correoAdmin(env, url.hostname, "Nuevo acceso al panel de Pegasus Hyper",
+      "Hola,\r\n\r\nAlguien entró al panel desde un dispositivo o lugar nuevo:\r\n\r\n  " + disp + "\r\n  " + [e.ciudad, e.pais].filter(Boolean).join(", ") + "\r\n  " + new Date(e.ts - 6 * 3600e3).toISOString().slice(0, 16).replace("T", " ") + " (hora de Costa Rica)\r\n\r\nSi fue usted, no tiene que hacer nada. Si no, cambie su contraseña de inmediato en Ajustes → Seguridad.\r\n");
+  }
+}
+function respAdmin(body, cookies) {
+  const h = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  cookies.forEach((c) => h.append("set-cookie", c));
+  return new Response(JSON.stringify(body), { headers: h });
+}
+// entrada completa de la administradora: límite, contraseña, código por correo, registro
+async function entrarAdmin(env, req, url, correo, b, extra) {
+  const L = await limite(env, req, correo);
+  if (L.bloqueado) return msjBloqueo(L.bloqueado);
+  const sp = await segundoPaso(env, req, url, b);
+  if (sp) { if (sp.status === 401) { await fallo(env, L); await registrarAcceso(env, req, url, false, correo, "admin"); } return sp; }
+  await exito(env, L);
+  await registrarAcceso(env, req, url, true, correo, "admin");
+  const cks = [cookie(await makeSession(env), ADMIN_HORAS * 3600)];
+  if (b.recordar && env.CORREO) cks.push(await dispCookie(env));
+  return respAdmin({ ok: true, ...(extra || {}) }, cks);
+}
+// encabezados de seguridad para todas las respuestas
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests";
+function conSeguridad(r) {
+  const h = new Headers(r.headers);
+  h.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  h.set("x-frame-options", "DENY");
+  h.set("x-content-type-options", "nosniff");
+  h.set("referrer-policy", "strict-origin-when-cross-origin");
+  h.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  h.set("cross-origin-opener-policy", "same-origin-allow-popups");
+  if ((h.get("content-type") || "").includes("text/html")) h.set("content-security-policy", CSP);
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
 
 // ---------- customer accounts ----------
 const PBKDF2_ITER = 10000;
@@ -288,7 +400,7 @@ const cpOk = (v) => !!LUGAR[cpDe(v)];
 const lugarDe = (v) => ({ codigoPostal: cpDe(v), ...LUGAR[cpDe(v)] });
 
 async function cuenta(req, env, path) {
-  const db = env.DB;
+  const db = env.DB, url = new URL(req.url);
   if (!env.ADMIN_PASSWORD) return json({ error: "La tienda todavía no está configurada" }, 503);
   let b = {};
   if (req.method !== "GET") { try { b = await req.json(); } catch {} }
@@ -311,16 +423,19 @@ async function cuenta(req, env, path) {
   }
   if (path === "/api/cuenta/login" && req.method === "POST") {
     const usuario = normUser(b.usuario);
+    const L = await limite(env, req, usuario);
+    if (L.bloqueado) return msjBloqueo(L.bloqueado);
     // the store owner signs in from the same window with the admin user and the ADMIN_PASSWORD secret
     // la dueña entra con su correo de administradora y su contraseña, desde la misma ventana
-    if (await esAdminLogin(env, usuario, b.password)) return json({ ok: true, admin: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
+    if (await esAdminLogin(env, usuario, b.password)) return await entrarAdmin(env, req, url, usuario, b, { admin: true });
     // los empleados entran desde la misma ventana y van a su panel
     const ckE = await loginEmpleado(env, usuario, b.password);
-    if (ckE) return json({ ok: true, equipo: true }, 200, { "set-cookie": ckE });
+    if (ckE) { await exito(env, L); await registrarAcceso(env, req, url, true, usuario, "equipo"); return json({ ok: true, equipo: true }, 200, { "set-cookie": ckE }); }
     const id = await clienteId(usuario);
     const c = await getDoc(db, "clientes", id);
     const ok = c && safeEqual((await hashPassword(String(b.password || ""), c.salt)).hash, c.hash);
-    if (!ok) { await new Promise((r) => setTimeout(r, 1000)); return json({ error: "Correo o contraseña incorrectos." }, 401); }
+    if (!ok) { await fallo(env, L); if (!c && (await adminCorreos(env)).has(usuario)) await registrarAcceso(env, req, url, false, usuario, "admin"); await new Promise((r) => setTimeout(r, 1000)); return json({ error: "Correo o contraseña incorrectos." }, 401); }
+    await exito(env, L);
     return json({ ok: true, cliente: publicCustomer(c) }, 200, { "set-cookie": custCookie(await custSession(env, id), 60 * 86400) });
   }
   if (path === "/api/cuenta/logout") return json({ ok: true }, 200, { "set-cookie": custCookie("", 0) });
@@ -608,16 +723,18 @@ async function admin(req, env, path) {
 async function recuperar(req, env, path, url) {
   let b = {}; try { b = await req.json(); } catch {}
   const espera = () => new Promise((r) => setTimeout(r, 1200));
-  const entrar = async () => json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
+  const entrar = async () => json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), ADMIN_HORAS * 3600) });
   if (path === "/api/recuperar/inicio") {
     // ¿la cuenta es la del panel o la de un cliente? decide qué opciones ver
     const esAdmin = (await adminCorreos(env)).has(normUser(b.usuario));
     return json({ tipo: esAdmin ? "admin" : "cliente" });
   }
   if (path === "/api/recuperar/codigo") {
+    const L = await limite(env, req, "recuperar");
+    if (L.bloqueado) return msjBloqueo(L.bloqueado);
     const rc = await getDoc(env.DB, "sistema", "recuperacion");
     const codigo = String(b.codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(.{5})(?=.)/g, "$1-");
-    if (!rc || !safeEqual((await hashPassword(codigo, rc.salt)).hash, rc.hash)) { await espera(); return json({ error: "El código no es correcto." }, 401); }
+    if (!rc || !safeEqual((await hashPassword(codigo, rc.salt)).hash, rc.hash)) { await fallo(env, L); await espera(); return json({ error: "El código no es correcto." }, 401); }
     const e = claveValida(b.nueva); if (e) return json({ error: e }, 400);
     await setAdminPass(env, String(b.nueva));
     await env.DB.prepare("DELETE FROM docs WHERE col='sistema' AND id='recuperacion'").run(); // un solo uso
@@ -740,7 +857,9 @@ export default {
     await ensureSchema(env.DB);
     ctx.waitUntil(automatizar(env));
   },
-  async fetch(req, env) {
+  async fetch(req, env) { return conSeguridad(await manejar(req, env)); },
+};
+async function manejar(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
     // www.pegasushyper.com → pegasushyper.com (one address, one login)
@@ -762,11 +881,13 @@ export default {
       if (path === "/api/login" && req.method === "POST") {
         if (!env.ADMIN_PASSWORD) return json({ error: "Falta configurar ADMIN_PASSWORD en Cloudflare" }, 503);
         let b = {}; try { b = await req.json(); } catch {}
+        { const L = await limite(env, req, b.correo); if (L.bloqueado) return msjBloqueo(L.bloqueado);
+          if (!(await esAdminLogin(env, b.correo, b.password))) { await fallo(env, L); await registrarAcceso(env, req, url, false, b.correo, "admin"); } }
         if (!(await esAdminLogin(env, b.correo, b.password))) {
           await new Promise((r) => setTimeout(r, 1200));
           return json({ error: (await adminCorreos(env)).size ? "Correo o contraseña incorrectos." : "Falta configurar el correo de administradora (ADMIN_EMAIL) en Cloudflare." }, 401);
         }
-        return json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
+        return await entrarAdmin(env, req, url, b.correo, b);
       }
       if (path === "/api/logout") return json({ ok: true }, 200, { "set-cookie": cookie("", 0) });
       if (path.startsWith("/api/equipo/")) return await equipo(req, env, path, url);
@@ -780,10 +901,12 @@ export default {
         if (path === "/api/admin/cabys" && req.method === "GET") return await cabys(url);
         if (path === "/api/admin/clave" && req.method === "POST") {
           let b = {}; try { b = await req.json(); } catch {}
-          if (!(await adminPassOk(env, b.actual))) { await new Promise((r) => setTimeout(r, 1000)); return json({ error: "La contraseña actual no es correcta." }, 400); }
+          const L = await limite(env, req, "clave");
+          if (L.bloqueado) return msjBloqueo(L.bloqueado);
+          if (!(await adminPassOk(env, b.actual))) { await fallo(env, L); await new Promise((r) => setTimeout(r, 1000)); return json({ error: "La contraseña actual no es correcta." }, 400); }
           const e = claveValida(b.nueva); if (e) return json({ error: e }, 400);
           await setAdminPass(env, String(b.nueva));
-          return json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), SESSION_DAYS * 86400) });
+          return json({ ok: true }, 200, { "set-cookie": cookie(await makeSession(env), ADMIN_HORAS * 3600) });
         }
         if (path === "/api/admin/codigo" && req.method === "POST") {
           // código de recuperación de un solo uso: se muestra una vez y se guarda cifrado
@@ -795,7 +918,17 @@ export default {
         }
         if (path === "/api/admin/seguridad" && req.method === "GET") {
           const a = await adminPass(env), rc = await getDoc(env.DB, "sistema", "recuperacion");
-          return json({ cambiada: a.cambiada || null, codigo: rc ? rc.creado : null, correo: !!env.CORREO });
+          return json({ cambiada: a.cambiada || null, codigo: rc ? rc.creado : null, correo: !!env.CORREO, dosPasos: !!env.CORREO && (await getCfg(env.DB)).dosPasos !== false, horas: ADMIN_HORAS });
+        }
+        if (path === "/api/admin/accesos" && req.method === "GET") {
+          const L = (await listCol(env.DB, "accesos")).sort((x, y) => y.ts - x.ts).slice(0, 60).map(({ ip, ...x }) => ({ ...x, ip: String(ip || "").replace(/(\d+)\.(\d+)$/, "x.x").replace(/:[0-9a-f]*:[0-9a-f]*$/i, ":…") }));
+          return json({ accesos: L });
+        }
+        if (path === "/api/admin/salir-todo" && req.method === "POST") {
+          // cierra todas las sesiones abiertas y los dispositivos de confianza (sube la versión)
+          const a = await adminPass(env);
+          await putDoc(env.DB, "sistema", "adminpass", { ...a, ver: (a.ver || 0) + 1 });
+          return respAdmin({ ok: true }, [cookie(await makeSession(env), ADMIN_HORAS * 3600), "ph_d=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0"]);
         }
         if (path === "/api/admin/auto" && req.method === "GET") return json((await getDoc(env.DB, "sistema", "auto")) || {});
         if (path === "/api/admin/auto/run" && req.method === "POST") return json(await automatizar(env));
@@ -827,5 +960,4 @@ export default {
     } catch (e) {
       return json({ error: "Error del servidor", detalle: String(e && e.message || e) }, 500);
     }
-  },
-};
+}
