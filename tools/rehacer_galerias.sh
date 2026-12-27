@@ -16,5 +16,6 @@ $T NBHP731 $U/22165df8-image.jpg $U/7a7d6a22-image.webp
 $T NBHP806 $U/bb156842-image.webp $U/d0279114-image.webp $U/c511dd42-image.webp
 $T NBHP797 $U/6e38dcb4-image.png $U/4b15137c-image.png $U/4e6357d1-image.png $U/53892345-image.png
 $T NBHP807 $U/b76570ad-image.png $U/43759fc3-image.png $U/fbf0edde-image.png $U/ee6d839b-image.png $U/4a53b0b8-image.png
+$T NBHP601 $U/e983284e-image.png $U/074a20b5-image.png $U/633d6a9b-image.png $U/2991f936-image.png $U/be7a3d53-image.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png

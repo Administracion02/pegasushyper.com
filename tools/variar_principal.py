@@ -9,6 +9,7 @@ GRUPOS = [
     ("NBTOS846", 5, [("NBTOS846", 1), ("NBTOS641", 2), ("NBTOS842", 3)]),
     ("NBTOS845", 4, [("NBTOS845", 1), ("NBTOS852", 4), ("NBTOS001", 2), ("NBTOS000", 3)]),
     ("NBHP797", 4, [("NBHP797", 1), ("NBHP805", 2)]),
+    ("NBHP601", 5, [("NBHP601", 1), ("NBHP802", 2)]),
 ]
 ruta = lambda c, k: f"public/img/{c}.jpg" if k == 1 else f"public/img/{c}-{k}.jpg"
 for origen, n, prods in GRUPOS:
