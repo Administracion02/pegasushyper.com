@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#0A0A0C">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600&family=Jost:wght@400;500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: corporate storefront — black brand header + mega menu, rotating hero, light catalog with sidebar filters */
 :root{
@@ -835,6 +835,13 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
   header.main .hbtn .badge,header.main .hbtn .cnt{top:0!important;right:auto!important;left:20px!important}
   header.main .cartsum{margin-left:12px}
 }
+
+/* precio: tipografía limpia y color sobrio */
+.price{font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif!important;font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum","cv11";letter-spacing:-.015em!important}
+.card .price,.cprice .price,.pd .price,.picks .price{color:#1E2B45;font-weight:600!important}
+.cprice .price{font-size:20px!important}
+.pd .price{font-size:28px!important}
+.price .cur,.price .cr{font-weight:500;color:#5B6B86;margin-right:1px}
 </style>
 </head>
 <body>
@@ -952,7 +959,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const crc=v=>"₡"+Math.round(v).toLocaleString("es-CR");
+const crc=v=>"₡"+Math.round(v).toLocaleString("es-CR");const crcH=v=>'<span class="cur">₡</span>'+Math.round(v).toLocaleString("es-CR");
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 function toast(m){$("#toast-root").innerHTML='<div class="toast" role="status">'+esc(m)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(()=>$("#toast-root").innerHTML="",2400)}
 
@@ -1056,7 +1063,7 @@ function card(p){
      '<span class="etqs">'+(p.agotado?'<i class="et out">Agotado</i>':'')+et.map(e=>'<i class="et e'+e[0]+'">'+esc(e[1])+'</i>').join("")+'</span></button>'+
    '<div class="info"><span class="brandl">'+esc(p.marca||"")+'</span><button class="name cname2" type="button" data-open="'+esc(p.id)+'" title="'+esc(p.nombre)+'">'+esc(o&&p.modelo?p.modelo:shortName(p))+'</button>'+
    '<span class="ideal">'+esc(tipoDe(p))+'</span>'+sp+
-   '<div class="cprice"><span class="price num">'+crc(p.precio)+'</span><span class="cgar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido · 1 año de garantía</span></div>'+
+   '<div class="cprice"><span class="price num">'+crcH(p.precio)+'</span><span class="cgar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido · 1 año de garantía</span></div>'+
    (p.agotado?'<span class="cag">Sin stock por ahora</span>':q?'<div class="qty"><button type="button" data-m="'+esc(p.id)+'" aria-label="Quitar uno">−</button><span>'+q+' en el carrito</span><button type="button" data-p="'+esc(p.id)+'" aria-label="Agregar uno">+</button></div>':'<div class="cact"><button class="add" type="button" data-p="'+esc(p.id)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>Agregar</button><button class="ver" type="button" data-open="'+esc(p.id)+'">Detalles</button></div>')+'</div></article>';
 }
 
@@ -1231,7 +1238,7 @@ function openProduct(id,again){
   const p=prodById(id);if(!p)return;closeMega();if(!again)trk("producto",{p:id});
   const rel=PRODUCTS.filter(x=>x.categoria===p.categoria&&x.id!==p.id&&!x.agotado).slice(0,4);
   $("#modal-root").innerHTML='<div class="scrim center" id="mscrim"><button class="xm" type="button" id="mclose2" aria-label="Cerrar producto">✕</button><div class="pd" role="dialog" aria-modal="true" aria-label="'+esc(p.nombre)+'"><button class="x" type="button" id="mclose" aria-label="Cerrar">✕</button><div class="ph"><img id="pd-main" src="'+esc(p.foto)+'" alt="'+esc(p.nombre)+'" width="460" height="460">'+((p.galeria||[]).length>1?'<div class="thumbs">'+p.galeria.map((u,k)=>'<button type="button" data-g="'+esc(u)+'" aria-label="Foto '+(k+1)+'" aria-pressed="'+(k===0)+'"><img src="'+esc(u)+'" alt="" width="64" height="64"></button>').join("")+'</div>':'')+'<ul class="pdben">'+[["<path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"/><circle cx=\"7\" cy=\"17\" r=\"1.8\"/><circle cx=\"17.5\" cy=\"17\" r=\"1.8\"/>","Envío a todo el país","Correos de CR o mensajero"],["<path d=\"M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z\"/><path d=\"m8.5 12 2.5 2.5 4.5-5\"/>","1 año de garantía","Respaldo directo de la tienda"],["<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.2\"/><path d=\"M11 18.5h2\"/>","SINPE Móvil o transferencia","Precio final, sin recargos"],["<path d=\"M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z\"/>","Asesoría por WhatsApp","Le ayudamos a escoger"]].map(([d,t,m])=>'<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg><span><b>'+t+'</b>'+m+'</span></li>').join("")+'</ul></div><div class="tx">'+
-   (specsOf(p)&&p.modelo?'<span class="brandl">'+esc(p.marca||p.categoria)+'</span><h3>'+esc(p.modelo)+'</h3><span class="pdtipo">'+esc(tipoDe(p))+'</span>':'<span class="brandl">'+esc(p.categoria)+'</span><h3>'+esc(p.nombre)+'</h3>')+connHTML(p,"conn conn-lg")+'<div class="price num">'+crc(p.precio)+'</div>'+specHTML(p,1)+'<div class="pbadges"><span class="pb ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>1 año de garantía</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Envío a todo el país</span></div>'+(p.descripcion?'<div class="desc">'+fmtDesc(p.descripcion)+'</div>':'')+
+   (specsOf(p)&&p.modelo?'<span class="brandl">'+esc(p.marca||p.categoria)+'</span><h3>'+esc(p.modelo)+'</h3><span class="pdtipo">'+esc(tipoDe(p))+'</span>':'<span class="brandl">'+esc(p.categoria)+'</span><h3>'+esc(p.nombre)+'</h3>')+connHTML(p,"conn conn-lg")+'<div class="price num">'+crcH(p.precio)+'</div>'+specHTML(p,1)+'<div class="pbadges"><span class="pb ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>1 año de garantía</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Envío a todo el país</span></div>'+(p.descripcion?'<div class="desc">'+fmtDesc(p.descripcion)+'</div>':'')+
    
    (p.agotado?'<div class="tag out" style="position:static;justify-self:start">Agotado</div>':'<button class="btnp" type="button" id="pd-add">'+(cart[p.id]?'Agregar otro ('+cart[p.id]+' en el carrito)':'Agregar al carrito')+'</button><button class="lnk" type="button" id="pd-buy">Comprar ahora →</button>')+
    accordion()+'<button class="share" type="button" id="pd-share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button>'+
