@@ -384,18 +384,42 @@ function precioAuto(costoTotal,competencia,c){const N=v=>Number(v)||0;const fij=
   const sug=net>0?Math.ceil(net*ivaF/red)*red:0;const comp=N(competencia);
   if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-fij-(pubDe(neto,c)+costoTotal)/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
   return{precio:sug,igualado:false,sug}}
+/* coherencia de precios (igual que la tienda): entre laptops del mismo modelo, pantalla, RAM, disco y marca de procesador, la de mejor procesador nunca cuesta menos */
+function ctDe(p,cfg){return n(p.costo)+empDe(p,cfg)+(p.envio===""||p.envio==null?n(cfg.envio):n(p.envio))+n(p.otros)}
+function tierCpu(d){const m=String(d||"").match(/Procesador (?:Intel|AMD) (?:Intel )?(Core Ultra|Core i|Core|Ryzen AI|Ryzen)\s?(\d)/);if(!m)return null;return n(m[2])+({"Core Ultra":0.6,"Ryzen AI":0.6,"Core":0.3,"Core i":0,"Ryzen":0}[m[1]]||0)}
+function grupoCoh(p){const d=String(p.descripcion||""),ram=(d.match(/(\d+) GB(?: DDR\d)? de memoria RAM/)||[])[1],disco=(d.match(/disco (?:SSD )?de (\d+ (?:GB|TB))/)||[])[1],pan=(d.match(/Pantalla (táctil )?de ([\d,.]+)"/)||[]).slice(1).join(""),cpu=(d.match(/Procesador (Intel|AMD)/)||[])[1];if(!ram||!disco||!pan||!cpu)return null;return [p.marca,p.modelo,cpu,pan,ram,disco].map(x=>String(x||"").toLowerCase().trim()).join("|")}
+function margenA(p,precio,c0){const c=cfgCat(p,c0),ivaF=c.iva?1+n(c.ivaTasa):1,neto=precio/ivaF;return neto?1-n(c.comision)-n(c.fijos)-(pubDe(neto,c)+ctDe(p,c))/neto:-1}
+let _coh={t:0,m:{}};
+function preciosCoherentes(cfg=S.cfg){
+  if(Date.now()-_coh.t<400&&_coh.cfg===cfg)return _coh.m;
+  const prods=(S.productos||[]).filter(p=>p.nombre&&p.visible!==false),out={};
+  for(const p of prods){const c=cfgCat(p,cfg);out[p.id]=n(p.precio)>0?n(p.precio):precioAuto(ctDe(p,c),p.competencia,c).precio}
+  const G={};for(const p of prods){const g=grupoCoh(p),t=tierCpu(p.descripcion);if(g&&t!=null)(G[g]=G[g]||[]).push({p,t})}
+  const red=n(cfg.redondeo)>0?n(cfg.redondeo):1,paso=v=>Math.max(red,Math.round(v*0.02/red)*red);
+  for(const L of Object.values(G)){if(L.length<2)continue;L.sort((a,b)=>a.t-b.t);
+    for(let v=0;v<4;v++){let ch=false;
+      for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const lo=L[i],hi=L[j];if(lo.t>=hi.t||out[lo.p.id]<out[hi.p.id])continue;
+        const aLo=!(n(lo.p.precio)>0),aHi=!(n(hi.p.precio)>0);let piso=out[lo.p.id];
+        if(aLo){const mm=n(cfgCat(lo.p,cfg).margenMin);let a=0,b=out[lo.p.id];while(b-a>red){const m=Math.floor((a+b)/2/red)*red;if(margenA(lo.p,m,cfg)>=mm)b=m;else a=m}piso=Math.ceil(b/red)*red}
+        const obj=Math.floor((out[hi.p.id]-paso(out[hi.p.id]))/red)*red;
+        if(aLo&&obj>=piso){out[lo.p.id]=obj;ch=true;continue}
+        if(aLo)out[lo.p.id]=Math.min(out[lo.p.id],piso);
+        if(aHi){const nv=Math.ceil((out[lo.p.id]+paso(out[lo.p.id]))/red)*red;if(nv>out[hi.p.id])out[hi.p.id]=nv}
+        ch=true}
+      if(!ch)break}}
+  _coh={t:Date.now(),cfg,m:out};return out}
 function calcProducto(p,cfg=S.cfg){
   cfg=cfgCat(p,cfg);
   const costo=n(p.costo), emp=empDe(p,cfg), env=p.envio===""||p.envio==null?cfg.envio:n(p.envio), otros=n(p.otros);
   const costoTotal=costo+emp+env+otros;
   const fij=n(cfg.fijos);const den=1-cfg.margen-cfg.publicidad-cfg.comision-fij;
-  const pa=precioAuto(costoTotal,p.competencia,cfg),sugerido=pa.precio;
+  const pa=precioAuto(costoTotal,p.competencia,cfg),cohP=preciosCoherentes()[p.id],coherente=!!cohP&&cohP!==pa.precio&&!(n(p.precio)>0),sugerido=coherente?cohP:pa.precio;
   const precio=n(p.precio)>0?n(p.precio):sugerido;
   const iva=cfg.iva?precio-precio/(1+cfg.ivaTasa):0;
   const neto=precio-iva, com=neto*cfg.comision, pub=pubDe(neto,cfg), fijo=neto*fij;
   const util=neto-com-pub-fijo-costoTotal, margen=neto?util/neto:0;
   const estado=margen>=cfg.margen-1e-4?"good":margen>=cfg.margenMin?"warn":"bad";
-  return{costoTotal,sugerido,precio,iva,neto,com,pub,fijo,util,margen,markup:costoTotal?(neto-costoTotal)/costoTotal:0,estado,usaSugerido:!(n(p.precio)>0),igualado:pa.igualado&&!(n(p.precio)>0),sinIgualar:pa.sug,cfgU:cfg};
+  return{costoTotal,sugerido,precio,iva,neto,com,pub,fijo,util,margen,markup:costoTotal?(neto-costoTotal)/costoTotal:0,estado,usaSugerido:!(n(p.precio)>0),igualado:pa.igualado&&!(n(p.precio)>0),sinIgualar:pa.sug,coherente,cfgU:cfg};
 }
 const ESTADO={good:["Rentable","good"],warn:["Margen bajo","warn"],bad:["No rentable","bad"]};
 function calcVenta(v,cfg=S.cfg){
@@ -473,7 +497,7 @@ function bindLogin(){
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar"}});
 }
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798343407";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798348879";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -2000,11 +2024,12 @@ function formProducto(p){
     $("#p-foto").addEventListener("change",async()=>{const f=$("#p-foto").files[0];if(!f)return;try{newFoto=await resizeImg(f,560);$("#p-fotoprev").style.backgroundImage="url('"+newFoto+"')"}catch(e){toast("No se pudo leer esa imagen. Pruebe con una foto JPG o PNG.")}});
     const upd=()=>{const d=read(),c=calcProducto(d),e=ESTADO[c.estado];
       $("#p-precio").placeholder=crc(c.sugerido);
+      const coh=c.coherente?'<div class="tip">Precio ajustado para que no quede más caro que un modelo igual con mejor procesador, o más barato que uno con procesador menor (sin ajustar sería '+crc(c.sinIgualar)+').</div>':'';
       const comp=n(d.competencia)>0?'<div class="tip">'+(c.igualado?'Precio ajustado para quedar por debajo de la competencia (sin ajustar sería '+crc(c.sinIgualar)+'). ':'')+(c.precio<=n(d.competencia)?'Está '+crc(n(d.competencia)-c.precio)+' más barato que la competencia.':'Está '+crc(c.precio-n(d.competencia))+' más caro que la competencia. Si no vende, revise el costo o el margen.')+'</div>':'';
       $("#p-calc").innerHTML='<div class="row"><span>Costo total por unidad</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row"><span><b>Precio sugerido</b></span><span class="num"><b>'+crc(c.sugerido)+'</b></span></div>'+splitBar(c)+
        '<div class="row"><span>Precio de venta'+(c.usaSugerido?' (sugerido)':'')+'</span><span class="num">'+crc(c.precio)+'</span></div>'+(S.cfg.iva?'<div class="row muted"><span>− IVA incluido</span><span class="num">'+crc(c.iva)+'</span></div>':'')+
        (c.cfgU!==S.cfg?'<div class="row muted" style="font-size:12.5px"><span>Usa los porcentajes de la categoría '+esc(d.categoria)+': utilidad '+pct(c.cfgU.margen)+', publicidad '+pct(c.cfgU.publicidad)+(n(c.cfgU.pubMax)>0?' hasta '+crc(n(c.cfgU.pubMax))+' por unidad':'')+'</span><span></span></div>':'')+'<div class="row muted"><span>− Costo del producto</span><span class="num">'+crc(c.costoTotal)+'</span></div><div class="row muted"><span>− Comisión de pago ('+pct(c.cfgU.comision)+')</span><span class="num">'+crc(c.com)+'</span></div><div class="row muted"><span>− Reserva publicidad ('+pct(c.cfgU.publicidad)+(n(c.cfgU.pubMax)>0?', tope '+crc(n(c.cfgU.pubMax)):'')+')</span><span class="num">'+crc(c.pub)+'</span></div>'+(c.fijo?'<div class="row muted"><span>− Gastos fijos del negocio ('+pct(S.cfg.fijos)+')</span><span class="num">'+crc(c.fijo)+'</span></div>':'')+
-       '<div class="row big"><span>Le queda limpio</span><span class="num" style="color:'+(c.util<0?'var(--bad)':'var(--good)')+'">'+crc(c.util)+'</span></div><div class="row"><span>Margen '+pct(c.margen)+' · gana '+pct(c.markup)+' sobre el costo</span><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+comp};
+       '<div class="row big"><span>Le queda limpio</span><span class="num" style="color:'+(c.util<0?'var(--bad)':'var(--good)')+'">'+crc(c.util)+'</span></div><div class="row"><span>Margen '+pct(c.margen)+' · gana '+pct(c.markup)+' sobre el costo</span><span class="pill '+e[1]+'">'+e[0]+'</span></div>'+coh+comp};
     document.querySelectorAll("#sheet-root input").forEach(i=>i.addEventListener("input",upd));upd();
     $("#p-save").addEventListener("click",async()=>{const d=read();if(!d.nombre){toast("Escriba el nombre del producto.");$("#p-nombre").focus();return}if(!(d.costo>0)){toast("Escriba el costo del proveedor.");$("#p-costo").focus();return}
       const base={...p};delete base.id;delete base._u;let data={...base,...d};
