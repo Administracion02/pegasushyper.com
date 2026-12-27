@@ -846,6 +846,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 /* encabezado opaco: no se transparenta el contenido al desplazarse */
 header.main{background:#FAFAFC!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 header.main.scrolled,header.main.sc{box-shadow:0 1px 0 rgba(0,0,0,.06),0 6px 18px -12px rgba(0,0,0,.18)}
+
+/* ficha en celular: beneficios al final (no encima del resto) */
+@media(max-width:900px){.pd .ph{position:relative!important;top:auto!important}.pd .tx .pdben{display:grid!important;margin:4px 0 6px!important;padding:0!important;grid-template-columns:1fr 1fr}.pd .ph .pdben{display:none!important}}
+@media(max-width:380px){.pd .tx .pdben{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1247,6 +1251,7 @@ function openProduct(id,again){
    (p.agotado?'<div class="tag out" style="position:static;justify-self:start">Agotado</div>':'<button class="btnp" type="button" id="pd-add">'+(cart[p.id]?'Agregar otro ('+cart[p.id]+' en el carrito)':'Agregar al carrito')+'</button><button class="lnk" type="button" id="pd-buy">Comprar ahora →</button>')+
    accordion()+'<button class="share" type="button" id="pd-share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button>'+
    (rel.length?'<div style="display:grid;gap:8px;margin-top:6px"><b style="font-size:13px;color:var(--muted)">También le puede interesar</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">'+rel.map(r=>'<button class="mitem" type="button" data-open="'+esc(r.id)+'"><img src="'+esc(r.foto)+'" alt="'+esc(r.nombre)+'" width="90" height="90"><b class="num">'+crc(r.precio)+'</b></button>').join("")+'</div></div>':'')+'</div></div></div>';
+  {const bn=$(".ph .pdben"),sh=$(".pd .tx .share");if(bn&&sh&&matchMedia("(max-width:900px)").matches)sh.after(bn)}
   $("#mscrim").addEventListener("click",e=>{if(e.target.id==="mscrim")closeModal()});$$(".thumbs [data-g]").forEach(t=>t.addEventListener("click",()=>{$("#pd-main").src=t.dataset.g;$$(".thumbs [data-g]").forEach(x=>x.setAttribute("aria-pressed",x===t))}));$("#mclose").addEventListener("click",closeModal);{const m2=$("#mclose2");if(m2)m2.addEventListener("click",closeModal)}
   const a=$("#pd-add");if(a)a.addEventListener("click",()=>{addOne(p.id);openProduct(p.id,1)});
   const b=$("#pd-buy");if(b)b.addEventListener("click",()=>{if(!cart[p.id])addOne(p.id);closeModal();openCart()});
