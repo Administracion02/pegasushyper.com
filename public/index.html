@@ -743,6 +743,19 @@ header.main .logo small{animation:none}
 .pdben span{display:grid;font-size:12px;color:#6e6e73;line-height:1.3}
 .pdben b{font-size:13px;color:#1d1d1f}
 @media(max-width:900px){.pdben{display:none}}
+
+/* filtros en acordeón */
+.fx3 .fd{border-bottom:1px solid #f0f0f3}
+.fx3 .fd summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 2px;cursor:pointer;font-size:14.5px;font-weight:600;color:#1d1d1f}
+.fx3 .fd summary::-webkit-details-marker{display:none}
+.fx3 .fd summary span{flex:1}
+.fx3 .fd summary .fsel{font-style:normal;font-weight:400;font-size:13px;color:#86868b;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx3 .fd.act summary .fsel{color:#1d1d1f;font-weight:600}
+.fx3 .fd summary::after{content:"";width:8px;height:8px;border-right:1.6px solid #86868b;border-bottom:1.6px solid #86868b;transform:rotate(45deg) translateY(-3px);transition:transform .2s;flex:none}
+.fx3 .fd[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.fx3 .fd>.pills,.fx3 .fd>.pr{margin:0 0 12px}
+.fx3 .fd>.pills+.pr{margin-top:-2px}
+.fx3 .fd[open]>*:not(summary){animation:fadeUp .25s var(--ease) both}
 </style>
 </head>
 <body>
@@ -803,18 +816,18 @@ header.main .logo small{animation:none}
   <section id="tienda" aria-labelledby="h-shop">
     <div class="sh"><div><h2 id="h-shop">Tienda</h2><p id="count">Cargando productos…</p></div></div>
     <div class="shop">
-      <aside class="filters fx2" id="filters" aria-label="Filtros">
+      <aside class="filters fx2 fx3" id="filters" aria-label="Filtros">
         <div class="fh"><h3>Filtros</h3><button class="flimp" type="button" id="fclear">Limpiar</button><button class="x fclose" type="button" id="fclose" aria-label="Cerrar filtros" hidden>✕</button></div>
-        <div class="fs"><h4>Tipo</h4><div class="pills" id="f-tipo"></div></div>
-        <div class="fs"><h4>Precio</h4><div class="pills" id="f-price"></div>
+        <details class="fd" data-k="tipo"><summary><span>Tipo</span><em class="fsel">Todos</em></summary><div class="pills" id="f-tipo"></div></details>
+        <details class="fd" data-k="precio"><summary><span>Precio</span><em class="fsel">Cualquiera</em></summary><div class="pills" id="f-price"></div>
           <div class="pr"><input id="pmin" inputmode="numeric" placeholder="Desde ₡" aria-label="Precio mínimo en colones"><span>–</span><input id="pmax" inputmode="numeric" placeholder="Hasta ₡" aria-label="Precio máximo en colones"></div>
           <div class="rng" id="rng" hidden><div class="trk"><i id="rfill"></i></div><input type="range" id="rmin" aria-label="Precio mínimo" step="500"><input type="range" id="rmax" aria-label="Precio máximo" step="500"></div><div id="rlab" hidden></div>
-        </div>
-        <div class="fs"><h4>Marca</h4><div class="pills" id="f-brand"></div></div>
-        <div class="fs"><h4>Memoria RAM</h4><div class="pills" id="f-ram"></div></div>
-        <div class="fs"><h4>Pantalla</h4><div class="pills" id="f-pan"></div></div>
-        <div class="fs"><h4>Procesador</h4><div class="pills" id="f-cpu"></div></div>
-        <div class="fs" id="f-catw" hidden><h4>Categoría</h4><div class="pills" id="f-cat"></div></div>
+        </details>
+        <details class="fd" data-k="marca"><summary><span>Marca</span><em class="fsel">Todas</em></summary><div class="pills" id="f-brand"></div></details>
+        <details class="fd" data-k="ram"><summary><span>Memoria RAM</span><em class="fsel">Cualquiera</em></summary><div class="pills" id="f-ram"></div></details>
+        <details class="fd" data-k="pan"><summary><span>Pantalla</span><em class="fsel">Cualquiera</em></summary><div class="pills" id="f-pan"></div></details>
+        <details class="fd" data-k="cpu"><summary><span>Procesador</span><em class="fsel">Cualquiera</em></summary><div class="pills" id="f-cpu"></div></details>
+        <details class="fd" id="f-catw" hidden><summary><span>Categoría</span><em class="fsel">Todas</em></summary><div class="pills" id="f-cat"></div></details>
         <label class="fsw" for="f-fav"><span>Solo mis favoritos</span><input type="checkbox" id="f-fav"><i aria-hidden="true"></i></label>
       </aside>
       <div>
@@ -991,10 +1004,14 @@ function renderShop(){
   $("#chips").innerHTML=chips.map(([t,v,l])=>'<button class="chip" type="button" data-chip="'+t+'" data-v="'+esc(v)+'">'+esc(l)+' ✕</button>').join("");
   $$("[data-chip]").forEach(b=>b.addEventListener("click",()=>{const t=b.dataset.chip,v=b.dataset.v;if(t==="cat")F.cats.delete(v);if(t==="brand")F.brands.delete(v);if(t==="price"){F.min=F.max="";$("#pmin").value=$("#pmax").value="";syncPrice()}if(t==="q"){F.q="";$("#q").value=""}if(t==="fav"){F.fav=false;$("#f-fav").checked=false}syncFilters();renderShop()}));
 }
+function fSel(){const lab=(sel)=>[...document.querySelectorAll(sel+'[aria-pressed="true"]')].map(b=>b.firstChild.textContent.trim());
+  const put=(k,arr,def)=>{const d=document.querySelector('.fd[data-k="'+k+'"]');if(!d)return;const e=d.querySelector(".fsel");e.textContent=arr.length?(arr.length>2?arr.slice(0,2).join(", ")+" +"+(arr.length-2):arr.join(", ")):def;d.classList.toggle("act",!!arr.length)};
+  put("tipo",lab("[data-ft]"),"Todos");put("marca",lab("[data-fb]"),"Todas");put("ram",lab("[data-fr]"),"Cualquiera");put("pan",lab("[data-fp]"),"Cualquiera");put("cpu",lab("[data-fc]"),"Cualquiera");
+  const cm=v=>{v=+v;return v>=1e6?"₡"+(v/1e6).toLocaleString("es-CR",{maximumFractionDigits:1})+" M":"₡"+Math.round(v/1000)+" mil"};const pr=F.min||F.max?(F.min&&F.max?cm(F.min)+" – "+cm(F.max):F.min?"Desde "+cm(F.min):"Hasta "+cm(F.max)):"";put("precio",pr?[pr]:[],"Cualquiera")}
 function syncFilters(){
   const ap=(sel,set,k)=>$$(sel).forEach(b=>b.setAttribute("aria-pressed",set.has(b.dataset[k])));
   ap("[data-fb]",F.brands,"fb");ap("[data-fcat]",F.cats,"fcat");ap("[data-fr]",F.ram,"fr");ap("[data-fp]",F.pan,"fp");ap("[data-fc]",F.cpu,"fc");
-  $$("[data-ft]").forEach(b=>b.setAttribute("aria-pressed",F.tipo===b.dataset.ft));
+  $$("[data-ft]").forEach(b=>b.setAttribute("aria-pressed",F.tipo===b.dataset.ft));fSel();
 }
 function clearFilters(){F.tipo="";F.ram.clear();F.pan.clear();F.cpu.clear();$$("#tipos [data-tipo]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tipo===""));F.cats.clear();F.brands.clear();F.min=F.max=F.q="";F.fav=false;$("#pmin").value=$("#pmax").value=$("#q").value="";$("#f-fav").checked=false;syncFilters();syncPrice();renderShop()}
 function goShop(){document.getElementById("tienda").scrollIntoView({behavior:"smooth"})}
@@ -1017,7 +1034,7 @@ function syncPrice(fromSlider){
   if(document.activeElement!==$("#pmin"))$("#pmin").value=F.min;if(document.activeElement!==$("#pmax"))$("#pmax").value=F.max;
   const act=i=>{const r=RANGES[i];return String(r[1]||"")===String(F.min||"")&&String(r[2])===String(F.max)};
   $$("[data-pr]").forEach(b=>b.setAttribute("aria-pressed",act(+b.dataset.pr)));
-  $$("[data-prf]").forEach(i=>i.checked=act(+i.dataset.prf));
+  $$("[data-prf]").forEach(i=>i.checked=act(+i.dataset.prf));try{fSel()}catch(e){}
 }
 function initPrice(){
   PMAX=Math.ceil(Math.max(...PRODUCTS.map(p=>p.precio),1000)/1000)*1000;
