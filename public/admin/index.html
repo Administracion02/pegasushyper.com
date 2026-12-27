@@ -627,7 +627,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798405509";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798405853";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -2461,7 +2461,7 @@ document.addEventListener("click",e=>{document.querySelectorAll("details.pmenu[o
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-wapdf]");if(!b)return;const p=S.pedidos.find(x=>x.id===b.dataset.wapdf);if(!p)return;
   let tel=String(p.telefono||"").replace(/[^\d]/g,"");if(tel.length===8)tel="506"+tel;if(tel.length<10){toast("Este pedido no tiene un teléfono válido.");return}
   const w=window.open("","_blank");try{const r=await api("/api/admin/pedido-pdf/"+encodeURIComponent(p.id)+"?link=1");const nom=(p.cliente||"").split(" ")[0];
-    const msg="¡Hola"+(nom?" "+nom:"")+"! Le compartimos el desglose de su pedido "+p.codigo+" de "+(S.cfg.nombre||"Pegasus Hyper")+" ("+crc(totalP(p))+"):\n"+r.url;
+    const msg="🛒 "+(S.cfg.nombre||"Pegasus Hyper")+"\n\n• Pedido: "+p.codigo+"\n• Nombre: "+(p.cliente||"")+"\n• Total: "+crc(totalP(p))+"\n\n📄 Desglose del pedido (PDF):\n"+r.url;
     const u="https://wa.me/"+tel+"?text="+encodeURIComponent(msg);if(w)w.location.href=u;else location.href=u}catch(err){if(w)w.close();if(err.code!=="auth")toast("No se pudo crear el enlace del PDF.")}});
 
 function vPedidos(){

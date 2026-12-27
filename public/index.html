@@ -1457,7 +1457,7 @@ function openCart(){
       if(!r.ok){const d=await r.json().catch(()=>({}));delete s.dataset.busy;s.lastChild.textContent="Enviar pedido por WhatsApp";toast(d.error||"No se pudo enviar el pedido. Intente de nuevo.");return}
       // el desglose completo va en un PDF; por WhatsApp solo va un mensaje corto con el enlace
       const d=await r.json().catch(()=>({}));
-      if(d.pdf)href="https://wa.me/"+STORE.whatsapp+"?text="+encodeURIComponent("🛒 Pedido "+(d.codigo||cod)+" — "+STORE.nombre+"\nNombre: "+form.nombre+"\nTotal: "+crc(d.total||tot)+"\n\n📄 Desglose del pedido (PDF):\n"+d.pdf);
+      if(d.pdf)href="https://wa.me/"+STORE.whatsapp+"?text="+encodeURIComponent("🛒 "+STORE.nombre+"\n\n• Pedido: "+(d.codigo||cod)+"\n• Nombre: "+form.nombre+"\n• Total: "+crc(d.total||tot)+"\n\n📄 Desglose del pedido (PDF):\n"+d.pdf);
     }catch(e){delete s.dataset.busy;s.lastChild.textContent="Enviar pedido por WhatsApp";toast("Sin conexión. Revise su internet e intente de nuevo.");return}
     trk("pedido",{p:Object.keys(cart).join(","),m:subtotal()+envioSel().c,q:orderCode()});
     cart={};code=null;persist();closeCart();refreshCounts();rerenderCards();toast("¡Gracias! Recibimos su pedido"+(CUST?". Puede seguirlo en Mi cuenta.":"."));location.href=href});
