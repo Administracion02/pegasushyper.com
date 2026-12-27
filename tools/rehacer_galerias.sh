@@ -21,3 +21,4 @@ cp_g NBTOS846 5 NBTOS641 NBTOS842
 $T NBTOS845 $U/aa947746-Tecra_A60-M_06.avif $U/19eb50b5-image.webp $U/a864abc9-image.png /home/claude/a60/front.jpg
 cp_g NBTOS845 4 NBTOS852 NBTOS001 NBTOS000
 $T NBHP731 $U/22165df8-image.jpg $U/7a7d6a22-image.webp
+$T NBHP806 $U/bb156842-image.webp $U/d0279114-image.webp $U/c511dd42-image.webp
