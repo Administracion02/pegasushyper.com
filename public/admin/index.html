@@ -403,6 +403,10 @@ main>*{animation:dUp .5s cubic-bezier(.2,.7,.2,1) both}
 .clt .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.clt td:nth-child(2),.clt td:nth-child(3){text-align:left}
 .clt .ok{color:var(--good);font-weight:700}.clt .wa{color:var(--warn,#b26b00);font-size:11.5px}
 .clt .acts{text-align:right;width:1%}.clt .acts .btn{display:block;width:100%;margin:0 0 6px}.clt .acts .btn:last-child{margin:0}.clt th,.clt td{padding-left:12px;padding-right:12px}
+.nvp{margin-bottom:14px}.nvl{display:grid}.nv{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 2px;border-top:1px solid var(--line)}
+.nv b{font-size:14px}.nv small{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nv-r{text-align:right;font-size:13px}.nv-r small{white-space:nowrap}
+.nv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#D8D8E2}.nv-dot.on{background:#16A34A;animation:nvp 1.8s infinite}
+@keyframes nvp{0%{box-shadow:0 0 0 0 rgba(22,163,74,.5)}70%{box-shadow:0 0 0 7px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
 /* tabla: ganancia según costo */
 .gc{margin-top:16px}.gc-wrap{overflow-x:auto;margin-top:6px}
 .gc-t{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
@@ -611,7 +615,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798404994";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798405075";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -2625,6 +2629,31 @@ function vLinks(){
   return '<div class="panel"><h2>Links para saber de dónde llegan sus clientes</h2><p class="muted cap">WhatsApp e Instagram no siempre dicen de dónde viene la visita. Use estos links al compartir la tienda y aquí verá exactamente cuántas personas entran por cada uno.</p><div class="tablewrap"><table><tbody>'+
     L.map(([l,o])=>{const u="https://pegasushyper.com/?o="+o;return '<tr><td>'+l+'</td><td><span class="num" style="user-select:all">'+u+'</span></td><td class="r"><button class="btn small" data-copyu="'+u+'">Copiar</button></td></tr>'}).join("")+'</tbody></table></div></div>';
 }
+/* visitantes nuevos: personas que entran por primera vez, con aviso en vivo */
+const haceT=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?"ahora":m<60?"hace "+m+" min":m<1440?"hace "+Math.round(m/60)+" h":"hace "+Math.round(m/1440)+" d"};
+const dispT=e=>[e.nav,e.so].filter(Boolean).join(" en ")||e.disp||"";
+function nuevosVis(desde){const first={};(S.ev||[]).forEach(e=>{if(!e.vid)return;if(!(e.vid in first)||e.ts<first[e.vid])first[e.vid]=e.ts});
+  return personas((S.ev||[]).filter(e=>e.vid&&first[e.vid]>=desde)).sort((a,b)=>b.first-a.first)}
+function nuevosHTML(){
+  const hoy=new Date();hoy.setHours(0,0,0,0);const N=nuevosVis(hoy.getTime()),ahora=new Set((S.ev||[]).filter(e=>e.ts>Date.now()-5*60000).map(e=>e.vid)).size;
+  const fila=p=>{const e=p.evs.reduce((a,x)=>x.ts<a.ts?x:a,p.evs[0]);return '<div class="nv"><span class="nv-dot'+(Date.now()-p.last<5*60000?' on':'')+'"></span><div><b>'+esc(p.nombre)+'</b><small>'+esc(lugar(e))+' · '+esc(dispT(e))+' · desde '+esc(p.orig||origen(e.ref))+'</small></div><div class="nv-r"><span>'+haceT(p.first)+'</span><small>'+[p.prod?p.prod+" producto"+(p.prod>1?"s":"")+" visto"+(p.prod>1?"s":""):"",p.cart?"carrito":"",p.ped?"¡pidió!":""].filter(Boolean).join(" · ")+'</small></div></div>'};
+  return '<div class="panel nvp"><div class="dp-h"><h2>Visitantes nuevos hoy <span class="pill '+(N.length?'good':'neutral')+'">'+N.length+'</span></h2><span class="muted"><span class="nv-dot'+(ahora?' on':'')+'"></span> '+ahora+' en la tienda ahora</span></div>'+
+    (N.length?'<div class="nvl">'+N.slice(0,S.nvTodos?60:8).map(fila).join("")+'</div>'+(N.length>8?'<button class="btn small" data-act="nvTodos" style="margin-top:8px">'+(S.nvTodos?'Ver menos':'Ver los '+N.length)+'</button>':''):'<p class="muted" style="margin:0">Todavía nadie nuevo hoy. Aquí aparece cada persona que entra por primera vez, y le avisamos en el panel apenas llegue.</p>')+'</div>'}
+// aviso en vivo: cada 45 s revisa si entró alguien que nunca había visitado la tienda
+let VIS_CONOC=null;
+async function vigilarVisitas(){
+  if(document.visibilityState!=="visible"||S.mode!=="live"||S.demo||!S.ev)return;
+  try{const d=await api("/api/admin/eventos?dias=1");const ev=d.rows.map(r=>{const o={};d.cols.forEach((c,i)=>o[c]=r[i]);return o});
+    if(!VIS_CONOC){VIS_CONOC=new Set(S.ev.map(e=>e.vid));ev.forEach(e=>VIS_CONOC.add(e.vid));return}
+    const nuevos={};ev.forEach(e=>{if(e.vid&&!VIS_CONOC.has(e.vid)&&(!nuevos[e.vid]||e.ts<nuevos[e.vid].ts))nuevos[e.vid]=e});
+    const L=Object.values(nuevos);L.forEach(e=>VIS_CONOC.add(e.vid));
+    const ya=new Set(S.ev.map(x=>x.ts+"|"+x.vid+"|"+x.tipo));let add=0;ev.forEach(x=>{if(!ya.has(x.ts+"|"+x.vid+"|"+x.tipo)){S.ev.unshift(x);add++}});
+    if(L.length){const e=L[0];toast(L.length>1?L.length+" visitantes nuevos en la tienda":"Visitante nuevo: "+lugar(e)+" · "+dispT(e)+" · desde "+origen(e.ref))}
+    if(add&&S.view==="visitas"&&!document.querySelector("#sheet-root .scrim"))render();
+  }catch(e){}
+}
+setInterval(vigilarVisitas,45000);
+document.addEventListener("click",e=>{if(e.target.closest('[data-act="nvTodos"]')){S.nvTodos=!S.nvTodos;render()}});
 function vvResumen(){
   const d=S.vd,E=evRange(d),B=evRange(d,true);
   const k=evs=>{const P=personas(evs);const ses=new Set(evs.filter(e=>e.sid).map(e=>e.sid)).size;return{P,vis:P.length,ses,prod:evs.filter(e=>e.tipo==="producto").length,cart:evs.filter(e=>e.tipo==="carrito").length,ped:evs.filter(e=>e.tipo==="pedido").length,wa:evs.filter(e=>e.tipo==="whatsapp").length,
@@ -2649,7 +2678,7 @@ function vvResumen(){
   setTimeout(()=>drawVisitas(E,a),0);
   const fun=[a.vis,new Set(E.filter(e=>e.tipo==="producto").map(e=>e.vid)).size,new Set(E.filter(e=>e.tipo==="carrito").map(e=>e.vid)).size,new Set(E.filter(e=>e.tipo==="pedido").map(e=>e.vid)).size];
   const funNote=a.vis?'De cada 100 visitantes, <b>'+Math.round(fun[1]/a.vis*100)+'</b> abren un producto, <b>'+Math.round(fun[2]/a.vis*100)+'</b> lo agregan al carrito y <b>'+Math.round(fun[3]/a.vis*100)+'</b> envían el pedido.':"";
-  return kp+'<div class="cgrid">'+
+  return nuevosHTML()+kp+'<div class="cgrid">'+
     '<div class="panel c2"><h2>'+(d===1?"Visitantes por hora (hoy)":"Visitantes por día")+'</h2><div class="cbox"><canvas id="ch-vday"></canvas></div></div>'+
     '<div class="panel"><h2>Embudo de compra</h2><p class="muted cap">'+funNote+'</p><div class="cbox"><canvas id="ch-fun"></canvas></div></div>'+
     '<div class="panel"><h2>De dónde llegan</h2><p class="muted cap">Primera entrada de cada visita</p><div class="cbox"><canvas id="ch-org"></canvas></div></div>'+
