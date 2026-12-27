@@ -58,8 +58,32 @@ def mejorar(im, fondo):
     return Image.fromarray(a)
 
 
+def escena(im):
+    """Foto con fondo de color u oscuro (banner): se conserva el fondo y se encuadra el producto."""
+    a = np.asarray(im.convert("RGB"))
+    g = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.int16)
+    base = int(np.median(np.concatenate([g[:20].ravel(), g[-20:].ravel(), g[:, :20].ravel(), g[:, -20:].ravel()])))
+    m = (np.abs(g - base) > 30).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    ys, xs = np.nonzero(m)
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    lado = int(max(x1 - x0, y1 - y0) * 1.16)
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    H, W = g.shape
+    lado = min(lado, H, W)
+    x = min(max(cx - lado // 2, 0), W - lado); y = min(max(cy - lado // 2, 0), H - lado)
+    c = Image.fromarray(a).crop((x, y, x + lado, y + lado))
+    c = Image.fromarray(cv2.resize(np.asarray(c), (LADO, LADO), interpolation=cv2.INTER_AREA if lado > LADO else cv2.INTER_LANCZOS4))
+    c = c.filter(ImageFilter.UnsharpMask(radius=1.4, percent=60, threshold=2))
+    return ImageEnhance.Color(c).enhance(1.04)
+
+
 def procesar(ruta, tapar=None):
     im = Image.open(ruta).convert("RGBA")
+    rgb = np.asarray(im.convert("RGB"))
+    esquinas = np.concatenate([rgb[:10, :10].reshape(-1, 3), rgb[:10, -10:].reshape(-1, 3), rgb[-10:, :10].reshape(-1, 3), rgb[-10:, -10:].reshape(-1, 3)])
+    if np.asarray(im.split()[3]).min() >= 250 and esquinas.mean() < 200:
+        return escena(im)
     if tapar:
         ImageDraw.Draw(im).rectangle(tapar, fill=(255, 255, 255, 255))
     im, fondo = a_blanco(im)
