@@ -612,7 +612,7 @@ async function saveCfg(cfg){
 }
 function vLogin(){
   return '<div class="panel" style="max-width:420px;margin:40px auto;display:grid;gap:14px"><h1 style="font-size:24px">Administración</h1><p class="sub" style="margin:0">Escriba su correo y su contraseña para entrar al panel de la tienda.</p>'+
-   '<form id="loginf" style="display:grid;gap:12px"><label class="f" for="lg-c">Correo<input id="lg-c" type="email" autocomplete="username" required></label><label class="f" for="pw">Contraseña<input id="pw" type="password" autocomplete="current-password" required></label><div id="lg-2" style="display:none;gap:10px"><p class="muted" id="lg-2m" style="margin:0;font-size:13.5px"></p><label class="f" for="lg-k">Código de 6 dígitos<input id="lg-k" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" style="letter-spacing:.3em;font-size:18px"></label><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="lg-r"> No pedir código en este dispositivo por 30 días</label></div><div id="loginerr" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="loginb">Entrar</button></form>'+
+   '<form id="loginf" style="display:grid;gap:12px"><label class="f" for="lg-c">Correo<input id="lg-c" type="email" autocomplete="username" required></label><label class="f" for="pw">Contraseña<input id="pw" type="password" autocomplete="current-password" required></label><div id="lg-2" style="display:none;gap:10px"><p class="muted" id="lg-2m" style="margin:0;font-size:13.5px"></p><label class="f" for="lg-k">Código de 6 dígitos<input id="lg-k" inputmode="numeric" autocomplete="one-time-code" maxlength="20" placeholder="000000" style="letter-spacing:.3em;font-size:18px;width:100%;min-width:0;font-variant-numeric:tabular-nums"></label><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="lg-r"> No pedir código en este dispositivo por 30 días</label></div><div id="loginerr" class="muted" style="color:var(--bad);font-size:13px"></div><button class="btn primary" type="submit" id="loginb">Entrar</button></form>'+
    '<button type="button" class="btn" id="forgot" style="justify-self:start">¿Olvidó su contraseña?</button><a href="/" class="muted" style="font-size:13px">← Volver al catálogo</a></div>';
 }
 function bindLogin(){
@@ -620,7 +620,7 @@ function bindLogin(){
   $("#forgot").addEventListener("click",()=>{S.mode="recuperar";render()});
   f.addEventListener("submit",async e=>{e.preventDefault();const b=$("#loginb");b.disabled=true;b.textContent="Entrando…";$("#loginerr").textContent="";
     try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({correo:$("#lg-c").value,password:$("#pw").value,codigo:$("#lg-k").value,recordar:$("#lg-r").checked})});
-      if(d.paso==="codigo"){$("#lg-2").style.display="grid";$("#lg-2m").textContent=d.mensaje||"Escriba el código que le enviamos a su correo.";$("#lg-k").focus();b.disabled=false;b.textContent="Verificar y entrar";return}
+      if(d.paso==="codigo"){$("#lg-2").style.display="grid";{const k=$("#lg-k");if(!k.dataset.sc){k.dataset.sc="1";k.addEventListener("input",()=>{const v=k.value.replace(/\D/g,"").slice(0,6);if(k.value!==v)k.value=v})}}$("#lg-2m").textContent=d.mensaje||"Escriba el código que le enviamos a su correo.";$("#lg-k").focus();b.disabled=false;b.textContent="Verificar y entrar";return}
       S.mode="loading";render();await reload();startPoll()}
     catch(err){$("#loginerr").textContent=err.message||"No se pudo entrar.";b.disabled=false;b.textContent=$("#lg-2").style.display==="none"?"Entrar":"Verificar y entrar"}});
 }
@@ -628,7 +628,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798408189";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798410647";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
