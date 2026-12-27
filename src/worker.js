@@ -87,6 +87,63 @@ function precioAuto(costoTotal,competencia,c){const N=v=>Number(v)||0;const fij=
   if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-fij-(pubDe(neto,c)+costoTotal)/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
   return{precio:sug,igualado:false,sug}}
 
+// Coherencia de precios: entre laptops del mismo modelo, pantalla, RAM y disco,
+// la de mejor procesador nunca cuesta menos (el proveedor a veces cobra más por la menor).
+function tierCpu(d) {
+  const m = String(d || "").match(/Procesador (?:Intel|AMD) (?:Intel )?(Core Ultra|Core i|Core|Ryzen AI|Ryzen)\s?(\d)/);
+  if (!m) return null;
+  return num(m[2]) + ({ "Core Ultra": 0.6, "Ryzen AI": 0.6, "Core": 0.3, "Core i": 0, "Ryzen": 0 }[m[1]] || 0);
+}
+function grupoCoh(p) {
+  const d = String(p.descripcion || "");
+  const ram = (d.match(/(\d+) GB(?: DDR\d)? de memoria RAM/) || [])[1], disco = (d.match(/disco (?:SSD )?de (\d+ (?:GB|TB))/) || [])[1];
+  const pan = (d.match(/Pantalla (táctil )?de ([\d,.]+)"/) || []).slice(1).join("");
+  if (!ram || !disco || !pan) return null;
+  const cpu = (d.match(/Procesador (Intel|AMD)/) || [])[1];
+  if (!cpu) return null;
+  return [p.marca, p.modelo, cpu, pan, ram, disco].map((x) => String(x || "").toLowerCase().trim()).join("|");
+}
+function costoTotalDe(p, c) { const blank = (v) => v === "" || v == null; return num(p.costo) + empDe(p, c) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros); }
+function margenA(p, precio, c0) {
+  const c = cfgCat(p, c0), ivaF = c.iva ? 1 + num(c.ivaTasa) : 1, neto = precio / ivaF;
+  return neto ? 1 - num(c.comision) - num(c.fijos) - (pubDe(neto, c) + costoTotalDe(p, c)) / neto : -1;
+}
+function preciosCoherentes(prods, c) {
+  const out = {};
+  for (const p of prods) out[p.id] = precioDe(p, c);
+  const grupos = {};
+  for (const p of prods) { const g = grupoCoh(p), t = tierCpu(p.descripcion); if (g && t != null) (grupos[g] = grupos[g] || []).push({ p, t }); }
+  const red = num(c.redondeo) > 0 ? num(c.redondeo) : 1;
+  const paso = (v) => Math.max(red, Math.round((v * 0.02) / red) * red);
+  for (const lista of Object.values(grupos)) {
+    if (lista.length < 2) continue;
+    lista.sort((a, b) => a.t - b.t);
+    for (let vuelta = 0; vuelta < 4; vuelta++) {
+      let cambio = false;
+      for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
+        const lo = lista[i], hi = lista[j];
+        if (lo.t >= hi.t || out[lo.p.id] < out[hi.p.id]) continue;
+        const autoLo = !(num(lo.p.precio) > 0), autoHi = !(num(hi.p.precio) > 0);
+        // la menor baja lo más que permite su margen mínimo; la mejor sube solo lo que falte
+        let piso = out[lo.p.id];
+        if (autoLo) {
+          const mmin = num(cfgCat(lo.p, c).margenMin);
+          let a = 0, b = out[lo.p.id];
+          while (b - a > red) { const m = Math.floor((a + b) / 2 / red) * red; if (margenA(lo.p, m, c) >= mmin) b = m; else a = m; }
+          piso = Math.ceil(b / red) * red;
+        }
+        const objetivoLo = Math.floor((out[hi.p.id] - paso(out[hi.p.id])) / red) * red;
+        if (autoLo && objetivoLo >= piso) { out[lo.p.id] = objetivoLo; cambio = true; continue; }
+        if (autoLo) out[lo.p.id] = Math.min(out[lo.p.id], piso);
+        if (autoHi) { const nuevo = Math.ceil((out[lo.p.id] + paso(out[lo.p.id])) / red) * red; if (nuevo > out[hi.p.id]) out[hi.p.id] = nuevo; }
+        cambio = true;
+      }
+      if (!cambio) break;
+    }
+  }
+  return out;
+}
+
 function fotoUrl(p) {
   if (p.fotoSubida) return "/api/foto/" + encodeURIComponent(p.id) + "?v=" + (p.fotoV || 1);
   return p.foto || "";
@@ -273,9 +330,10 @@ async function catalog(env) {
   if (c.autoAgotado !== false) for (const v of await listCol(env.DB, "ventas")) vendidos[v.productoId] = (vendidos[v.productoId] || 0) + num(v.cantidad);
   // a product whose stock is tracked shows as sold out on its own when the stock runs out
   const sinStock = (p) => c.autoAgotado !== false && num(p.stockInicial) + num(p.entradas) > 0 && num(p.stockInicial) + num(p.entradas) - (vendidos[p.id] || 0) <= 0;
-  const prods = (await listCol(env.DB, "productos"))
-    .filter((p) => p.nombre && p.visible !== false)
-    .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: precioDe(p, c), agotado: !!p.agotado || sinStock(p), tam: tamDe(p) }))
+  const vis = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false);
+  const pc = preciosCoherentes(vis, c);
+  const prods = vis
+    .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: pc[p.id], agotado: !!p.agotado || sinStock(p), tam: tamDe(p) }))
     .sort((a, b) => (a.categoria + a.nombre).localeCompare(b.categoria + b.nombre, "es"));
   const store = { nombre: c.nombre, whatsapp: c.whatsapp, prefijo: c.prefijo || "PH", envios: c.envios, pagos: c.pagos, tams: c.tams || null };
   return json({ store, productos: prods }, 200, { "cache-control": "public, max-age=30" });
@@ -290,12 +348,13 @@ async function createOrder(req, env) {
   if (!s(b.cliente, 120) || !s(b.telefono, 40)) return json({ error: "Faltan nombre o teléfono" }, 400);
   const c = await getCfg(env.DB);
   const prods = await listCol(env.DB, "productos");
+  const pc = preciosCoherentes(prods.filter((p) => p.nombre && p.visible !== false), c);
   const lines = [];
   for (const it of items) {
     const p = prods.find((x) => x.id === String(it.id));
     const q = Math.max(1, Math.min(50, Math.floor(num(it.cantidad))));
     if (!p || p.visible === false) return json({ error: "Un producto del pedido ya no está disponible. Recargue la página." }, 409);
-    lines.push({ productoId: p.id, nombre: p.nombre, cantidad: q, precio: precioDe(p, c), kg: kgTam(tamDe(p), c.tams) });
+    lines.push({ productoId: p.id, nombre: p.nombre, cantidad: q, precio: pc[p.id] ?? precioDe(p, c), kg: kgTam(tamDe(p), c.tams) });
   }
   const env0 = (c.envios || []).find((e) => e.n === b.envio) || (c.envios || [])[0] || { n: "", c: 0 };
   const pago = (c.pagos || []).includes(b.pago) ? b.pago : (c.pagos || [""])[0];
@@ -625,14 +684,16 @@ async function feed(env, url) {
   const x = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const vend = {};
   for (const v of await listCol(env.DB, "ventas")) vend[v.productoId] = (vend[v.productoId] || 0) + num(v.cantidad);
-  const items = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false).map((p) => {
+  const visF = (await listCol(env.DB, "productos")).filter((p) => p.nombre && p.visible !== false);
+  const pcF = preciosCoherentes(visF, c);
+  const items = visF.map((p) => {
     const tracked = num(p.stockInicial) + num(p.entradas) > 0;
     const agot = p.agotado || (c.autoAgotado !== false && tracked && num(p.stockInicial) + num(p.entradas) - (vend[p.id] || 0) <= 0);
     const foto = fotoUrl(p), img = /^https?:/.test(foto) ? foto : base + "/" + String(foto).replace(/^\//, "");
     const desc = String(p.descripcion || p.nombre).replace(/\s+/g, " ").slice(0, 4900);
     return "<item><g:id>" + x(p.id) + "</g:id><g:title>" + x(String(p.nombre).slice(0, 150)) + "</g:title><g:description>" + x(desc) + "</g:description>" +
       "<g:link>" + x(base + "/?o=catalogo#producto-" + encodeURIComponent(p.id)) + "</g:link><g:image_link>" + x(img) + "</g:image_link>" +
-      "<g:availability>" + (agot ? "out_of_stock" : "in_stock") + "</g:availability><g:price>" + precioDe(p, c) + ".00 CRC</g:price><g:condition>new</g:condition>" +
+      "<g:availability>" + (agot ? "out_of_stock" : "in_stock") + "</g:availability><g:price>" + pcF[p.id] + ".00 CRC</g:price><g:condition>new</g:condition>" +
       (p.marca ? "<g:brand>" + x(p.marca) + "</g:brand>" : "") + (p.modelo ? "<g:mpn>" + x(p.modelo) + "</g:mpn>" : "") +
       (/^\d{8,14}$/.test(p.id) ? "<g:gtin>" + x(p.id) + "</g:gtin>" : "") + (p.categoria ? "<g:product_type>" + x(p.categoria) + "</g:product_type>" : "") + "</item>";
   });
