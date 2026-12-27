@@ -514,6 +514,77 @@ ul.specs-lg,ul.specs{padding-left:0!important;margin-left:0!important}
 .side>*:hover img{animation-play-state:paused}
 .slide .tx{padding-bottom:54px}
 .mini .mspec{display:block;font-size:12.5px;color:var(--muted,#6b6b7b);margin:2px 0 4px}
+
+/* banners distintos */
+.slide .sbg{position:absolute;inset:0;z-index:0;overflow:hidden}
+.slide .sbg .parts{position:absolute;inset:-40% 0 0 0;background-image:radial-gradient(1.6px 1.6px at 12% 20%,rgba(255,255,255,.55),transparent 60%),radial-gradient(1.2px 1.2px at 32% 70%,rgba(180,175,255,.6),transparent 60%),radial-gradient(1.8px 1.8px at 58% 35%,rgba(120,220,235,.5),transparent 60%),radial-gradient(1.3px 1.3px at 78% 80%,rgba(255,255,255,.45),transparent 60%),radial-gradient(1.5px 1.5px at 90% 15%,rgba(180,175,255,.5),transparent 60%);background-size:100% 50%;animation:parts 16s linear infinite}
+.hfx{z-index:3}
+.slide.t-gamer .sbg{background:radial-gradient(90% 120% at 85% 30%,#5a0d1c 0%,#1a0508 45%,#07070a 75%)}
+.slide.t-gamer .sbg::after{content:"";position:absolute;inset:auto -10% -30% -10%;height:70%;background:repeating-linear-gradient(90deg,rgba(255,40,80,.18) 0 1px,transparent 1px 48px),repeating-linear-gradient(0deg,rgba(255,40,80,.18) 0 1px,transparent 1px 48px);transform:perspective(400px) rotateX(60deg);transform-origin:bottom;animation:grid 3s linear infinite;mask-image:linear-gradient(to top,#000,transparent)}
+@keyframes grid{to{background-position:0 48px,0 48px}}
+.slide.t-gamer .eyebrow{color:#ff5470}.slide.t-gamer .cta{background:#ff2d55;color:#fff}
+.slide.t-promo .sbg{background:linear-gradient(120deg,#0b5c5e,#13827f 45%,#1aa38e);background-size:200% 200%;animation:pan 10s ease-in-out infinite alternate}
+@keyframes pan{to{background-position:100% 50%}}
+.slide.t-promo .eyebrow{color:#bff6e8}.slide.t-promo .cta{background:#fff;color:#0b5c5e}
+.slide.t-claro{color:#16162a}
+.slide.t-claro .sbg{background:radial-gradient(80% 120% at 85% 40%,#ffffff 0%,#efeefe 55%,#e3e1fb 100%)}
+.slide.t-claro .sbg::before,.slide.t-claro .sbg::after{content:"";position:absolute;border-radius:50%;filter:blur(40px);opacity:.55}
+.slide.t-claro .sbg::before{width:260px;height:260px;background:#b9b5ff;top:-80px;right:30%;animation:orb1 12s ease-in-out infinite alternate}
+.slide.t-claro .sbg::after{width:220px;height:220px;background:#ffd7a8;bottom:-90px;right:5%;animation:orb2 14s ease-in-out infinite alternate}
+.slide.t-claro p{color:#4b4b63}.slide.t-claro .eyebrow{color:#6b5cf6}.slide.t-claro .cta{background:#16162a;color:#fff}.slide.t-claro .ivah{color:#1c8a4b}
+.slides[data-tema="claro"] .dots button{background:rgba(20,20,40,.18)}.slides[data-tema="claro"] .dots button.on::after{background:#16162a}
+.slides[data-tema="claro"]{box-shadow:0 30px 60px -34px rgba(60,50,140,.45)}
+.slide .im.col{position:relative;z-index:1;height:100%;min-height:260px}
+.hcard{position:absolute;width:min(46%,190px);background:#fff;border:0;border-radius:16px;padding:10px 10px 12px;display:grid;gap:3px;text-align:left;cursor:pointer;color:#16162a;box-shadow:0 22px 40px -18px rgba(0,0,0,.55);animation:hc 5s ease-in-out infinite}
+.hcard img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:10px}
+.hcard b{font-size:12.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hcard span{font-size:13px;font-weight:800}
+.hcard.c0{left:6%;top:16%;--r:-6deg;animation-delay:0s}.hcard.c1{left:34%;top:4%;--r:3deg;z-index:2;animation-delay:-1.6s}.hcard.c2{left:58%;top:22%;--r:8deg;animation-delay:-3.2s}
+@keyframes hc{0%,100%{transform:translateY(0) rotate(var(--r))}50%{transform:translateY(-12px) rotate(calc(var(--r) * .6))}}
+.slide.on .hcard{animation:popIn .9s var(--ease) both,hc 5s ease-in-out .9s infinite}
+.hcard:hover{z-index:5}
+.slide .im.pr{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:center;justify-self:center;width:min(100%,560px);padding:24px}
+.pchip{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px);border-radius:16px;padding:14px;font-weight:700;font-size:14px;color:#fff}
+.pchip svg{width:30px;height:30px;flex:none;color:#bff6e8}
+.slide.on .pchip{animation:fadeUp .7s var(--ease) calc(.3s + var(--d)) both,chipF 4s ease-in-out calc(1.2s + var(--d)) infinite}
+@keyframes chipF{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(max-width:640px){.slide .im.col{min-height:200px}.hcard{width:44%;padding:7px 7px 9px}.hcard b{font-size:11px}.hcard span{font-size:12px}.hcard.c2{display:none}.hcard.c0{left:4%;top:8%}.hcard.c1{left:50%;top:0}.slide .im.pr{padding:4px 18px 44px;gap:8px}.pchip{padding:10px;font-size:12.5px}.pchip svg{width:24px;height:24px}}
+
+/* aprovechar todo el ancho */
+.hero{grid-template-columns:minmax(0,1fr)!important}
+@media (min-width:1400px){.wrap{max-width:none;width:94%}.slides{min-height:440px}.slide .im.cut img,.slide.on .im.cut img{max-height:400px}.slide .tx h2{font-size:clamp(40px,3.2vw,60px)}.slide .im.col{min-height:340px}.hcard{width:min(30%,220px)}}
+
+/* ===== estilo limpio (tipo Apple) ===== */
+.strip{display:none!important}
+header.main{background:rgba(250,250,252,.86)!important;-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid rgba(0,0,0,.06);color:#1d1d1f!important;background-image:none!important}
+header.main::before,header.main::after{display:none!important}
+header.main .logo img{filter:brightness(0);opacity:.9}
+header.main .logo small{color:#6e6e73!important}
+header.main .search input{background:#ececf0!important;border:0!important;color:#1d1d1f!important;box-shadow:none!important}
+header.main .search input::placeholder{color:#86868b}
+header.main .search svg{color:#86868b!important}
+header.main .hbtn{color:#1d1d1f!important;background:transparent!important}
+header.main .hbtn .lbl{text-transform:none!important;letter-spacing:0!important;font-weight:500!important}
+header.main .cartsum{color:#1d1d1f!important}
+nav.nav{background:#fbfbfd!important;border-bottom:1px solid rgba(0,0,0,.05)!important}
+nav.nav .nbar{justify-content:center}
+nav.nav .catbtn,nav.nav .promo{display:none!important}
+nav.nav .nlinks{justify-content:center;gap:clamp(18px,3vw,44px)}
+nav.nav .nlinks a{text-transform:none!important;letter-spacing:0!important;font-weight:400!important;font-size:14px;color:#1d1d1f!important;opacity:.85}
+nav.nav .nlinks a:hover{opacity:1}
+.tipos{margin:22px 0 6px}
+.trow{display:flex;align-items:flex-start;justify-content:center;gap:clamp(14px,3.2vw,54px);overflow-x:auto;padding:6px 4px 10px;scrollbar-width:none}
+.trow::-webkit-scrollbar{display:none}
+.trow button{display:grid;justify-items:center;align-content:start;gap:6px;border:0;background:none;cursor:pointer;color:#1d1d1f;min-width:76px;padding:4px 2px;transition:transform .25s var(--ease)}
+.trow button svg{width:46px;height:46px;transition:transform .3s var(--ease)}
+.trow button:hover svg{transform:translateY(-3px) scale(1.06)}
+.trow button span{font-size:14px;font-weight:400;white-space:nowrap}
+.trow button em{font-style:normal;font-size:11.5px;font-weight:700;color:#b64400;margin-top:-4px}
+.trow button[aria-pressed="true"] span{font-weight:600}
+.trow button[aria-pressed="true"]::after{content:"";width:22px;height:2px;border-radius:2px;background:#1d1d1f;margin-top:-2px}
+.pband{background:#fff;text-align:center;padding:14px 16px;font-size:15px;color:#1d1d1f;margin:10px 0 22px;box-shadow:0 0 0 100vmax #fff;clip-path:inset(0 -100vmax)}
+.pband a{color:#0066cc;text-decoration:none;white-space:nowrap}.pband a:hover{text-decoration:underline}
+@media(max-width:900px){nav.nav .nbar,nav.nav .nlinks{justify-content:flex-start}}
+@media(max-width:640px){.trow{justify-content:flex-start}.trow button svg{width:36px;height:36px}.trow button span{font-size:12.5px}.pband{font-size:13.5px}}
 </style>
 </head>
 <body>
@@ -553,9 +624,10 @@ ul.specs-lg,ul.specs{padding-left:0!important;margin-left:0!important}
 
 <main class="wrap" id="top">
   <section class="renov" id="renov" hidden><span class="rk">Pegasus Hyper</span><h1>Estamos renovando el catálogo</h1><p>Muy pronto vamos a tener una nueva selección de accesorios de tecnología de las mejores marcas. Mientras tanto, escríbanos y con gusto le ayudamos a conseguir lo que busca.</p><div class="ra"><a class="rbtn" id="renov-wa" href="#" target="_blank" rel="noopener">Escribir por WhatsApp</a><a class="rbtn ghost" href="https://instagram.com/pegasus_hypercr" target="_blank" rel="noopener">Ver Instagram</a></div></section>
+<section class="tipos" id="tipos" aria-label="Tipos de laptop"><div class="trow"><button type="button" data-tipo="" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="11" rx="1.6"/><path d="M1.5 19h21"/></svg><span>Todas</span></button><button type="button" data-tipo="gamer" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="19" height="9" rx="4.5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.5" r=".9" fill="currentColor"/></svg><span>Gamer</span></button><button type="button" data-tipo="dos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="17" rx="1.6"/><path d="M16 7l4 2v11l-4-2"/><path d="M9 17h2"/></svg><span>2 en 1</span><em>Nuevas</em></button><button type="button" data-tipo="tactil" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 11a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-.7a5 5 0 0 1-4.1-2.1L4.4 15a1.5 1.5 0 0 1 2.4-1.8L9 15.5"/></svg><span>Táctiles</span></button><button type="button" data-tipo="empresa" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18"/></svg><span>Empresariales</span></button><button type="button" data-tipo="pro" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Más potentes</span></button><button type="button" data-tipo="eco" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2.1 0 3 5.8 1.6 5.8 4.4 0 1.3-1.3 2.1-3 2.1-1.3 0-2.5-.6-3-1.6M12 6v1.8M12 16.4V18"/></svg><span>Económicas</span></button></div></section>
+<div class="pband">Pague por SINPE Móvil o transferencia: precio final con IVA incluido y 1 año de garantía. <a href="#tienda" data-tipo-link="">Ver laptops ›</a></div>
   <div class="hero">
     <div class="slides" id="slides" aria-roledescription="carrusel"></div>
-    <div class="side" id="side"></div>
   </div>
   <div class="values">
     <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg><div><b>Envíos a todo el país</b><span>Correos de Costa Rica o mensajero</span></div></div>
@@ -637,7 +709,7 @@ let STORE={nombre:"Pegasus Hyper",whatsapp:"50661611731",prefijo:"PH",envios:[],
 let PRODUCTS=[], loaded=false, failed=false, CUST=null;
 let cart=store("ph-cart")||{}, favs=new Set(store("ph-favs")||[]);
 let form={nombre:"",telefono:"",correo:"",cedula:"",direccion:"",cp:"",envio:"",pago:"",notas:"",...(store("ph-form")||{})};
-const F={cats:new Set(),brands:new Set(),min:"",max:"",fav:false,q:"",sort:"rel",shown:24,page:1};
+const F={tipo:"",cats:new Set(),brands:new Set(),min:"",max:"",fav:false,q:"",sort:"rel",shown:24,page:1};
 const PER=12;let lastSig="";
 const persist=()=>{store("ph-cart",cart);store("ph-form",form);store("ph-favs",[...favs])};
 let phonePretty="6161-1731";
@@ -716,9 +788,11 @@ function card(p){
 function pageList(c,n){const r=[];const R=(a,b)=>{for(let i=a;i<=b;i++)r.push(i)};
   if(n<=7)R(1,n);else if(c<=4){R(1,5);r.push("…",n)}else if(c>=n-3){r.push(1,"…");R(n-4,n)}else{r.push(1,"…");R(c-1,c+1);r.push("…",n)}return r}
 function norm(s){return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")}
+const TIPOS={gamer:p=>{const o=specsOf(p);return !!(o&&o.gpu&&/RTX|GTX/i.test(o.gpu))},dos:p=>/2 en 1|gira|tableta|X45W|X30W/i.test(p.nombre+" "+(p.modelo||"")+" "+p.descripcion),tactil:p=>{const o=specsOf(p);return !!(o&&o.tactil)},eco:p=>p.precio<=450000,pro:p=>{const o=specsOf(p);return !!(o&&/Ultra 7|Ultra 9|i7|Core 7|Ryzen 7|Ryzen AI 7/.test(o.cpu))&&/16|32|40/.test(o.ram||"")},empresa:p=>/ThinkPad|Latitude|ProBook|Tecra|Pro 1|Pro 5|ThinkBook|ZBook|V14|V15/i.test(p.nombre)};
+function setTipo(t){F.tipo=t;F.q="";$("#q").value="";F.cats.clear();F.brands.clear();F.shown=24;F.page=1;$$("#tipos [data-tipo]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tipo===t));syncFilters();renderShop();goShop()}
 function filtered(){
   const q=norm(F.q).split(/\s+/).filter(Boolean);
-  let ps=PRODUCTS.filter(p=>(!F.cats.size||F.cats.has(p.categoria))&&(!F.brands.size||F.brands.has(p.marca))&&(!F.min||p.precio>=+F.min)&&(!F.max||p.precio<=+F.max)&&(!F.fav||favs.has(p.id))&&q.every(w=>norm(p.nombre+" "+(p.modelo||"")+" "+p.categoria+" "+p.marca+" "+p.descripcion).includes(w)));
+  let ps=PRODUCTS.filter(p=>(!F.cats.size||F.cats.has(p.categoria))&&(!F.brands.size||F.brands.has(p.marca))&&(!F.min||p.precio>=+F.min)&&(!F.max||p.precio<=+F.max)&&(!F.fav||favs.has(p.id))&&(!F.tipo||(TIPOS[F.tipo]||(()=>true))(p))&&q.every(w=>norm(p.nombre+" "+(p.modelo||"")+" "+p.categoria+" "+p.marca+" "+p.descripcion).includes(w)));
   const by={pa:(a,b)=>a.precio-b.precio,pd:(a,b)=>b.precio-a.precio,az:(a,b)=>a.nombre.localeCompare(b.nombre,"es"),rel:(a,b)=>(a.agotado-b.agotado)||(b.score-a.score)}[F.sort];
   return ps.sort(by);
 }
@@ -743,7 +817,7 @@ function renderShop(){
 function syncFilters(){
   $$("#f-cat input").forEach(i=>i.checked=F.cats.has(i.value));$$("#f-brand input").forEach(i=>i.checked=F.brands.has(i.value));
 }
-function clearFilters(){F.cats.clear();F.brands.clear();F.min=F.max=F.q="";F.fav=false;$("#pmin").value=$("#pmax").value=$("#q").value="";$("#f-fav").checked=false;syncFilters();syncPrice();renderShop()}
+function clearFilters(){F.tipo="";$$("#tipos [data-tipo]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tipo===""));F.cats.clear();F.brands.clear();F.min=F.max=F.q="";F.fav=false;$("#pmin").value=$("#pmax").value=$("#q").value="";$("#f-fav").checked=false;syncFilters();syncPrice();renderShop()}
 function goShop(){document.getElementById("tienda").scrollIntoView({behavior:"smooth"})}
 function showCat(c){trk("categoria",{q:c});F.cats=new Set([c]);F.brands.clear();F.shown=24;syncFilters();renderShop();closeMega();goShop()}
 function showBrand(b){F.brands=new Set([b]);F.cats.clear();F.shown=24;syncFilters();renderShop();goShop()}
@@ -815,22 +889,32 @@ function megaPanel(c){
 let heroI=0,heroT=null;
 function renderHero(){
   const pick=(cat)=>PRODUCTS.filter(p=>p.categoria===cat&&!p.agotado).sort((a,b)=>b.score-a.score)[0];
-  const lap=PRODUCTS.find(p=>p.id==="NBTOS848"&&!p.agotado);
+  const L=PRODUCTS.filter(p=>p.categoria==="Laptops"&&!p.agotado);
+  const cut=(id,e,h,im,t)=>{const p=L.find(x=>x.id===id);if(!p)return null;const o=specsOf(p);return{tipo:"cut",tema:"oscuro",p,e,h,t:t||(o?[o.cpu,o.ram?o.ram+" RAM":"",o.disco,"pantalla "+(o.tactil?"táctil ":"")+"de "+o.pan].filter(Boolean).join(" · ")+".":""),img:"img/"+im+".webp?v="+IMGV,precio:p.precio}};
+  const gamers=L.filter(p=>specsOf(p)&&specsOf(p).gpu&&/RTX|GTX/i.test(specsOf(p).gpu)).sort((a,b)=>b.precio-a.precio).slice(0,3);
+  const baratas=[...L].sort((a,b)=>a.precio-b.precio).slice(0,3);
   const slides=[
-    lap&&{p:lap,open:lap.id,e:"Laptop 2 en 1 · Dynabook Portégé X30W",h:"Laptop y tablet en un solo equipo",t:"Core Ultra 7 · 32 GB RAM · SSD 512 GB. Pantalla táctil de 13,3\" que gira 360°, con lápiz.",img:"img/hero-x30w.webp?v="+IMGV,cut:1,precio:lap.precio},
-    ...[["NBTOS002","Laptop 2 en 1 · Dynabook Portégé X45W-M","Laptop, tienda o tableta","hero-x45w"],["NBLEN811","Lenovo ThinkPad E16","Potencia para todo el día","hero-e16"],["NBTOS852","Dynabook Tecra A60-M","Pantalla grande para la oficina","hero-a60"]].map(([id,e,h,im])=>{const p=PRODUCTS.find(x=>x.id===id&&!x.agotado);if(!p)return null;const o=specsOf(p);return{p,open:id,e,h,t:o?[o.cpu,o.ram?o.ram+" RAM":"",o.disco,"pantalla "+(o.tactil?"táctil ":"")+"de "+o.pan].filter(Boolean).join(" · ")+".":"",img:"img/"+im+".webp?v="+IMGV,cut:1,precio:p.precio}}),
-    {p:pick("Audífonos"),e:"Audio inalámbrico",h:"Su música, sin cables",t:"Audífonos Bluetooth con estuche de carga y cancelación de ruido."},
-    {p:pick("Moto"),e:"Para motociclistas",h:"Hable y escuche música en la moto",t:"Intercomunicadores Bluetooth para casco, fáciles de instalar."},
-    {p:pick("Iluminación")||pick("Parlantes"),e:"Ambiente y estilo",h:"Ilumine su espacio",t:"Luces y parlantes con colores RGB para su cuarto, escritorio o setup gamer."}
-  ].filter(s=>s&&s.p);
-  $("#slides").innerHTML='<div class="hfx" aria-hidden="true"><i class="sheen"></i><i class="parts"></i></div>'+slides.map((s,i)=>'<div class="slide'+(i===0?' on':'')+'" aria-hidden="'+(i!==0)+'"><div class="tx"><span class="eyebrow">'+esc(s.e)+'</span><h2>'+esc(s.h)+'</h2><p>'+esc(s.t)+'</p><span class="price">'+(s.precio?crc(s.precio)+' <small class="ivah">IVA incluido</small>':'Desde '+crc(Math.min(...PRODUCTS.filter(p=>p.categoria===s.p.categoria).map(p=>p.precio))))+'</span>'+(s.open?'<button class="cta" type="button" data-open="'+esc(s.open)+'">Ver laptop →</button>':'<button class="cta" type="button" data-cat="'+esc(s.p.categoria)+'">Ver '+esc(s.p.categoria.toLowerCase())+' →</button>')+'</div><div class="im'+(s.cut?' cut':'')+'"><img src="'+esc(s.img||s.p.foto)+'" alt="'+esc(s.p.nombre)+'" width="'+(s.cut?450:310)+'" height="'+(s.cut?417:310)+'"></div></div>').join("")+
+    cut("NBTOS848","Laptop 2 en 1 · Dynabook Portégé X30W","Laptop y tablet en un solo equipo","hero-x30w","Core Ultra 7 · 32 GB RAM · SSD 512 GB. Pantalla táctil de 13,3\" que gira 360°, con lápiz."),
+    gamers.length>=2&&{tipo:"collage",tema:"gamer",ps:gamers,e:"Zona gamer",h:"Laptops gamer con tarjeta RTX",t:"Para jugar, transmitir y editar sin trabas. Procesadores de alto rendimiento y gráficos NVIDIA.",precio:Math.min(...gamers.map(p=>p.precio)),cta:["Ver laptops gamer","gamer","pd"]},
+    cut("NBTOS002","Laptop 2 en 1 · Dynabook Portégé X45W-M","Laptop, tienda o tableta","hero-x45w"),
+    {tipo:"promo",tema:"promo",e:"Compre con confianza",h:"Pague por SINPE Móvil, sin recargos",t:"Precio final con IVA incluido. Envío a todo el país y 1 año de garantía en todas las laptops.",cta:["Ver todas las laptops","","pa"]},
+    baratas.length>=2&&{tipo:"collage",tema:"claro",ps:baratas,e:"Para estudiar y trabajar",h:"Laptops desde "+crc(Math.min(...L.map(p=>p.precio))),t:"Equipos nuevos para clases, oficina y casa, con garantía de 1 año.",precio:null,cta:["Ver las más económicas","","pa"]},
+    cut("NBLEN811","Lenovo ThinkPad E16","Potencia para todo el día","hero-e16"),
+    cut("NBTOS852","Dynabook Tecra A60-M","Pantalla grande para la oficina","hero-a60")
+  ].filter(Boolean);
+  const icoP={camion:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17.5" cy="17" r="1.8"/>',escudo:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',cel:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',iva:'<path d="M5 12.5 9.5 17 19 7"/>'};
+  const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icoP[k]+'</svg>';
+  const btn=s=>s.cta?'<button class="cta" type="button" data-hq="'+esc(s.cta[1])+'" data-hs="'+esc(s.cta[2])+'">'+esc(s.cta[0])+' →</button>':'<button class="cta" type="button" data-open="'+esc(s.p.id)+'">Ver laptop →</button>';
+  const precioH=s=>s.tipo==="cut"?'<span class="price">'+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':s.precio?'<span class="price">Desde '+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':'';
+  const lado=s=>s.tipo==="cut"?'<div class="im cut"><img src="'+esc(s.img)+'" alt="'+esc(s.p.nombre)+'" width="450" height="417"></div>'
+    :s.tipo==="collage"?'<div class="im col">'+s.ps.map((p,k)=>'<button type="button" class="hcard c'+k+'" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="'+esc(p.nombre)+'" width="150" height="150" onerror="this.closest(\'.hcard\').remove()"><b>'+esc(p.marca)+' '+esc(p.modelo||"")+'</b><span>'+crc(p.precio)+'</span></button>').join("")+'</div>'
+    :'<div class="im pr">'+[["cel","SINPE Móvil y transferencia"],["iva","IVA incluido"],["camion","Envío a todo el país"],["escudo","1 año de garantía"]].map(([k,t],i)=>'<div class="pchip" style="--d:'+(i*.15)+'s">'+svg(k)+'<span>'+t+'</span></div>').join("")+'</div>';
+  $("#slides").innerHTML='<div class="hfx" aria-hidden="true"><i class="sheen"></i></div>'+slides.map((s,i)=>'<div class="slide t-'+s.tema+' k-'+s.tipo+(i===0?' on':'')+'" aria-hidden="'+(i!==0)+'"><div class="sbg" aria-hidden="true">'+(s.tema==="oscuro"||s.tema==="gamer"?'<i class="parts"></i>':'')+'</div><div class="tx"><span class="eyebrow">'+esc(s.e)+'</span><h2>'+esc(s.h)+'</h2><p>'+esc(s.t)+'</p>'+precioH(s)+btn(s)+'</div>'+lado(s)+'</div>').join("")+
     '<div class="dots">'+slides.map((s,i)=>'<button type="button" aria-label="Ver banner '+(i+1)+'" class="'+(i===0?'on':'')+'" data-dot="'+i+'"></button>').join("")+'</div>';
-  const go=i=>{heroI=i;$$(".slide").forEach((s,k)=>{s.classList.toggle("on",k===i);s.setAttribute("aria-hidden",k!==i)});$$("[data-dot]").forEach((d,k)=>d.classList.toggle("on",k===i))};
+  $$("#slides [data-hq]").forEach(b=>b.addEventListener("click",()=>{F.q=b.dataset.hq;$("#q").value=F.q;F.cats.clear();F.brands.clear();F.min=F.max="";F.shown=24;if(b.dataset.hs){F.sort=b.dataset.hs;$("#sort").value=F.sort}syncFilters();syncPrice();renderShop();goShop()}));
+  const go=i=>{heroI=i;$("#slides").dataset.tema=(slides[i]||{}).tema||"";$$(".slide").forEach((s,k)=>{s.classList.toggle("on",k===i);s.setAttribute("aria-hidden",k!==i)});$$("[data-dot]").forEach((d,k)=>d.classList.toggle("on",k===i))};
   $$("[data-dot]").forEach(d=>d.addEventListener("click",()=>{go(+d.dataset.dot);clearInterval(heroT)}));
   clearInterval(heroT);if(slides.length>1&&!matchMedia("(prefers-reduced-motion: reduce)").matches)heroT=setInterval(()=>go((heroI+1)%slides.length),5500);
-  let side=[pick("Power banks")||pick("Cargadores"),pick("Relojes")||pick("Gaming")].filter(Boolean);
-  if(side.length<2){const L=PRODUCTS.filter(p=>p.categoria==="Laptops"&&!p.agotado&&p.id!=="NBTOS848");const top=[...L].sort((a,b)=>b.precio-a.precio)[0],bar=[...L].sort((a,b)=>a.precio-b.precio)[0];const byP=[...L].sort((a,b)=>b.precio-a.precio);side=side.concat(byP.slice(0,3),[...byP].reverse().slice(0,3)).filter((x,i,a)=>x&&a.indexOf(x)===i).slice(0,6)}
-  $("#side").innerHTML=side.map(p=>'<button class="mini" type="button" data-open="'+esc(p.id)+'"><div><span class="eyebrow">'+esc(p.marca||p.categoria)+'</span><h3>'+esc(specsOf(p)&&p.modelo?p.modelo:p.nombre)+'</h3>'+(specsOf(p)?'<span class="mspec">'+esc(specsOf(p).cpuC+' · '+(specsOf(p).ram||'')+' · '+specsOf(p).pan)+'</span>':'')+'<span class="num">'+crc(p.precio)+'</span></div><img src="'+esc(p.foto)+'" alt="" width="96" height="96" onerror="this.closest(\'.mini\').remove()"></button>').join("");
 }
 
 /* ---------- product detail ---------- */
@@ -1026,6 +1110,7 @@ $("#sort").addEventListener("change",e=>{F.sort=e.target.value;renderShop()});
 let pt;["pmin","pmax"].forEach(id=>$("#"+id).addEventListener("input",e=>{clearTimeout(pt);pt=setTimeout(()=>{F[id==="pmin"?"min":"max"]=e.target.value.replace(/\D/g,"");F.shown=24;syncPrice();renderShop()},300)}));
 $("#f-fav").addEventListener("change",e=>{F.fav=e.target.checked;renderShop()});
 $("#fclear").addEventListener("click",clearFilters);
+$$("#tipos [data-tipo]").forEach(b=>b.addEventListener("click",()=>setTipo(b.dataset.tipo)));
 $("#fopen").addEventListener("click",()=>{$("#filters").classList.add("open");$("#fclose").hidden=false});
 $("#fclose").addEventListener("click",()=>{$("#filters").classList.remove("open");$("#fclose").hidden=true});
 $("#favbtn").addEventListener("click",()=>{F.fav=true;$("#f-fav").checked=true;renderShop();goShop();if(!favs.size)toast("Toque el corazón de un producto para guardarlo")});
