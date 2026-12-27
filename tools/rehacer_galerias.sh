@@ -58,5 +58,6 @@ $T MOUSE412 /home/claude/sh/m190_1w.png /home/claude/sh/m190_2w.png /home/claude
 $T MOUSE416 /home/claude/sh/m196_1w.png /home/claude/sh/m196_2w.png /home/claude/sh/m196_3w.png /home/claude/sh/m196_4w.png
 $T MOUSE504 /home/claude/sh/hp400_1.png /home/claude/sh/hp400_4.png /home/claude/sh/hp400_2.png /home/claude/sh/hp400_3.png --detalle
 $T MOUSE404 /home/claude/sh/m110_1w.png /home/claude/sh/m110_2w.png /home/claude/sh/m110_3w.png /home/claude/sh/m110_4w.png --detalle
+$T MOAOC136 /home/claude/mon/a22_1.png /home/claude/mon/a22_2.png /home/claude/mon/a22_3.png /home/claude/mon/a22_4.png /home/claude/mon/a22_5.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
