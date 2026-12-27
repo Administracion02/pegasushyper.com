@@ -14,4 +14,4 @@ cp_g NBDEL1825 6 NBDEL604 NBDEL1809 NBDEL000
 cp_g NBLEN605 6 NBLEN811
 cp_g NBDEL1823 5 NBDEL600
 cp_g NBDEL1821 6 NBDEL603 NBDEL802
-$T NBTOS002 /home/claude/tosw/{c36ae73d,40f2afc6,4ef3f285,9413d662}.png
+$T NBTOS002 /home/claude/tosw/c36ae73d.png $U/a057fbfb-image.png /home/claude/tosw/40f2afc6.png $U/49ec4081-image.png $U/b89571e8-image.png /home/claude/tosw/9413d662.png
