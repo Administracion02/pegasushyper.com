@@ -328,7 +328,7 @@ body{font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;backgroun
 .pcats button[aria-pressed="true"]{background:#141416;border-color:#141416;color:#fff}.pcats button[aria-pressed="true"] em{color:#C9C9D6}
 .pcat-main{display:grid;gap:14px;min-width:0}
 @media(min-width:900px){
-  .pcat-wrap{grid-template-columns:210px minmax(0,1fr);align-items:start}
+  .pcat-wrap{grid-template-columns:minmax(0,1fr)}
   .pcats{flex-direction:column;gap:2px;position:sticky;top:20px;background:#fff;border:1px solid #ECECF1;border-radius:16px;padding:12px}
   .pcats h3{display:block;margin:2px 8px 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8A8A98;font-weight:700}
   .pcats button{border:0;border-radius:10px;justify-content:space-between;padding:10px 10px;background:none}
@@ -604,7 +604,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798404471";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798404554";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -764,7 +764,7 @@ function vProductos(){
       '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="price">'+crc(c.precio)+'</span><span class="num" style="color:'+(c.util<0?'var(--bad)':'var(--good)')+';font-weight:600">gana '+crc(c.util)+'</span></div>'+
       splitBar(c)+'<div class="foot"><span>Costo '+crc(c.costoTotal)+' · margen '+pct(c.margen)+'</span>'+st+'</div></button>'}).join("");
   const empty='<div class="panel empty"><b>'+(S.productos.length?'Ningún producto coincide con la búsqueda':'Agregue su primer producto')+'</b><span>Ponga lo que le cobra el proveedor y la app le calcula el precio de venta y cuánto le queda limpio.</span>'+(S.productos.length?'':'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+'</div>';
-  return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+ptabs+'<div class="pcat-wrap"><aside class="pcats" aria-label="Tipos de producto"><h3>Tipo de producto</h3>'+[["","Todos",S.productos.length]].concat(cats.map(c=>[c,c,S.productos.filter(p=>p.categoria===c).length])).map(([v,l,k])=>'<button type="button" data-pcat="'+esc(v)+'" aria-pressed="'+((F.cat||"")===v)+'"><span>'+esc(l)+'</span><em>'+k+'</em></button>').join("")+'</aside><div class="pcat-main">'+tb+(ps.length?legend+'<div class="pgrid">'+cards+'</div>':empty)+'</div></div>';
+  return header("Productos y precios",S.productos.length+" productos · margen objetivo "+pct(S.cfg.margen),'<button class="btn primary" data-act="newProd">+ Nuevo producto</button>')+ptabs+'<div class="pcat-wrap"><div class="pcat-main">'+tb+(ps.length?legend+'<div class="pgrid">'+cards+'</div>':empty)+'</div></div>';
 }
 
 function vVentas(){
