@@ -46,13 +46,22 @@ def recortar(im, fondo):
 def mejorar(im, fondo):
     escala = PRODUCTO / max(im.size)
     a = np.asarray(im)
-    if escala > 1.2:  # foto pequeña: quitar bloques de compresión antes de ampliar
-        a = cv2.fastNlMeansDenoisingColored(a, None, 3, 3, 5, 15)
+    pequena = escala > 1.2
+    if pequena:  # foto pequeña: quitar bloques de compresión antes de ampliar
+        a = cv2.fastNlMeansDenoisingColored(a, None, 4, 4, 7, 21)
     w, h = round(im.width * escala), round(im.height * escala)
-    a = cv2.resize(a, (w, h), interpolation=cv2.INTER_LANCZOS4 if escala > 1 else cv2.INTER_AREA)
+    a = cv2.resize(a, (w, h), interpolation=cv2.INTER_CUBIC if escala > 1 else cv2.INTER_AREA)
+    if pequena:  # recuperar detalle local (teclas, bordes) sin quemar colores
+        lab = cv2.cvtColor(a, cv2.COLOR_RGB2LAB)
+        lab[..., 0] = cv2.createCLAHE(1.6, (8, 8)).apply(lab[..., 0])
+        a = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
     im = Image.fromarray(a)
-    fuerza = 110 if escala > 1.6 else 80 if escala > 1.1 else 55
-    im = im.filter(ImageFilter.UnsharpMask(radius=1.6, percent=fuerza, threshold=2))
+    if pequena:
+        im = im.filter(ImageFilter.UnsharpMask(radius=0.8, percent=90, threshold=1))
+        im = im.filter(ImageFilter.UnsharpMask(radius=2.5, percent=45, threshold=2))
+    else:
+        fuerza = 80 if escala > 1.0 else 55
+        im = im.filter(ImageFilter.UnsharpMask(radius=1.6, percent=fuerza, threshold=2))
     im = ImageEnhance.Contrast(im).enhance(1.04)
     im = ImageEnhance.Color(im).enhance(1.05)
     # solo el fondo (no el producto) vuelve a blanco puro
