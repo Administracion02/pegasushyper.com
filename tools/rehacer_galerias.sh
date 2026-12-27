@@ -65,5 +65,6 @@ $T MODEL222 /home/claude/mon/dell/d1.png /home/claude/mon/dell/d3.png /home/clau
 $T MOBEN270 /home/claude/mon/gw27/b4.png
 $T MOASU283 /home/claude/mon/vg249/a1.jpg /home/claude/mon/vg249/a4.png
 $T MOAOC275 /home/claude/mon/g50z/g1.png /home/claude/mon/g50z/g2.png /home/claude/mon/g50z/g3.png /home/claude/mon/g50z/g4.png
+$T MOSAM331 /home/claude/mon/g5/s1.png /home/claude/mon/g5/s2.png /home/claude/mon/g5/s3.png /home/claude/mon/g5/s4.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
