@@ -395,6 +395,7 @@ main>*{animation:dUp .5s cubic-bezier(.2,.7,.2,1) both}
 .num{font-family:inherit!important;font-variant-numeric:tabular-nums}
 .dpanel h2{text-transform:none!important;letter-spacing:-.01em!important;font-size:16px!important;font-weight:600!important;font-family:inherit!important}
 .btn.primary{background:#141416;border-color:#141416}
+.pfilt{flex-wrap:wrap}.pfilt .search{flex:1 1 260px;min-width:220px}
 /* tabla: ganancia según costo */
 .gc{margin-top:16px}.gc-wrap{overflow-x:auto;margin-top:6px}
 .gc-t{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
@@ -603,7 +604,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798403450";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798403991";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -743,10 +744,12 @@ function vProductos(){
   const q=S.q.toLowerCase(),F=S.pf=S.pf||{cat:"",marca:"",min:"",max:"",orden:"nombre"},ent=v=>{const d=String(v||"").replace(/\D/g,"");return d?+d:null};
   const mn=ent(F.min),mx=ent(F.max),cats=[...new Set(S.productos.map(p=>p.categoria).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")),marcas=[...new Set(S.productos.filter(p=>!F.cat||p.categoria===F.cat).map(p=>p.marca).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
   const conP=S.productos.map(p=>({p,c:calcProducto(p)}));
-  const ps=conP.filter(({p,c})=>(!q||[p.nombre,p.categoria,p.modelo,p.marca,p.codigo,p.id].join(" ").toLowerCase().includes(q))&&(!F.cat||p.categoria===F.cat)&&(!F.marca||p.marca===F.marca)&&(mn==null||c.precio>=mn)&&(mx==null||c.precio<=mx))
+  const ps=conP.filter(({p,c})=>(!q||[p.nombre,p.categoria,p.modelo,p.marca,p.codigo,p.id].join(" ").toLowerCase().includes(q))&&(!F.cat||p.categoria===F.cat)&&(!F.marca||p.marca===F.marca)&&(!F.rent||(F.rent==='si'?c.estado!=='bad':F.rent==='bajo'?c.estado==='warn':c.estado==='bad'))&&(mn==null||c.precio>=mn)&&(mx==null||c.precio<=mx))
     .sort((a,b)=>F.orden==="pa"?a.c.precio-b.c.precio:F.orden==="pd"?b.c.precio-a.c.precio:F.orden==="ga"?b.c.util-a.c.util:String(a.p.nombre).localeCompare(b.p.nombre,"es")).map(x=>x.p);
-  const filtrando=q||F.cat||F.marca||mn!=null||mx!=null;
+  const filtrando=q||F.cat||F.marca||F.rent||mn!=null||mx!=null;
   const tb='<div class="toolbar pfilt"><input class="search" id="q" type="search" placeholder="Buscar por nombre, marca, modelo o código" value="'+esc(S.q)+'" aria-label="Buscar producto">'+
+    '<select id="pf-cat" data-filtro aria-label="Tipo de producto"><option value="">Todos los tipos</option>'+cats.map(c=>'<option'+(c===F.cat?' selected':'')+'>'+esc(c)+'</option>').join("")+'</select>'+
+    '<select id="pf-rent" data-filtro aria-label="Rentabilidad"><option value="">Rentables y no rentables</option><option value="si"'+(F.rent==="si"?' selected':'')+'>Solo rentables</option><option value="bajo"'+(F.rent==="bajo"?' selected':'')+'>Margen bajo</option><option value="no"'+(F.rent==="no"?' selected':'')+'>No rentables</option></select>'+
     '<select id="pf-marca" data-filtro aria-label="Marca"><option value="">Todas las marcas</option>'+marcas.map(m=>'<option'+(m===F.marca?' selected':'')+'>'+esc(m)+'</option>').join("")+'</select>'+
     '<span class="prango"><input id="pf-min" data-filtro inputmode="numeric" placeholder="Precio desde ₡" value="'+esc(F.min)+'" aria-label="Precio desde"><span aria-hidden="true">–</span><input id="pf-max" data-filtro inputmode="numeric" placeholder="hasta ₡" value="'+esc(F.max)+'" aria-label="Precio hasta"></span>'+
     '<select id="pf-orden" data-filtro aria-label="Ordenar"><option value="nombre"'+(F.orden==="nombre"?' selected':'')+'>Nombre A–Z</option><option value="pa"'+(F.orden==="pa"?' selected':'')+'>Precio: menor a mayor</option><option value="pd"'+(F.orden==="pd"?' selected':'')+'>Precio: mayor a menor</option><option value="ga"'+(F.orden==="ga"?' selected':'')+'>Mayor ganancia</option></select>'+
@@ -3154,12 +3157,12 @@ function bindView(){
   const imp=$("#imp");if(imp)imp.addEventListener("change",async()=>{const f=imp.files[0];if(!f)return;try{const data=JSON.parse(await f.text());const cols=["productos","ventas","campanas","gastos","pedidos","fotos"];const parts=[];const base={merge:!!data.merge};if(data.cfg)parts.push({...base,cfg:data.cfg});cols.forEach(c=>{const a=Array.isArray(data[c])?data[c]:[];for(let i=0;i<a.length;i+=40)parts.push({...base,[c]:a.slice(i,i+40)})});["borrar","ocultar"].forEach(k=>{const a=Array.isArray(data[k])?data[k]:[];for(let i=0;i<a.length;i+=40)parts.push({[k]:a.slice(i,i+40)})});let n=0;for(let i=0;i<parts.length;i++){if(parts.length>1)toast("Importando… "+Math.round(i/parts.length*100)+"%");const r=await api("/api/admin/import",{method:"POST",body:JSON.stringify(parts[i])});n+=r.importados||0}toast("Respaldo importado: "+n+" registros");await reload()}catch(e){if(e.code!=="auth")toast("No se pudo importar. Revise que sea el archivo de respaldo correcto.")}imp.value=""});
   const q=$("#q");if(q)q.addEventListener("input",()=>{S.q=q.value;const pos=q.selectionStart;render();const nq=$("#q");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}});
   const pfSet=(id,k,ev)=>{const el=$("#"+id);if(!el)return;el.addEventListener(ev,()=>{S.pf[k]=el.value;const pos=el.selectionStart;clearTimeout(S.pfT);S.pfT=setTimeout(()=>{render();const ne=$("#"+id);if(ev==="input"&&ne){ne.focus();try{ne.setSelectionRange(pos,pos)}catch(e){}}},ev==="input"?350:0)})};
-  pfSet("pf-marca","marca","change");pfSet("pf-orden","orden","change");pfSet("pf-min","min","input");pfSet("pf-max","max","input");
+  pfSet("pf-marca","marca","change");pfSet("pf-rent","rent","change");{const pc=$("#pf-cat");if(pc)pc.addEventListener("change",()=>{S.pf.cat=pc.value;S.pf.marca="";render()})}pfSet("pf-orden","orden","change");pfSet("pf-min","min","input");pfSet("pf-max","max","input");
 }
 document.addEventListener("click",e=>{const c=e.target.closest(".sheet-f [data-close]");if(c)closeSheet()});
 document.addEventListener("click",e=>{if(e.target.closest('[data-act="borrarSobran"]'))formBorrarSobran();const ar=e.target.closest('[data-act="arreglarRent"]');if(ar)arreglarRentables(ar)});
 document.addEventListener("click",e=>{const pc=e.target.closest("[data-pcat]");if(pc){S.pf=S.pf||{};S.pf.cat=pc.dataset.pcat;S.pf.marca="";render();return}});
-document.addEventListener("click",e=>{if(e.target.closest('[data-act="pfLimpiar"]')){S.q="";S.pf={cat:"",marca:"",min:"",max:"",orden:(S.pf||{}).orden||"nombre"};render()}});
+document.addEventListener("click",e=>{if(e.target.closest('[data-act="pfLimpiar"]')){S.q="";S.pf={cat:"",marca:"",rent:"",min:"",max:"",orden:(S.pf||{}).orden||"nombre"};render()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-env-rm]");if(b)b.closest(".env-row").remove()});
 
 boot();
