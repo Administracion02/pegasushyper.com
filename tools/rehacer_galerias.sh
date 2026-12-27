@@ -53,5 +53,6 @@ $T SH556352 /home/claude/sh/s5k_1.jpg
 $T SH956189 /home/claude/sh/auto_1.jpg
 $T MOUSE400 /home/claude/sh/mx4g_1w.png /home/claude/sh/mx4g_2w.png /home/claude/sh/mx4g_3w.png /home/claude/sh/mx4g_4w.png --detalle
 $T MOUSE418 /home/claude/sh/lift_1w.png /home/claude/sh/lift_2w.png /home/claude/sh/lift_3w.png /home/claude/sh/lift_4w.png
+$T MOUSE415 /home/claude/sh/m575_1w.png /home/claude/sh/m575_2w.png /home/claude/sh/m575_3w.png /home/claude/sh/m575_4w.png
 python3 -I tools/variar_principal.py
 $T NBHP804 $U/9023ef82-image.png $U/566cbd45-image.png $U/11005148-image.png $U/618fb005-image.png $U/7e312a16-image.png
