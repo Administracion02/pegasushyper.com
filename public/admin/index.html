@@ -450,7 +450,7 @@ const PAGOS=["SINPE Móvil","Efectivo","Transferencia","Tarjeta","Link de pago"]
 const PLATAFORMAS=["Facebook/Instagram","Instagram","Facebook","TikTok","WhatsApp","Google","Influencer","Volantes","Otro"];
 const CATG=["Gastos fijos","Internet y teléfono","Transporte y envíos","Empaque","Alquiler","Sueldos y comisiones","Herramientas digitales","Impuestos y trámites","Otros"];
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
-const DEFAULT_CFG={nombre:"Pegasus Hyper",porCat:{"Laptops":{margen:0.10,publicidad:0.04,margenMin:0.07,pubMax:10000}},pubMax:6000,igualarComp:true,fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Claude Pro (USD 20 al mes + IVA)",c:10300},{n:"Electricidad (solo uso de la PC)",c:3300},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
+const DEFAULT_CFG={nombre:"Pegasus Hyper",porCat:{"Laptops":{margen:0.10,publicidad:0.04,margenMin:0.07,pubMax:10000}},gananciaMin:2000,pubMax:6000,igualarComp:true,fijos:0,ventasMes:0,fijosLista:[{n:"Google Workspace, correo del negocio (USD 15 al mes)",c:6900},{n:"Dominio pegasushyper.com (USD 12 al año)",c:455},{n:"Claude Pro (USD 20 al mes + IVA)",c:10300},{n:"Electricidad (solo uso de la PC)",c:3300},{n:"Almendro, factura electrónica (plan Pyme, USD 96 al año)",c:4000},{n:"Contador",c:0},{n:"Internet y teléfono del negocio",c:0}],iva:false,ivaTasa:0.13,comision:0.04,publicidad:0.10,margen:0.30,margenMin:0.15,empaque:300,envio:0,redondeo:500,roas:3,whatsapp:"",prefijo:"PH",envios:[{n:"Correos de Costa Rica",c:2500},{n:"Mensajero (GAM)",c:2000},{n:"Retiro en persona",c:0}],pagos:["SINPE Móvil","Transferencia","Efectivo contra entrega"]};
 
 const S={cfg:{...DEFAULT_CFG},clientes:[],pedidos:[],productos:[],ventas:[],campanas:[],gastos:[],seguimientos:[],proveedores:[],ingresos:[],personal:[],planillas:[],recordatorios:[],sugerencias:[],loaded:false,mode:"loading",view:"inicio",month:null,q:""};
 let readOnly=false;
@@ -469,12 +469,13 @@ const shiftMonth=(k,d)=>{let[y,m]=k.split("-").map(Number);m+=d;while(m<1){m+=12
 function toast(msg){const r=$("#toast-root");r.innerHTML='<div class="toast" role="status">'+esc(msg)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(()=>r.innerHTML="",2600)}
 
 /* ---------- business math (same as the Excel) ---------- */
-function cfgCat(p,c){const pc=c.porCat||{},nk=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/s$/,"");const cat=nk(p&&p.categoria);const key=Object.keys(pc).find(k=>nk(k)===cat||(cat==="portatil"&&nk(k)==="laptop"));const o=key?pc[key]:null;if(!o)return c;const r={...c};["margen","publicidad","margenMin","pubMax"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
+function cfgCat(p,c){const pc=c.porCat||{},nk=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/s$/,"");const cat=nk(p&&p.categoria);const key=Object.keys(pc).find(k=>nk(k)===cat||(cat==="portatil"&&nk(k)==="laptop"));const o=key?pc[key]:null;if(!o)return c;const r={...c};["margen","publicidad","margenMin","pubMax","gananciaMin"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
 function pubDe(neto,c){const N=v=>Number(v)||0,p=neto*N(c.publicidad),t=N(c.pubMax);return t>0?Math.min(p,t):p}
 function precioAuto(costoTotal,competencia,c){const N=v=>Number(v)||0;const fij=N(c.fijos),ivaF=c.iva?1+N(c.ivaTasa):1,red=N(c.redondeo)>0?N(c.redondeo):1;
   const tope=N(c.pubMax),den=1-N(c.margen)-N(c.publicidad)-N(c.comision)-fij;let net=den>0?costoTotal/den:0;
   // publicidad con tope: arriba de cierto precio se reserva un monto fijo por unidad, no un porcentaje
   if(tope>0&&net*N(c.publicidad)>tope){const d2=1-N(c.margen)-N(c.comision)-fij;net=d2>0?(costoTotal+tope)/d2:0}
+  const gmin=N(c.gananciaMin);if(gmin>0){const dg=1-N(c.publicidad)-N(c.comision)-fij;const ng=dg>0?(costoTotal+gmin)/dg:0;if(ng>net)net=ng}  // ganancia mínima en colones por unidad
   const sug=net>0?Math.ceil(net*ivaF/red)*red:0;const comp=N(competencia);
   if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-fij-(pubDe(neto,c)+costoTotal)/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
   return{precio:sug,igualado:false,sug}}
@@ -559,6 +560,7 @@ async function reload(quiet){
     S.mode="live";S.loaded=true;S.stale=false;if(S.emp==null&&!S.empLoading){S.empLoading=1;cargarEmp().finally(()=>{S.empLoading=0})}
     if(!S.ev&&!S.evLoading&&!S.demo)setTimeout(()=>loadEv(),300);
     if(!S.provAdd)setTimeout(()=>agregarProvNuevos(),500);
+    if(!S.migMarg)setTimeout(()=>migrarMargenes(),800);
     // no redibujar en segundo plano mientras la persona escribe o tiene cambios sin guardar
     const ae=document.activeElement,editando=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
     if(quiet&&(editando||S.dirty)){S.pendiente=true;return}
@@ -601,7 +603,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798403196";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798403410";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -708,7 +710,12 @@ function noApto(p) {
 // productos que dejan menos del margen mínimo de su categoría
 function noRentables(){return S.productos.filter(p=>p.visible!==false&&!noApto(p)&&calcProducto(p).estado==="bad")}
 // categorías nuevas que todavía no tienen su margen: se les pone el mismo que a laptops (precio competitivo)
-const MARGEN_CAT={"Smart Home":{margen:0.10,publicidad:0.04,margenMin:0.07},"Mouses":{margen:0.10,publicidad:0.04,margenMin:0.07}};
+const MARGEN_CAT={"Tablets":{margen:0.12,publicidad:0.04,margenMin:0.08},"Smart Home":{margen:0.12,publicidad:0.04,margenMin:0.08},"Mouses":{margen:0.20,publicidad:0.04,margenMin:0.12}};
+// una sola vez: guarda los márgenes ideales y quita el precio fijo de smart home y mouses para que tomen el de su categoría
+async function migrarMargenes(){if(S.demo||S.cfg.margenesV>=2||S.migMarg)return;S.migMarg=1;
+  const pc={...(S.cfg.porCat||{}),...MARGEN_CAT};await saveCfg({...S.cfg,porCat:pc,gananciaMin:S.cfg.gananciaMin??2000,margenesV:2});
+  let k=0;for(const p of S.productos.filter(p=>/smart ?home|mouse/i.test(p.categoria||"")&&n(p.precio)>0)){await saveDoc("productos",p.id,{...p,precio:""});k++}
+  toast("Márgenes por categoría actualizados"+(k?" · "+k+" precios recalculados":""))}
 async function arreglarRentables(btn){
   const pc={...(S.cfg.porCat||{})};let nuevaCat=false;
   Object.entries(MARGEN_CAT).forEach(([c,v])=>{if(!pc[c]&&S.productos.some(p=>p.categoria===c)){pc[c]=v;nuevaCat=true}});

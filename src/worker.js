@@ -17,7 +17,7 @@ const DEFAULT_CFG = {
   envios: [{ n: "Correos de Costa Rica", c: 2500 }, { n: "Mensajero (GAM)", c: 2000 }, { n: "Retiro en persona", c: 0 }],
   pagos: ["SINPE Móvil", "Transferencia", "Efectivo contra entrega"],
   autoCancelDias: 3, autoGastos: true, autoAgotado: true,
-  porCat: { Laptops: { margen: 0.10, publicidad: 0.04, margenMin: 0.07, pubMax: 10000 } }, igualarComp: true, pubMax: 6000,
+  porCat: { Laptops: { margen: 0.10, publicidad: 0.04, margenMin: 0.07, pubMax: 10000 } }, gananciaMin: 2000, igualarComp: true, pubMax: 6000,
 };
 const SESSION_DAYS = 30;
 // envíos: el costo depende del peso total del pedido (tamaño de cada producto × cantidad)
@@ -52,9 +52,12 @@ const json = (body, status = 200, extra = {}) =>
 const num = (v) => { const x = parseFloat(String(v ?? "").replace(/[^\d.\-]/g, "")); return isFinite(x) ? x : 0; };
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 
+const MARGENES_IDEALES = {"Tablets":{margen: 0.12,publicidad:0.04,margenMin:0.08},"Smart Home":{margen: 0.12,publicidad:0.04,margenMin:0.08},"Mouses":{margen: 0.20,publicidad:0.04,margenMin:0.12}};
 async function getCfg(db) {
   const r = await db.prepare("SELECT data FROM docs WHERE col='tienda' AND id='config'").first();
   const c = { ...DEFAULT_CFG, ...(r ? JSON.parse(r.data) : {}) };
+  // márgenes ideales por categoría (dic 2026): laptops bajo, tablets y smart home medio, accesorios como mouses más alto
+  if (!c.margenesV) c.porCat = { ...(c.porCat || {}), ...MARGENES_IDEALES };
   // laptops: tope de publicidad por unidad si la configuración guardada todavía no lo tiene
   if (c.porCat && c.porCat.Laptops && c.porCat.Laptops.pubMax == null) c.porCat = { ...c.porCat, Laptops: { ...c.porCat.Laptops, pubMax: 10000 } };
   // solo se cobra por SINPE Móvil, transferencia o efectivo: sin comisión de tarjeta en los precios
@@ -84,12 +87,13 @@ function precioDe(p, c) {
   return precioAuto(costo, p.competencia, cfgCat(p, c)).precio;
 }
 // mismos cálculos que el panel: porcentajes por categoría e igualar a la competencia
-function cfgCat(p,c){const pc=c.porCat||{},nk=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/s$/,"");const cat=nk(p&&p.categoria);const key=Object.keys(pc).find(k=>nk(k)===cat||(cat==="portatil"&&nk(k)==="laptop"));const o=key?pc[key]:null;if(!o)return c;const r={...c};["margen","publicidad","margenMin","pubMax"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
+function cfgCat(p,c){const pc=c.porCat||{},nk=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/s$/,"");const cat=nk(p&&p.categoria);const key=Object.keys(pc).find(k=>nk(k)===cat||(cat==="portatil"&&nk(k)==="laptop"));const o=key?pc[key]:null;if(!o)return c;const r={...c};["margen","publicidad","margenMin","pubMax","gananciaMin"].forEach(k=>{if(o[k]!==""&&o[k]!=null&&!isNaN(+o[k]))r[k]=+o[k]});return r}
 function pubDe(neto,c){const N=v=>Number(v)||0,p=neto*N(c.publicidad),t=N(c.pubMax);return t>0?Math.min(p,t):p}
 function precioAuto(costoTotal,competencia,c){const N=v=>Number(v)||0;const fij=N(c.fijos),ivaF=c.iva?1+N(c.ivaTasa):1,red=N(c.redondeo)>0?N(c.redondeo):1;
   const tope=N(c.pubMax),den=1-N(c.margen)-N(c.publicidad)-N(c.comision)-fij;let net=den>0?costoTotal/den:0;
   // publicidad con tope: arriba de cierto precio se reserva un monto fijo por unidad, no un porcentaje
   if(tope>0&&net*N(c.publicidad)>tope){const d2=1-N(c.margen)-N(c.comision)-fij;net=d2>0?(costoTotal+tope)/d2:0}
+  const gmin=N(c.gananciaMin);if(gmin>0){const dg=1-N(c.publicidad)-N(c.comision)-fij;const ng=dg>0?(costoTotal+gmin)/dg:0;if(ng>net)net=ng}  // ganancia mínima en colones por unidad
   const sug=net>0?Math.ceil(net*ivaF/red)*red:0;const comp=N(competencia);
   if(c.igualarComp!==false&&comp>0&&sug>comp){const p2=Math.floor((comp-1)/red)*red;const neto=p2/ivaF;const m=neto?1-N(c.comision)-fij-(pubDe(neto,c)+costoTotal)/neto:0;if(p2>0&&m>=N(c.margenMin))return{precio:p2,igualado:true,sug}}
   return{precio:sug,igualado:false,sug}}
