@@ -447,6 +447,7 @@ main>*{animation:dUp .5s cubic-bezier(.2,.7,.2,1) both}
 <div id="sheet-root"></div>
 <div id="toast-root"></div>
 
+<script src="/temporadas.js?v=1"></script>
 <script>
 (function(){
 "use strict";
@@ -627,7 +628,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798405983";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798408189";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -822,6 +823,11 @@ function vGastos(){
   return header("Gastos del negocio","Lo que no es producto ni publicidad",'<button class="btn primary" data-act="newGasto">+ Nuevo gasto</button>')+kp+vFijos()+table;
 }
 
+// tema de temporada de la tienda: automático según la fecha, uno fijo o apagado
+function temaRow(c){const T=window.PH_TEMAS;if(!T)return "";const v=c.tema||"auto",hoy=T.porFecha(),f=t=>new Date(t).toLocaleDateString("es-CR",{day:"numeric",month:"short",timeZone:"UTC"});
+  const prox=T.lista.map(([k,n])=>{const r=T.proxima(k);return r?[r.desde,n,r]:null}).filter(Boolean).sort((a,b)=>a[0]-b[0]).filter((x,i,a)=>a.findIndex(y=>y[1]===x[1])===i).slice(0,4);
+  return '<label class="setrow" for="s-tema"><span class="t">Tema de temporada</span><span class="m">'+(hoy?'Hoy la tienda muestra <b>'+esc(T.TEMAS[hoy.id].n)+'</b> (hasta el '+f(hoy.hasta)+').':'Hoy no hay tema de temporada.')+' Próximos: '+prox.filter(x=>!hoy||x[2].desde>hoy.hasta).slice(0,3).map(x=>esc(x[1])+' ('+f(x[0])+')').join(", ")+'. Para ver uno antes: pegasushyper.com/?tema=navidad</span>'+
+   '<select id="s-tema" style="min-width:250px"><option value="auto"'+(v==="auto"?" selected":"")+'>Automático según la fecha</option>'+T.lista.map(([k,n])=>'<option value="'+k+'"'+(v===k?" selected":"")+'>Siempre: '+esc(n)+'</option>').join("")+'<option value="ninguno"'+(v==="ninguno"?" selected":"")+'>Apagado</option></select></label>'}
 function vAjustes(){
   const c=S.cfg;
   const row=(id,t,m,val,type)=>'<label class="setrow" for="'+id+'"><span class="t">'+t+'</span><span class="m">'+m+'</span>'+(type==="sel"?'<select id="'+id+'"><option value="no"'+(!val?' selected':'')+'>No</option><option value="si"'+(val?' selected':'')+'>Sí</option></select>':'<input id="'+id+'" inputmode="decimal" value="'+esc(val)+'">')+'</label>';
@@ -830,6 +836,7 @@ function vAjustes(){
    '<label class="setrow" for="s-nombre"><span class="t">Nombre de la tienda</span><span class="m">Aparece arriba en la app, en mensajes e informes</span><input id="s-nombre" value="'+esc(c.nombre)+'" style="text-align:left;font-family:var(--f-body)"></label>'+
    '<label class="setrow" for="s-wa"><span class="t">WhatsApp para pedidos</span><span class="m">Número con código de país, ej. 50688887777</span><input id="s-wa" inputmode="tel" value="'+esc(c.whatsapp||"")+'"></label>'+
    '<label class="setrow" for="s-pref"><span class="t">Prefijo de pedidos</span><span class="m">Así empieza cada número de pedido</span><input id="s-pref" value="'+esc(c.prefijo||"PH")+'"></label>'+
+   temaRow(c)+
    '</div></div>'+'<div><button class="btn primary" data-act="saveCfg">Guardar datos de la tienda</button></div>'+
 
    vSeguridad()+(S.correoActivo?vInforme():'')+vAuto()+'<div class="panel" style="display:grid;gap:10px"><h2>Respaldo y sesión</h2><p class="muted" style="margin:0">Cargue un archivo de respaldo (.json) para importar productos y ajustes, o descargue todo lo que tiene guardado.</p><div class="toolbar"><label class="btn" for="imp" style="cursor:pointer">Importar respaldo</label><input id="imp" type="file" accept=".json,application/json" hidden><button class="btn" data-act="exportar">Descargar respaldo</button><a class="btn" href="/" target="_blank" rel="noopener">Ver catálogo</a><button class="btn danger" data-act="logout">Cerrar sesión</button></div></div>'+
@@ -3270,6 +3277,7 @@ function bindView(){
       // cada sección guarda solo lo que muestra
       if(has("s-nombre"))c.nombre=val("s-nombre")||"Pegasus Hyper";
       if(has("s-wa"))c.whatsapp=val("s-wa").replace(/[^\d]/g,"");
+      if(has("s-tema"))c.tema=val("s-tema");
       if(has("s-pref"))c.prefijo=(val("s-pref")||"PH").toUpperCase().replace(/[^A-Z]/g,"").slice(0,5)||"PH";
       if(has("s-iva")){c.iva=val("s-iva")==="si";c.ivaTasa=pc("s-ivaTasa")}
       if(has("pc-panel")){const pc={};document.querySelectorAll("#pc-panel tr[data-cat]").forEach(tr=>{const i=tr.dataset.i,o={};[["m","margen"],["p","publicidad"],["t","pubMax"],["n","margenMin"]].forEach(([x,k])=>{const v=val("pc-"+x+"-"+i).trim();if(v!=="")o[k]=k==="pubMax"?n(v):n(v)/100});if(Object.keys(o).length)pc[tr.dataset.cat]=o});c.porCat=pc;c.igualarComp=val("s-igualar")!=="no"}

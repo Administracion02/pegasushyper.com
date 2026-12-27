@@ -1023,6 +1023,7 @@ header.main.scrolled,header.main.sc{box-shadow:0 1px 0 rgba(0,0,0,.06),0 6px 18p
 <div id="chat-root"></div>
 <div id="toast-root"></div>
 
+<script src="/temporadas.js?v=1"></script>
 <script>
 (function(){
 "use strict";
@@ -1089,7 +1090,8 @@ function dpiDe(p){if(!/mouse/i.test(p.categoria||""))return "";if(DPI[p.id])retu
 const MONSPEC={
  MOAOC136:["21,45″","FHD","VA","LED","120 Hz"],MOAOC219:["23,8″","FHD","IPS","LED","120 Hz"],MOBEN240:["24″","FHD","IPS","LED","100 Hz"],MODEL222:["23,8″","FHD","IPS","LED","100 Hz"],
  MOBEN270:["27″","FHD","IPS","LED","100 Hz"],MOASU283:["23,8″","FHD","Fast IPS","LED","180 Hz"],MOAOC275:["27″","FHD","Fast IPS","LED","260 Hz"],MOSAM331:["32″","QHD","Fast IPS","LED","180 Hz"],
- MOAOC340:["34″ curvo","UWQHD","VA","LED","200 Hz"],MOASU270:["27″","4K","Fast IPS","LED","4K 80 Hz · FHD 310 Hz"],MOSAM300:["32″","4K","VA","LED","60 Hz"],MOAOC150:["15,6″","FHD","IPS","LED","60 Hz"]};
+ MOAOC340:["34″ curvo","UWQHD","VA","LED","200 Hz"],MOASU270:["27″","4K","Fast IPS","LED","4K 80 Hz · FHD 310 Hz"],MOSAM300:["32″","4K","VA","LED","60 Hz"],MOAOC150:["15,6″","FHD","IPS","LED","60 Hz"],
+ MOSAM254:["24″ curvo","FHD","VA","LED","100 Hz"],MOSAM275:["27″ curvo","FHD","VA","LED","100 Hz"],MOSAM328:["32″ curvo","FHD","VA","LED","100 Hz"],MODEL165:["21,5″","FHD","VA","LED","100 Hz"]};
 const RESN={"HD":["HD","1366×768"],"FHD":["Full HD","1920×1080"],"QHD":["QHD 2K","2560×1440"],"UWQHD":["Ultra ancho QHD","3440×1440"],"4K":["4K UHD","3840×2160"],"5K":["5K","5120×2880"]};
 function monDe(p){if(!/monitor/i.test(p.categoria||""))return null;if(MONSPEC[p.id])return MONSPEC[p.id];const n=String(p.nombre||"")+" "+String(p.descripcion||"");
   const pul=(n.match(/(\d+(?:[.,]\d+)?)\s*(?:″|"|pulg)/)||[])[1],pan=(n.match(/\b(Fast IPS|IPS|VA|OLED|QD-OLED|TN|Mini[- ]LED)\b/i)||[])[1],res=(n.match(/\b(UWQHD|QHD|4K|5K|FHD|HD)\b/)||[])[1],hz=(n.match(/(\d{2,3})\s*Hz/i)||[])[1];
@@ -1315,8 +1317,7 @@ function renderAll(){
   $("#brands").innerHTML=bl.filter(([b])=>b!=="Genérico").map(([b])=>'<button type="button" data-brand="'+esc(b)+'">'+esc(b)+'</button>').join("");
   const top=[...PRODUCTS].filter(p=>!p.agotado).sort((a,b)=>b.score-a.score);
   $("#rail1").innerHTML=picksHTML();$("#h-cats").closest("section").hidden=cl.length<2;
-  $("#rail2").innerHTML=top.filter(p=>p.precio<=30000&&p.precio>=8000&&["Audífonos","Parlantes","Relojes","Gaming","Iluminación","Moto"].includes(p.categoria)).slice(0,10).map(card).join("");
-  {const r2=$("#rail2");if(r2)r2.closest("section").hidden=!r2.children.length}
+  railTemporada();
   $("#pay-list").innerHTML=STORE.pagos.map(x=>'<li>'+esc(x)+'</li>').join("");
   $("#ship-list").innerHTML=STORE.envios.map(e=>'<li>'+esc(e.n)+': '+esc(envioTxt(e))+'</li>').join("");
   initPrice();renderHero();renderShop();
@@ -1333,6 +1334,13 @@ function megaPanel(c){
   $("#mpanel").innerHTML='<h4>'+esc(c)+'<button type="button" data-allcat="'+esc(c)+'">Ver todos →</button></h4>'+ps.map(p=>'<button class="mitem" type="button" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="" width="150" height="150" loading="lazy"><span>'+esc(p.nombre)+'</span><b class="num">'+crc(p.precio)+'</b></button>').join("");
   const a=$("[data-allcat]");if(a)a.addEventListener("click",()=>showCat(c));
 }
+let TEMA=null;
+// sección de temporada (usa la sección "regalos"); se oculta si no hay tema
+function railTemporada(){const r=$("#rail2");if(!r)return;const sec=r.closest("section");
+  if(!TEMA){r.innerHTML="";sec.hidden=true;return}
+  const ps=PH_TEMAS.seleccion(TEMA,PRODUCTS,10);r.innerHTML=ps.map(card).join("");
+  $("#h-reg").innerHTML='<span class="tmchip">'+esc(TEMA.n)+'</span><br>'+esc(TEMA.sec[0]);sec.querySelector(".sh p").textContent=TEMA.sec[1];sec.hidden=!ps.length}
+function irTemporada(){const s=$("#regalos");if(s&&!s.hidden){const h=(document.querySelector("header.main")||{}).offsetHeight||0;scrollTo({top:s.getBoundingClientRect().top+scrollY-h-12,behavior:"smooth"})}else goShop()}
 let heroI=0,heroT=null;
 function renderHero(){
   const pick=(cat)=>PRODUCTS.filter(p=>p.categoria===cat&&!p.agotado).sort((a,b)=>b.score-a.score)[0];
@@ -1359,16 +1367,18 @@ function renderHero(){
     const top=[...ps].sort((a,b)=>b.precio-a.precio).slice(0,3),mar=[...new Set(ps.map(p=>p.marca).filter(Boolean))].slice(0,4),h=HC[c]||[c,"Lo mejor en "+c.toLowerCase(),"Productos seleccionados con 1 año de garantía."];
     return{tipo:"collage",tema:"claro",ps:top,e:h[0]+(mar.length?" · "+mar.join(", "):""),h:h[1],t:h[2]+" Precio final con IVA incluido.",precio:Math.min(...ps.map(p=>p.precio)),hcat:c}}).filter(Boolean);
   catSl.forEach((x,i)=>slides.splice(Math.min(slides.length,2+i*2),0,x));
+  if(TEMA)slides.unshift({tipo:"temp",tema:"temp",e:TEMA.e,h:TEMA.h,t:TEMA.t,ancla:TEMA.cta});
   const icoP={camion:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17.5" cy="17" r="1.8"/>',escudo:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',cel:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',iva:'<path d="M5 12.5 9.5 17 19 7"/>'};
   const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icoP[k]+'</svg>';
-  const btn=s=>s.hcat?'<button class="cta" type="button" data-hcat="'+esc(s.hcat)+'">Ver '+esc(s.hcat.toLowerCase())+' →</button>':s.cta?'<button class="cta" type="button" data-hq="'+esc(s.cta[1])+'" data-hs="'+esc(s.cta[2])+'">'+esc(s.cta[0])+' →</button>':'<button class="cta" type="button" data-open="'+esc(s.p.id)+'">Ver laptop →</button>';
+  const btn=s=>s.ancla?'<button class="cta" type="button" data-hgo>'+esc(s.ancla)+' →</button>':s.hcat?'<button class="cta" type="button" data-hcat="'+esc(s.hcat)+'">Ver '+esc(s.hcat.toLowerCase())+' →</button>':s.cta?'<button class="cta" type="button" data-hq="'+esc(s.cta[1])+'" data-hs="'+esc(s.cta[2])+'">'+esc(s.cta[0])+' →</button>':'<button class="cta" type="button" data-open="'+esc(s.p.id)+'">Ver laptop →</button>';
   const precioH=s=>s.tipo==="gamer"?'<span class="price">Desde '+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':s.tipo==="cut"?'<span class="price">'+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':s.precio?'<span class="price">Desde '+crc(s.precio)+' <small class="ivah">IVA incluido</small></span>':'';
-  const lado=s=>s.tipo==="gamer"?'<div class="im gm">'+(s.img?'<div class="rgb" aria-hidden="true"></div><img class="gmain" src="'+esc(s.img)+'" alt="'+esc(s.p.nombre)+'" width="520" height="472">':'')+s.ps.map((p,k)=>'<button type="button" class="gcard g'+k+'" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="" width="70" height="70" onerror="this.closest(\'.gcard\').remove()"><span><b>'+esc(p.marca)+' '+esc(p.modelo||"")+'</b><i>'+esc((specsOf(p)||{}).gpu||"")+'</i><em>'+crc(p.precio)+'</em></span></button>').join("")+'</div>'
+  const lado=s=>s.tipo==="temp"?'<div class="im tmp" aria-hidden="true">'+PH_TEMAS.arte(TEMA)+'</div>':s.tipo==="gamer"?'<div class="im gm">'+(s.img?'<div class="rgb" aria-hidden="true"></div><img class="gmain" src="'+esc(s.img)+'" alt="'+esc(s.p.nombre)+'" width="520" height="472">':'')+s.ps.map((p,k)=>'<button type="button" class="gcard g'+k+'" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="" width="70" height="70" onerror="this.closest(\'.gcard\').remove()"><span><b>'+esc(p.marca)+' '+esc(p.modelo||"")+'</b><i>'+esc((specsOf(p)||{}).gpu||"")+'</i><em>'+crc(p.precio)+'</em></span></button>').join("")+'</div>'
     :s.tipo==="cut"?'<div class="im cut"><img src="'+esc(s.img)+'" alt="'+esc(s.p.nombre)+'" width="450" height="417"></div>'
     :s.tipo==="collage"?'<div class="im col">'+s.ps.map((p,k)=>'<button type="button" class="hcard c'+k+'" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="'+esc(p.nombre)+'" width="150" height="150" onerror="this.closest(\'.hcard\').remove()"><b>'+esc(p.marca)+' '+esc(p.modelo||"")+'</b><span>'+crc(p.precio)+'</span></button>').join("")+'</div>'
     :'<div class="im pr">'+[["cel","SINPE o transferencia","Sin comisión de tarjeta"],["iva","IVA incluido","El precio que ve es el final"],["camion","Envío a todo el país","Correos de CR o mensajero"],["escudo","1 año de garantía","En todas las laptops"]].map(([k,t,d],i)=>'<div class="pchip" style="--d:'+(i*.15)+'s"><i class="pico">'+svg(k)+'</i><b>'+t+'</b><small>'+d+'</small></div>').join("")+'</div>';
   $("#slides").innerHTML='<div class="hfx" aria-hidden="true"><i class="sheen"></i></div>'+slides.map((s,i)=>'<div class="slide t-'+s.tema+' k-'+s.tipo+(i===0?' on':'')+'" aria-hidden="'+(i!==0)+'"><div class="sbg" aria-hidden="true">'+(s.tema!=="claro"&&s.tema!=="promo"?'<i class="parts"></i>':'')+'</div><div class="tx"><span class="eyebrow">'+esc(s.e)+'</span><h2>'+esc(s.h)+'</h2><p>'+esc(s.t)+'</p>'+(s.stats?'<div class="gstats">'+s.stats.map(x=>'<span><b>'+esc(String(x[0]))+'</b>'+esc(x[1])+'</span>').join('')+'</div>':'')+precioH(s)+btn(s)+'</div>'+lado(s)+'</div>').join("")+
     '<div class="dots">'+slides.map((s,i)=>'<button type="button" aria-label="Ver banner '+(i+1)+'" class="'+(i===0?'on':'')+'" data-dot="'+i+'"></button>').join("")+'</div>';
+  $$("#slides [data-hgo]").forEach(b=>b.addEventListener("click",irTemporada));if(TEMA)PH_TEMAS.fxHero($("#slides"));
   $$("#slides [data-hcat]").forEach(b=>b.addEventListener("click",()=>{const t=document.querySelector('#tipos [data-tcat="'+CSS.escape(b.dataset.hcat)+'"]');if(t)t.click();else{F.cats=new Set([b.dataset.hcat]);syncFilters();renderShop()}goShop()}));
   $$("#slides [data-hq]").forEach(b=>b.addEventListener("click",()=>{F.q=b.dataset.hq;$("#q").value=F.q;F.cats.clear();F.brands.clear();F.min=F.max="";F.shown=24;if(b.dataset.hs){F.sort=b.dataset.hs;$("#sort").value=F.sort}syncFilters();syncPrice();renderShop();goShop()}));
   const go=i=>{heroI=i;$("#slides").dataset.tema=(slides[i]||{}).tema||"";$$(".slide").forEach((s,k)=>{s.classList.toggle("on",k===i);s.setAttribute("aria-hidden",k!==i)});$$("[data-dot]").forEach((d,k)=>d.classList.toggle("on",k===i))};
@@ -1425,7 +1435,7 @@ const envioSel=()=>{const e=envioBase();return{...e,c:costoEnvio(e,pesoCarrito()
 function addOne(id){if(!cart[id])trk("carrito",{p:id});cart[id]=(cart[id]||0)+1;persist();refreshCounts();rerenderCards();toast("Agregado al carrito")}
 function subOne(id){cart[id]=(cart[id]||0)-1;if(cart[id]<=0)delete cart[id];persist();refreshCounts();rerenderCards()}
 function refreshCounts(){const n=Object.values(cart).reduce((a,b)=>a+b,0);$("#cartn").textContent=n;$("#cartt").textContent=crc(subtotal());$("#favn").textContent=favs.size;$("#favn").hidden=!favs.size}
-function rerenderCards(){if(!loaded)return;const y=scrollY;renderShop();const top=[...PRODUCTS].filter(p=>!p.agotado).sort((a,b)=>b.score-a.score);$("#rail1").innerHTML=top.slice(0,10).map(card).join("");$("#rail2").innerHTML=top.filter(p=>p.precio<=30000&&p.precio>=8000&&["Audífonos","Parlantes","Relojes","Gaming","Iluminación","Moto"].includes(p.categoria)).slice(0,10).map(card).join("");scrollTo(0,y);if($("#drawer-root").innerHTML)openCart()}
+function rerenderCards(){if(!loaded)return;const y=scrollY;renderShop();const top=[...PRODUCTS].filter(p=>!p.agotado).sort((a,b)=>b.score-a.score);$("#rail1").innerHTML=top.slice(0,10).map(card).join("");railTemporada();scrollTo(0,y);if($("#drawer-root").innerHTML)openCart()}
 let code=null;
 function orderCode(){if(!code){const d=new Date();code=STORE.prefijo+"-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+String(Math.floor(100+Math.random()*900))}return code}
 function message(){const e=envioSel(),sub=subtotal();const lines=Object.entries(cart).map(([id,q])=>{const p=prodById(id);return p?"• "+q+" x "+p.nombre+" ["+p.id+"] — "+crc(p.precio*q):""}).filter(Boolean);
@@ -1732,6 +1742,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
   else if(/instagram\.com/i.test(h))trk("instagram")},true);
 fetch("/api/catalog").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   STORE={...STORE,...d.store};
+  try{if(window.PH_TEMAS){TEMA=PH_TEMAS.elegir(STORE.tema,location.search);PH_TEMAS.actual=TEMA;if(TEMA)PH_TEMAS.aplicar(TEMA,{ir:irTemporada})}}catch(e){TEMA=null}
   d.productos=(d.productos||[]).filter(p=>{const m=/^\/?img\/([^/?]+)\.jpg/.exec(p.foto||"");return m?IMGS.has(m[1]):(!!p.foto||!!GAL[p.id])});
   PRODUCTS=(d.productos||[]).map((p,i)=>{const x=EXTRA[p.id]||{},g=GAL[p.id];if(!p.foto&&g)p.foto="img/"+p.id+".jpg";if(/^img\/[^?]+$/.test(p.foto||""))p.foto+="?v="+IMGV;const cd=String(p.descripcion||"").trim();const useNew=x.descripcion&&(!cd||(OLDH[p.id]||[]).includes(hh(cd)));p={...p,galeria:g?[p.foto].concat(Array.from({length:g.n-1},(_,k)=>"img/"+p.id+"-"+(k+2)+".jpg?v="+IMGV)):[p.foto],conexiones:p.conexiones||CONN[p.id]||[],modelo:p.modelo||x.modelo||"",descripcion:useNew?x.descripcion:cd};const m=p.marca||brandOf(p);return{...p,marca:m,score:(p.destacado?1e9:0)+p.precio*0+(1000-i)+({"Audífonos":600,"Moto":550,"Parlantes":500,"Iluminación":450,"Relojes":420,"Power banks":400,"Gaming":380,"Soportes":360,"Cargadores":340,"Cables":320,"Protectores":300,"Creadores":280}[p.categoria]||0)}});
   agruparColores();

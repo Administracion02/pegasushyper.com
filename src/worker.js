@@ -122,6 +122,8 @@ function margenA(p, precio, c0) {
   return neto ? 1 - num(c.comision) - num(c.fijos) - (pubDe(neto, c) + costoCoh(p, c)) / neto : -1;
 }
 // Solo equipos listos para usar: sin reacondicionados, sin Windows 10/modo S/sin Windows, sin HDD, RAM estándar, ≥256 GB, CPU actual.
+// temas de temporada de la tienda (public/temporadas.js): "auto" los cambia solo según la fecha
+const TEMAS_OK = ["auto", "ninguno", "navidad", "anionuevo", "rebajas", "escolar", "amor", "padre", "madre", "independencia", "viernesnegro"];
 const NO_APTO_IDS = ["SH640436","SH608597","SH684003","SH960544","SH922870","NBGAT604","NBHP023","NBDEL605","NBHP803","NBLEN901","NBLEN697","NBHP731","NBHP001","NBLEN002","NBLEN201","NBLEN200","NBACE400","NBLEN485","NBDEL600","NBTOS001","NBLEN809","NBLEN804","NBLEN802"];
 function noApto(p) {
   if (!p) return true;
@@ -588,7 +590,7 @@ async function catalog(env) {
   const prods = vis
     .map((p) => ({ id: p.id, nombre: p.nombre, modelo: p.modelo || "", marca: p.marca || "", ...(Array.isArray(p.conexiones) ? { conexiones: p.conexiones.slice(0, 8).map(String) } : {}), categoria: p.categoria || "", descripcion: p.descripcion || "", foto: fotoUrl(p), precio: pc[p.id], agotado: !!p.agotado || sinStock(p), tam: tamDe(p) }))
     .sort((a, b) => (a.categoria + a.nombre).localeCompare(b.categoria + b.nombre, "es"));
-  const store = { nombre: c.nombre, whatsapp: c.whatsapp, prefijo: c.prefijo || "PH", envios: c.envios, pagos: c.pagos, tams: c.tams || null, datosPago: String(c.datosPago || "").slice(0, 600) };
+  const store = { nombre: c.nombre, whatsapp: c.whatsapp, prefijo: c.prefijo || "PH", envios: c.envios, pagos: c.pagos, tams: c.tams || null, datosPago: String(c.datosPago || "").slice(0, 600), tema: TEMAS_OK.includes(c.tema) ? c.tema : "auto" };
   return json({ store, productos: prods }, 200, { "cache-control": "public, max-age=30" });
 }
 
