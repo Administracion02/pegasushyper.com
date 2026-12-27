@@ -783,6 +783,46 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 .pk-pr strong{font-size:19px;font-weight:700;letter-spacing:-.01em}
 .pk-pr span{font-size:13px;font-weight:600;color:var(--pc);white-space:nowrap}
 @media(max-width:640px){.pick{grid-template-columns:86px minmax(0,1fr);padding:12px;column-gap:12px}.pk-tx b{font-size:15px}.pk-pr strong{font-size:16px}}
+
+/* ===== ajustes para celular ===== */
+@media(max-width:640px){
+  /* banners: el recuadro crece con el contenido, nada se sale */
+  .slides{display:grid!important;min-height:0!important}
+  .slide{position:relative!important;inset:auto!important;grid-area:1/1;grid-template-rows:auto auto!important}
+  .slide .tx{padding:22px 20px 4px!important;gap:9px!important}
+  .slide .tx h2,.slide.t-gamer h2{font-size:27px!important;line-height:1.08}
+  .slide .tx p{font-size:13.5px;margin:0}
+  .slide .eyebrow{font-size:10.5px;letter-spacing:.14em}
+  .slide .price{font-size:21px}
+  .slide .cta{padding:10px 18px;font-size:14px}
+  .gstats{gap:6px;flex-wrap:nowrap}
+  .gstats span{min-width:0;flex:1;padding:6px 8px;font-size:10.5px}
+  .gstats b{font-size:14px}
+  .slide .im,.slide .im.cut,.slide .im.gm{padding:6px 16px 42px!important;height:auto!important;min-height:0!important}
+  .slide .im.cut img,.slide.on .im.cut img,.im.gm .gmain{max-height:165px!important;width:auto;max-width:100%}
+  .im.gm .rgb{width:70%;top:45%}
+  .gcard{display:none!important}
+  .slide .im.col{min-height:180px!important;margin:0 16px 42px;padding:0!important}
+  .dots{bottom:16px!important;left:20px!important}
+  /* barra superior más compacta */
+  .hbar{gap:8px 10px!important;padding-block:8px!important}
+  header.main .logo img{width:128px!important}
+  header.main .hbtn{padding:6px!important}
+  header.main .hbtn svg{width:20px!important;height:20px!important}
+  header.main .hact{gap:2px}
+  header.main .cartsum{font-size:13px}
+  header.main .badge{transform:scale(.85)}
+  header.main .search input{padding:9px 14px 9px 38px!important;font-size:14px!important}
+  header.main .search svg{width:16px;height:16px;left:13px!important}
+  nav.nav .nlinks a{font-size:13px;padding-block:9px!important}
+  nav.nav .nlinks{gap:18px!important}
+  .tipos{margin:12px 0 2px}
+  .trow{gap:14px!important}
+  .trow button{min-width:62px}
+  .trow button svg{width:30px!important;height:30px!important}
+  .trow button span{font-size:11.5px!important}
+  .pband{font-size:12.5px;padding:10px 12px;margin:6px 0 14px}
+}
 </style>
 </head>
 <body>
