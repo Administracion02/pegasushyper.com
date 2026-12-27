@@ -823,6 +823,18 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
   .trow button span{font-size:11.5px!important}
   .pband{font-size:12.5px;padding:10px 12px;margin:6px 0 14px}
 }
+
+/* logo nunca estirado: la caja del brillo mide exactamente lo que el logo */
+.logo{justify-items:start}
+.lgw{width:fit-content;justify-self:start}
+.lgfx{-webkit-mask-size:contain!important;mask-size:contain!important;-webkit-mask-position:left center!important;mask-position:left center!important}
+@media(max-width:640px){
+  header.main .hbar{grid-template-columns:minmax(0,1fr) auto!important}
+  header.main .hact{gap:0!important;justify-content:flex-end}
+  header.main .hbtn{gap:4px!important}
+  header.main .hbtn .badge,header.main .hbtn .cnt{top:0!important;right:auto!important;left:20px!important}
+  header.main .cartsum{margin-left:12px}
+}
 </style>
 </head>
 <body>
