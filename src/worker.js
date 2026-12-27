@@ -307,16 +307,46 @@ function correoHTML(host, d) {
     "</table></td></tr></table></body></html>";
 }
 const b64t = (t) => btoa(String.fromCharCode(...enc.encode(t))).replace(/.{76}/g, "$&\r\n");
+// envío por Gmail (Google Workspace) con contraseña de aplicación: llega a cualquier correo sin plan de pago en Cloudflare
+// secretos en Cloudflare: GMAIL_USUARIO (ej. administracion@pegasushypercr.com) y GMAIL_CLAVE (contraseña de aplicación de 16 letras)
+const gmailListo = (env) => !!(env.GMAIL_USUARIO && env.GMAIL_CLAVE);
+const correoOn = (env) => !!env.CORREO || gmailListo(env);
+async function smtpGmail(env, to, raw) {
+  const { connect } = await import("cloudflare:sockets");
+  const user = String(env.GMAIL_USUARIO).trim(), pass = String(env.GMAIL_CLAVE).replace(/\s+/g, "");
+  const sock = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on", allowHalfOpen: false });
+  const w = sock.writable.getWriter(), r = sock.readable.getReader(), dec = new TextDecoder();
+  let buf = "";
+  const leer = async () => {
+    for (;;) {
+      const L = buf.split("\r\n");
+      for (let i = 0; i < L.length - 1; i++) if (/^\d{3} /.test(L[i])) { buf = L.slice(i + 1).join("\r\n"); return L.slice(0, i + 1).join("\n"); }
+      const { value, done } = await r.read(); if (done) throw new Error("SMTP cerró la conexión"); buf += dec.decode(value, { stream: true });
+    }
+  };
+  const cmd = async (c, ok) => { if (c != null) await w.write(enc.encode(c + "\r\n")); const res = await leer(); if (!res.startsWith(String(ok))) throw new Error("SMTP " + res.slice(0, 120)); return res; };
+  try {
+    await cmd(null, 220); await cmd("EHLO pegasushyper.com", 250);
+    await cmd("AUTH LOGIN", 334); await cmd(btoa(user), 334); await cmd(btoa(pass), 235);
+    await cmd("MAIL FROM:<" + user + ">", 250); await cmd("RCPT TO:<" + to + ">", 250); await cmd("DATA", 354);
+    await w.write(enc.encode(raw.replace(/\r\n\./g, "\r\n..") + "\r\n.\r\n")); await cmd(null, 250);
+    try { await cmd("QUIT", 221); } catch {}
+    return true;
+  } finally { try { await sock.close(); } catch {} }
+}
 async function enviarCorreo(env, host, to, asunto, txt, d) {
-  if (!env.CORREO || !to) return false;
-  const dom = String(host || "pegasushyper.com").replace(/^www\./, ""), from = "informes@" + dom;
+  if ((!env.CORREO && !gmailListo(env)) || !to) return false;
+  const dom = String(host || "pegasushyper.com").replace(/^www\./, ""), from = gmailListo(env) ? String(env.GMAIL_USUARIO).trim() : "informes@" + dom;
   const head = ["From: Pegasus Hyper <" + from + ">", "To: " + to, "Subject: =?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode(asunto))) + "?=", "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomUUID() + "@" + dom + ">", "MIME-Version: 1.0"];
   let raw;
   if (d) {
     const bd = "ph-" + crypto.randomUUID();
     raw = [...head, 'Content-Type: multipart/alternative; boundary="' + bd + '"', "", "--" + bd, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(txt), "--" + bd, 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(correoHTML(dom, d)), "--" + bd + "--", ""].join("\r\n");
   } else raw = [...head, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64t(txt)].join("\r\n");
-  try { const { EmailMessage } = await import("cloudflare:email"); await env.CORREO.send(new EmailMessage(from, to, raw)); return true; } catch { return false; }
+  if (gmailListo(env)) { try { return await smtpGmail(env, to, raw); } catch (e) { console.log("gmail", String(e && e.message || e)); } }
+  if (!env.CORREO) return false;
+  const fromCF = "informes@" + dom, rawCF = from === fromCF ? raw : raw.replace("From: Pegasus Hyper <" + from + ">", "From: Pegasus Hyper <" + fromCF + ">");
+  try { const { EmailMessage } = await import("cloudflare:email"); await env.CORREO.send(new EmailMessage(fromCF, to, rawCF)); return true; } catch { return false; }
 }
 // ---------- correos del pedido al cliente: uno por cada cambio de estado ----------
 const crcM = (n) => "₡" + Math.round(Number(n) || 0).toLocaleString("es-CR");
@@ -324,7 +354,7 @@ const PASO = { nuevo: 0, pagado: 1, listo: 2, enviado: 3, entregado: 4 };
 async function correoPedido(env, origin, id, p, tipo) {
   try {
     const to = String(p.correo || p.clienteUsuario || "").trim();
-    if (!env.CORREO || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
+    if (!correoOn(env) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
     const c = await getCfg(env.DB), base = String(origin).replace("://www.", "://"), host = base.replace(/^https?:\/\//, "");
     const nom = String(p.cliente || "").split(" ")[0], cod = p.codigo || "";
     const wa = String(c.whatsapp || "").replace(/^506/, "").replace(/(\d{4})(\d{4})/, "$1-$2");
@@ -389,7 +419,7 @@ async function dispConfiable(req, env) {
 // segundo paso: código de 6 dígitos al correo de la administradora. Devuelve una respuesta si falta el código, o null si ya puede entrar.
 async function segundoPaso(env, req, url, b) {
   const c = await getCfg(env.DB);
-  if (!env.CORREO || c.dosPasos === false || (await dispConfiable(req, env))) return null;
+  if (!correoOn(env) || c.dosPasos === false || (await dispConfiable(req, env))) return null;
   const codigo = String(b.codigo || "").replace(/\D/g, "");
   const o = await getDoc(env.DB, "sistema", "otp");
   if (codigo) {
@@ -450,7 +480,7 @@ async function entrarAdmin(env, req, url, correo, b, extra) {
   await exito(env, L);
   await registrarAcceso(env, req, url, true, correo, "admin");
   const cks = [cookie(await makeSession(env), ADMIN_HORAS * 3600)];
-  if (b.recordar && env.CORREO) cks.push(await dispCookie(env));
+  if (b.recordar && correoOn(env)) cks.push(await dispCookie(env));
   return respAdmin({ ok: true, ...(extra || {}) }, cks);
 }
 // encabezados de seguridad para todas las respuestas
@@ -864,7 +894,7 @@ async function admin(req, env, path) {
       out.cfg = { ...out.cfg, fijosLista: cf3.fijosLista, fijos: cf3.fijos, migFijos3: true };
     }
     out.auto = await getDoc(db, "sistema", "auto");
-    out.correoActivo = !!env.CORREO;
+    out.correoActivo = !!env.CORREO || gmailListo(env); out.correoGmail = gmailListo(env);
     out.clientes = (await listCol(db, "clientes")).map(({ hash, salt, ...c }) => c);
     return json(out);
   }
@@ -998,7 +1028,7 @@ async function recuperar(req, env, path, url) {
     const c = await getCfg(env.DB), to = c.adminCorreo || normUser(env.ADMIN_EMAIL) || c.informeCorreo;
     const prev = await getDoc(env.DB, "sistema", "reset");
     // como mucho un enlace cada 2 minutos
-    if (env.CORREO && to && !(prev && Date.now() - prev.creado < 120000)) {
+    if (correoOn(env) && to && !(prev && Date.now() - prev.creado < 120000)) {
       const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, "0")).join("");
       await putDoc(env.DB, "sistema", "reset", { hash: await hmac(env.ADMIN_PASSWORD, "r:" + token), creado: Date.now(), exp: Date.now() + 30 * 60000 });
       const link = url.origin.replace("://www.", "://") + "/admin/#restablecer=" + token;
@@ -1197,7 +1227,7 @@ async function manejar(req, env) {
         }
         if (path === "/api/admin/seguridad" && req.method === "GET") {
           const a = await adminPass(env), rc = await getDoc(env.DB, "sistema", "recuperacion");
-          return json({ cambiada: a.cambiada || null, codigo: rc ? rc.creado : null, correo: !!env.CORREO, dosPasos: !!env.CORREO && (await getCfg(env.DB)).dosPasos !== false, horas: ADMIN_HORAS });
+          return json({ cambiada: a.cambiada || null, codigo: rc ? rc.creado : null, correo: correoOn(env), dosPasos: correoOn(env) && (await getCfg(env.DB)).dosPasos !== false, horas: ADMIN_HORAS });
         }
         if (path === "/api/admin/accesos" && req.method === "GET") {
           const L = (await listCol(env.DB, "accesos")).sort((x, y) => y.ts - x.ts).slice(0, 60).map(({ ip, ...x }) => ({ ...x, ip: String(ip || "").replace(/(\d+)\.(\d+)$/, "x.x").replace(/:[0-9a-f]*:[0-9a-f]*$/i, ":…") }));

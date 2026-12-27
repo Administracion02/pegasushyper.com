@@ -578,7 +578,7 @@ async function reload(quiet){
   if(S.demo)return;
   try{
     const d=await api("/api/admin/all");
-    S.cfg={...DEFAULT_CFG,...d.cfg};if(d.auto)S.auto=d.auto;S.correoActivo=!!d.correoActivo;COLS.forEach(c=>S[c]=d[c]||[]);S.clientes=d.clientes||[];
+    S.cfg={...DEFAULT_CFG,...d.cfg};if(d.auto)S.auto=d.auto;S.correoActivo=!!d.correoActivo;S.correoGmail=!!d.correoGmail;COLS.forEach(c=>S[c]=d[c]||[]);S.clientes=d.clientes||[];
     const web=S.pedidos.filter(p=>p.origen==="web").map(p=>p.id);
     if(knownOrders){const nuevos=S.pedidos.filter(p=>p.origen==="web"&&!knownOrders.has(p.id));if(nuevos.length){toast(nuevos.length===1?"Nuevo pedido de "+(nuevos[0].cliente||"un cliente")+" · "+crc(totalP(nuevos[0])):nuevos.length+" pedidos nuevos");document.title="("+nuevos.length+") Pegasus Hyper · Admin"}}
     knownOrders=new Set(web);
@@ -628,7 +628,7 @@ function bindLogin(){
 let ultimaAct=Date.now();["pointerdown","keydown","scroll","touchstart"].forEach(t=>addEventListener(t,()=>{ultimaAct=Date.now()},{passive:true}));
 setInterval(async()=>{if(S.mode==="live"&&Date.now()-ultimaAct>60*60000){ultimaAct=Date.now();try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}catch(e){}S.mode="login";render();toast("Por seguridad se cerró la sesión tras 60 minutos sin uso.")}},30000);
 function startPoll(){clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="live")reload(true)},20000)}
-const VERSION="1798412689";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
+const VERSION="1798412807";setInterval(async()=>{try{const v=(await (await fetch("/admin/version.txt",{cache:"no-store"})).text()).trim();if(v&&v!==VERSION&&!document.querySelector("#sheet-root .scrim")&&!S.dirty&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){toast("Hay una versión nueva del panel. Actualizando…");setTimeout(()=>location.reload(),1200)}}catch(e){}},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){document.title="Pegasus Hyper · Admin";if(S.mode==="live")reload(true)}});
 async function boot(){
   S.month=mkey(today());
@@ -971,12 +971,12 @@ function opAreas(){
      {id:"inf-routing",m:1,t:"En Cloudflare, abrir pegasushyper.com → Email → Email Routing y activarlo (agrega solo los registros que necesita)"},
      {id:"inf-verif",m:1,t:"En Email Routing → Destination addresses, agregar el correo de Pegasus y confirmarlo con el enlace que le llega"},
      {id:"inf-claude",a:!!S.correoActivo,t:"Avisarle a Claude para activar el envío (se marca sola cuando quede activo)"}]},
-   {k:"correos",t:"Correos a los clientes",r:"La tienda ya manda un correo en cada paso del pedido (recibido, verificando el pago, pago confirmado, en camino, gracias por su compra) y el de confirmar la cuenta. En el plan gratis de Cloudflare solo llegan a correos verificados; para que les lleguen a todos los clientes hay que activar el plan de pago.",go:["ajustes","Ajustes"],tasks:[
+   {k:"correos",t:"Correos a los clientes",r:"La tienda ya manda un correo en cada paso del pedido (recibido, verificando el pago, pago confirmado, en camino, gracias por su compra) y el de confirmar la cuenta. Para que les lleguen a todos los clientes sin pagar nada, se envían desde su Gmail de Google Workspace con una contraseña de aplicación (hasta 2000 correos al día).",go:["ajustes","Ajustes"],tasks:[
      {id:"cc-activo",a:!!S.correoActivo,t:"Activar el envío de correos en Cloudflare (Email Routing y su correo verificado)"},
      {id:"cc-dpago",a:!!String(S.cfg.datosPago||"").trim(),t:"Llenar “Datos para pagar” en Pedidos → Tarifas y pagos (sale en el correo de pedido recibido)"},
-     {id:"cc-prueba",m:1,t:"(Opcional) Verificar su correo de cliente en Cloudflare → Correo electrónico → Reglas de enrutamiento y hacer un pedido de prueba para ver los correos"},
-     {id:"cc-plan",m:1,t:"En Cloudflare, pasar al plan Workers Paid (unos $5 al mes) en Workers y Pages → Planes"},
-     {id:"cc-dominio",m:1,t:"En Correo electrónico → Envío de correo electrónico, agregar pegasushyper.com como dominio de envío y aceptar los registros DNS que propone (SPF y DKIM)"},
+     {id:"cc-2pasos",m:1,t:"Activar la verificación en 2 pasos de Google en administracion@pegasushypercr.com (myaccount.google.com → Seguridad)"},
+     {id:"cc-appclave",m:1,t:"Crear una contraseña de aplicación llamada “Pegasus Hyper” en myaccount.google.com/apppasswords (16 letras; se muestra una sola vez)"},
+     {id:"cc-gmail",a:!!S.correoGmail,t:"Guardar en Cloudflare los secretos GMAIL_USUARIO (su correo) y GMAIL_CLAVE (la contraseña de aplicación) en Workers → pegasushyper-com → Configuración → Variables y secretos. No la mande por chat",h:"Se marca sola cuando los correos salgan por Gmail"},
      {id:"cc-probar",m:1,t:"Hacer un pedido de prueba con un correo sin verificar y confirmar que llegan todos los correos (revisar también spam)"},
      {id:"cc-claude",m:1,t:"Avisarle a Claude si algún correo no llega o quiere cambiar los textos"}]},
    {k:"pagos",t:"Pagos en línea",r:"Con una pasarela de pago el cliente paga con tarjeta o SINPE Móvil en la tienda y el pedido se marca pagado solo. Se recomienda ONVO Pay (comisión más baja); Tilopay si quiere ofrecer Tasa Cero. Requiere estar inscrita en Hacienda.",go:["productos","Productos"],tasks:[
