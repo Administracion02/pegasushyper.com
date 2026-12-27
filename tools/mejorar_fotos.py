@@ -2,6 +2,7 @@
 
 Uso:  python3 tools/mejorar_fotos.py CODIGO foto1 foto2 ...   (la primera es la principal)
 Opcional: --tapar x1,y1,x2,y2@N  pinta de blanco un rectángulo en la foto N (1 = primera)
+          --detalle  suaviza menos las zonas lisas (logos en relieve de bajo contraste)
 
 Cada foto: fondo blanco, recorte del producto, 1000x1000 centrado (producto a 880 px),
 limpieza ligera de artefactos de compresión, escalado de alta calidad, nitidez adaptativa
@@ -43,6 +44,8 @@ def recortar(im, fondo):
     return im.crop(caja), fondo.crop(caja)
 
 
+DETALLE = False
+
 def mejorar(im, fondo):
     escala = PRODUCTO / max(im.size)
     a = np.asarray(im)
@@ -54,7 +57,7 @@ def mejorar(im, fondo):
     # quitar escalones/manchones en superficies lisas (tapas plateadas): suavizar solo donde no hay detalle
     g = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.float32)
     grad = cv2.GaussianBlur(np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)), (0, 0), 2)
-    liso = np.clip((14 - grad) / 10, 0, 1)[..., None]
+    liso = (np.clip((5 - grad) / 4, 0, 1) if DETALLE else np.clip((14 - grad) / 10, 0, 1))[..., None]
     suave = cv2.GaussianBlur(a, (0, 0), 5).astype(np.float32)
     a = (a.astype(np.float32) * (1 - liso) + suave * liso)
     a = np.clip(a + np.random.default_rng(7).normal(0, 0.8, a.shape) * liso, 0, 255).astype(np.uint8)  # leve tramado: sin bandas
@@ -123,6 +126,8 @@ if __name__ == "__main__":
         if x == "--tapar":
             caja, n = next(it).split("@")
             tapas[int(n)] = tuple(int(v) for v in caja.split(","))
+        elif x == "--detalle":
+            DETALLE = True
         else:
             args.append(x)
     codigo, fotos = args[0], args[1:]
