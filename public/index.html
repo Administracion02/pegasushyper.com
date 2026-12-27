@@ -694,7 +694,7 @@ header.main .logo small{animation:none}
 .ideal{font-size:12.5px;color:#6e6e73;margin-top:-2px}
 .cspec{list-style:none;margin:6px 0 2px;padding:10px 0 0;border-top:1px solid #f0f0f3;display:grid;grid-template-columns:1fr 1fr;gap:7px 10px}
 ul.cspec.cspec-lg{grid-template-columns:1fr;border-top:0;padding:0;margin:10px 0 4px;font-size:15px;font-weight:600}
-ul.cspec.mspec{grid-template-columns:1fr 1fr;gap:10px 14px}ul.cspec.mspec li span small{display:block;font-size:11px;color:#8A8A98;font-weight:500;letter-spacing:.02em}
+.ptag{display:inline-block;font-weight:700;font-size:.92em;letter-spacing:.02em;color:#1d1d1f;background:#EEF0F4;border:1px solid #DADDE4;border-radius:6px;padding:0 6px;line-height:1.5}ul.cspec.mspec{grid-template-columns:1fr 1fr;gap:10px 14px}ul.cspec.mspec li span small{display:block;font-size:11px;color:#8A8A98;font-weight:500;letter-spacing:.02em}
 @media(max-width:640px){ul.cspec.mspec{grid-template-columns:1fr}}
 
 .cspec li{display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;color:#1d1d1f}
@@ -1094,9 +1094,10 @@ const RESN={"HD":["HD","1366×768"],"FHD":["Full HD","1920×1080"],"QHD":["QHD 2
 function monDe(p){if(!/monitor/i.test(p.categoria||""))return null;if(MONSPEC[p.id])return MONSPEC[p.id];const n=String(p.nombre||"")+" "+String(p.descripcion||"");
   const pul=(n.match(/(\d+(?:[.,]\d+)?)\s*(?:″|"|pulg)/)||[])[1],pan=(n.match(/\b(Fast IPS|IPS|VA|OLED|QD-OLED|TN|Mini[- ]LED)\b/i)||[])[1],res=(n.match(/\b(UWQHD|QHD|4K|5K|FHD|HD)\b/)||[])[1],hz=(n.match(/(\d{2,3})\s*Hz/i)||[])[1];
   return [pul?pul.replace(".",",")+"″":"",res||"",pan||"",/OLED/i.test(pan||"")?"OLED":"LED",hz?hz+" Hz":""]}
-function monHTML(p,cls){const m=monDe(p);if(!m)return "";const r=RESN[m[1]]||[m[1],""],luz=m[3]==="OLED"?"OLED (cada píxel da su luz)":"LED";
-  const L=cls?[["pan","Pantalla",m[0]],["res","Resolución",r[0]+(r[1]?" · "+r[1]:"")],["panel","Panel",(m[2]||"—")+" · iluminación "+luz],["hz","Frecuencia",m[4]]]:[["pan","",m[0]],["res","",r[0]],["panel","",(m[2]?m[2]+" · ":"")+m[3]],["hz","",/·/.test(m[4])?"Hasta "+Math.max(...(m[4].match(/\d+(?= Hz)/g)||[0]))+" Hz":m[4]]];
-  return '<ul class="cspec'+(cls?' '+cls+' mspec':'')+'">'+L.filter(x=>x[2]).map(x=>'<li>'+spIco(x[0])+'<span>'+(x[1]?'<small>'+x[1]+'</small>':'')+esc(x[2])+'</span></li>').join("")+'</ul>'}
+const PANELD={"VA":"alto contraste, negros profundos","IPS":"colores fieles y buen ángulo de visión","Fast IPS":"colores fieles y respuesta rápida para juegos","OLED":"negros perfectos, cada píxel da su luz","QD-OLED":"negros perfectos y colores muy intensos","TN":"respuesta muy rápida","Mini-LED":"alto brillo y contraste"};
+function monHTML(p,cls){const m=monDe(p);if(!m)return "";const r=RESN[m[1]]||[m[1],""],pd=PANELD[m[2]]||"";
+  const L=cls?[["pan","Pantalla",m[0]],["res","Resolución",r[0]+(r[1]?" · "+r[1]:"")],["panel","Panel",m[2]?m[2]+(pd?" · "+pd:""):""],["hz","Frecuencia",m[4]]]:[["pan","",m[0]],["res","",r[0]],["panel","",m[2]||""],["hz","",/·/.test(m[4])?"Hasta "+Math.max(...(m[4].match(/\d+(?= Hz)/g)||[0]))+" Hz":m[4]]];
+  return '<ul class="cspec'+(cls?' '+cls+' mspec':'')+'">'+L.filter(x=>x[2]).map(x=>'<li'+(x[0]=="panel"?' class="mpan"':'')+'>'+spIco(x[0])+'<span>'+(x[1]?'<small>'+x[1]+'</small>':'')+(x[0]=="panel"?'<b class="ptag">'+esc(m[2])+'</b>'+esc(x[2].slice(m[2].length)):esc(x[2]))+'</span></li>').join("")+'</ul>'}
 function dpiHTML(p,cls){const d=dpiDe(p);return d?'<ul class="cspec'+(cls?' '+cls:'')+'"><li>'+spIco("dpi")+'<span>'+esc(d)+' DPI</span></li></ul>':""}
 // ---------- reseñas de clientes (solo de compras entregadas, revisadas por la tienda) ----------
 let RES={},RES_ALL=[];
