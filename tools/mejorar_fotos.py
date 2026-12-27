@@ -14,18 +14,31 @@ LADO, PRODUCTO = 1000, 880
 
 
 def a_blanco(im):
+    """Devuelve (foto RGB sobre blanco, máscara del fondo: 255 = fondo)."""
     im = im.convert("RGBA")
+    alfa = np.asarray(im.split()[3])
     bg = Image.new("RGB", im.size, "white")
     bg.paste(im, mask=im.split()[3])
-    return bg
+    if alfa.min() < 250:  # foto con transparencia: el fondo es lo transparente
+        return bg, Image.fromarray(((alfa < 8) * 255).astype(np.uint8))
+    # foto con fondo blanco: solo el blanco conectado al borde es fondo
+    a = np.asarray(bg)
+    casi = (a.min(axis=2) >= 246).astype(np.uint8)
+    h, w = casi.shape
+    m = np.zeros((h + 2, w + 2), np.uint8)
+    lleno = casi.copy() * 1
+    for x, y in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (w // 2, 0), (w // 2, h - 1), (0, h // 2), (w - 1, h // 2)]:
+        if lleno[y, x] == 1:
+            cv2.floodFill(lleno, m, (x, y), 2)
+    return bg, Image.fromarray(((lleno == 2) * 255).astype(np.uint8))
 
 
-def recortar(im):
-    m = ImageChops.difference(im, Image.new("RGB", im.size, "white")).convert("L").point(lambda v: 255 if v > 8 else 0)
-    return im.crop(m.getbbox() or (0, 0, *im.size))
+def recortar(im, fondo):
+    caja = Image.fromarray(255 - np.asarray(fondo)).getbbox() or (0, 0, *im.size)
+    return im.crop(caja), fondo.crop(caja)
 
 
-def mejorar(im):
+def mejorar(im, fondo):
     escala = PRODUCTO / max(im.size)
     a = np.asarray(im)
     if escala > 1.2:  # foto pequeña: quitar bloques de compresión antes de ampliar
@@ -37,17 +50,20 @@ def mejorar(im):
     im = im.filter(ImageFilter.UnsharpMask(radius=1.6, percent=fuerza, threshold=2))
     im = ImageEnhance.Contrast(im).enhance(1.04)
     im = ImageEnhance.Color(im).enhance(1.05)
-    # el fondo casi blanco vuelve a blanco puro
+    # solo el fondo (no el producto) vuelve a blanco puro
+    f = np.asarray(fondo.resize(im.size, Image.NEAREST)) > 127
+    f = cv2.erode(f.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
     a = np.asarray(im).copy()
-    a[(a.min(axis=2) >= 248)] = 255
+    a[f] = 255
     return Image.fromarray(a)
 
 
 def procesar(ruta, tapar=None):
-    im = a_blanco(Image.open(ruta))
+    im = Image.open(ruta).convert("RGBA")
     if tapar:
-        ImageDraw.Draw(im).rectangle(tapar, fill="white")
-    im = mejorar(recortar(im))
+        ImageDraw.Draw(im).rectangle(tapar, fill=(255, 255, 255, 255))
+    im, fondo = a_blanco(im)
+    im = mejorar(*recortar(im, fondo))
     c = Image.new("RGB", (LADO, LADO), "white")
     c.paste(im, ((LADO - im.width) // 2, (LADO - im.height) // 2))
     return c
