@@ -677,6 +677,18 @@ header.main .logo small{animation:none}
 .pchip b{font-size:15px;color:#fff;line-height:1.2}
 .pchip small{font-size:12.5px;color:#cdeee6;font-weight:500;line-height:1.3}
 @media(max-width:640px){.slide .im.pr{gap:8px!important;padding:2px 18px 46px!important}.slide .im.pr .pchip{padding:11px!important;min-height:0}.pchip .pico{width:30px;height:30px;margin-bottom:2px}.pchip .pico svg{width:17px!important;height:17px!important}.pchip b{font-size:12.5px}.pchip small{font-size:10.5px}}
+
+.sugg .srow{display:grid!important;grid-template-columns:48px minmax(110px,150px) minmax(80px,120px) minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 16px!important;border-bottom:1px solid #f0f0f3}
+.sugg .srow img{width:48px;height:48px;object-fit:contain;background:#f5f5f7;border-radius:10px;padding:3px}
+.sugg .st{justify-self:start;font-size:12px;font-weight:600;color:#4b4b63;background:#f2f1fb;border-radius:999px;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sugg .sm{font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#86868b;white-space:nowrap}
+.sugg .smo{font-size:15px;font-weight:700;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.sugg .srow{grid-template-columns:42px minmax(0,1fr);grid-template-areas:"i mo" "i x";row-gap:3px;column-gap:10px}.sugg .srow img{grid-area:i;width:42px;height:42px}.sugg .smo{grid-area:mo;font-size:14px}.sugg .st,.sugg .sm{grid-row:2;grid-column:2}.sugg .sm{display:none}.sugg .st::after{content:" · " attr(data-m)}}
+.sugg .sk{justify-self:end;font-size:12.5px;color:#1d1d1f;white-space:nowrap;display:inline-flex;align-items:center;gap:2px}
+.sugg .sk .cpub{font-size:9px;padding:1px 4px;margin-right:4px}
+.sugg .sk .kg{background:#111;color:#7CFF6B;border-radius:999px;padding:4px 10px;font-size:12px}
+.sugg .sk .kd{background:#e8f1fd;color:#0b63c9;border-radius:999px;padding:4px 10px;font-size:12px}
+@media(max-width:640px){.sugg .srow{grid-template-areas:"i mo" "i x" "i k"!important}.sugg .sk{grid-column:2;grid-row:3;justify-self:start;font-size:11.5px}}
 </style>
 </head>
 <body>
@@ -1185,10 +1197,14 @@ function closeMega(){$("#mega").hidden=true;$("#catbtn").setAttribute("aria-expa
 $("#catbtn").addEventListener("click",()=>{const o=$("#mega").hidden;$("#mega").hidden=!o;$("#catbtn").setAttribute("aria-expanded",String(o))});
 document.addEventListener("click",e=>{if(!e.target.closest("#mega")&&!e.target.closest("#catbtn"))closeMega();if(!e.target.closest(".search"))$("#sugg").hidden=true});
 let si=-1;
+function claveDe(p){const o=specsOf(p);if(!o)return "";const n=p.nombre+" "+(p.modelo||"");
+  if(o.gpu&&/RTX|GTX/i.test(o.gpu))return '<b class="kg">'+esc(o.gpu.replace(/^GeForce /,""))+'</b>';
+  if(/2 en 1|X30W|X45W/i.test(n))return '<b class="kd">2 en 1 · gira 360°</b>';
+  const r=parseInt(o.ram)||0;return cpuTag(o)+esc(o.cpuC)+(r>=32?' · <b>'+esc(o.ram)+'</b>':' · '+esc(o.ram||""))+(o.tactil?' · táctil':'')}
 function suggest(){
   const v=$("#q").value.trim();if(!v||!loaded){$("#sugg").hidden=true;return}
   const w=norm(v).split(/\s+/);const ps=PRODUCTS.filter(p=>w.every(x=>norm(p.nombre+" "+(p.modelo||"")+" "+p.categoria+" "+p.marca).includes(x))).slice(0,6);
-  $("#sugg").innerHTML=(ps.length?ps.map(p=>'<button type="button" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="" width="44" height="44"><span class="n">'+esc(p.nombre)+'</span><span class="p num">'+crc(p.precio)+'</span></button>').join(""):'<button type="button" disabled><span class="n">Sin resultados para “'+esc(v)+'”</span></button>')+'<button type="button" class="all" id="sall">Ver todos los resultados</button>';
+  $("#sugg").innerHTML=(ps.length?ps.map(p=>{const n=String(p.nombre),k=p.marca?n.indexOf(p.marca):-1,tipo=(k>0?n.slice(0,k):p.categoria||"").trim();return '<button type="button" class="srow" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="" width="48" height="48" onerror="this.style.visibility=\'hidden\'"><span class="st" data-m="'+esc(p.marca||"")+'">'+esc(tipo||"Producto")+'</span><span class="sm">'+esc(p.marca||"")+'</span><span class="smo">'+esc(p.modelo||shortName(p))+'</span><span class="sk">'+claveDe(p)+'</span></button>'}).join(""):'<button type="button" disabled><span class="n">Sin resultados para “'+esc(v)+'”</span></button>')+'<button type="button" class="all" id="sall">Ver todos los resultados</button>';
   $("#sugg").hidden=false;si=-1;bind($("#sugg"));
   $("#sall").addEventListener("click",()=>{F.q=v;F.shown=24;$("#sugg").hidden=true;renderShop();goShop()});
 }
