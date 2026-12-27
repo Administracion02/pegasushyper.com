@@ -632,6 +632,42 @@ header.main .logo small{animation:none}
 @media(min-width:1400px){.slide{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.im.gm .gmain{max-height:460px;width:min(100%,640px)}}
 @media(max-width:640px){.slide.t-gamer h2{font-size:34px}.gstats span{min-width:0;padding:6px 9px}.gstats b{font-size:15px}.im.gm .gmain{max-height:190px}.gcard{padding:5px 8px 5px 5px}.gcard img{width:38px;height:38px}.gcard.g1{display:none}.gcard.g0{left:0;bottom:6%}}
 .slide.t-gamer .tx{gap:10px}
+
+/* ===== tarjeta de producto limpia ===== */
+.card.c2{border:0;background:#fff;border-radius:22px;box-shadow:0 1px 2px rgba(20,20,40,.04),0 8px 24px -16px rgba(20,20,40,.18);grid-template-rows:auto 1fr}
+.card.c2:hover{transform:translateY(-4px);box-shadow:0 2px 4px rgba(20,20,40,.05),0 22px 40px -22px rgba(20,20,40,.35)}
+.card.c2 .ph{position:relative;background:#f5f5f7;border:0;margin:8px 8px 0;width:calc(100% - 16px);border-radius:16px;overflow:hidden;aspect-ratio:4/3.3}
+.card.c2 .ph img{object-fit:contain;padding:8%;mix-blend-mode:multiply;transition:transform .5s var(--ease)}
+.card.c2:hover .ph img{transform:scale(1.05)}
+.etqs{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.et{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:4px 9px;background:#fff;color:#1d1d1f;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.et.eg{background:#111;color:#7CFF6B}.et.ed{color:#0b63c9}.et.er{color:#8a5a00;background:#fff6e0}.et.out{background:#1d1d1f;color:#fff}
+.card.c2 .fav{top:16px;right:16px;background:rgba(255,255,255,.9)}
+.card.c2 .info{padding:14px 16px 16px;gap:6px}
+.card.c2 .brandl{letter-spacing:.1em;font-size:10.5px}
+.cname2{font-size:17px!important;font-weight:700!important;letter-spacing:-.01em;line-height:1.2;text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ideal{font-size:12.5px;color:#6e6e73;margin-top:-2px}
+.cspec{list-style:none;margin:6px 0 2px;padding:10px 0 0;border-top:1px solid #f0f0f3;display:grid;grid-template-columns:1fr 1fr;gap:7px 10px}
+.cspec li{display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;color:#1d1d1f}
+.cspec svg{width:15px;height:15px;flex:none;color:#86868b}
+.cspec span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cspec .cpub{font-size:9px;padding:1px 4px;margin-right:4px}
+.cspec li:first-child{grid-column:1/-1}
+.cprice{display:grid;gap:2px;margin-top:auto;padding-top:8px}
+.cprice .price{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.cgar{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#1c8a4b;font-weight:600}
+.cgar svg{width:13px;height:13px}
+.cact{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:6px}
+.card.c2 .add{border-radius:999px;margin:0;padding:11px 14px;font-size:14px}
+.card.c2 .ver{border:1px solid #d2d2d7;background:#fff;border-radius:999px;padding:0 14px;font-weight:600;font-size:13.5px;cursor:pointer;color:#1d1d1f}
+.card.c2 .ver:hover{border-color:#1d1d1f}
+.card.c2 .qty{margin-top:6px;border-radius:999px}
+.cag{margin-top:6px;font-size:13px;color:#86868b;font-weight:600}
+@media(max-width:640px){.card.c2 .info{padding:10px 10px 12px}.cname2{font-size:15px!important}.cspec{grid-template-columns:1fr;gap:5px}.cprice .price{font-size:18px}.cgar{font-size:10.5px}.cact{grid-template-columns:1fr}.card.c2 .ver{display:none}.etqs{left:6px;top:6px}.et{font-size:10px;padding:3px 7px}}
+.slide .im.pr{place-items:stretch!important;justify-content:center;align-content:center;grid-template-columns:repeat(2,minmax(0,250px))!important;width:auto!important;justify-self:center}
+.pchip{height:64px;justify-content:flex-start}
+@media(max-width:640px){.slide .im.pr{grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important}.pchip{height:54px}}
+@media(max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.card.c2{border-radius:16px}.card.c2 .ph{margin:5px 5px 0;width:calc(100% - 10px);border-radius:12px;aspect-ratio:1}.card.c2 .fav{top:10px;right:10px;width:30px;height:30px}.card.c2 .info{gap:4px}.cname2{font-size:14px!important}.ideal{font-size:11.5px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.cspec{gap:3px;padding-top:7px;margin-top:3px}.cspec li{font-size:11.5px;gap:5px}.cspec svg{width:13px;height:13px}.cprice .price{font-size:17px}.cgar{font-size:10px;line-height:1.25}.card.c2 .add{padding:9px 10px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -822,13 +858,19 @@ function specHTML(p,big){const o=specsOf(p);if(!o)return "";
   if(o.gpu)it.push(['gpu','Tarjeta de video',esc(o.gpu)+(o.gpuGB?' · '+esc(o.gpuGB):'')]);
   return '<ul class="specs-lg">'+it.map(x=>'<li>'+spIco(x[0])+'<span><small>'+x[1]+'</small><em>'+x[2]+'</em></span></li>').join("")+'</ul>'}
 function shortDesc(t){return String(t).split(/\n/).map(x=>x.replace(/^[•\-*]\s*/,"").trim()).filter(Boolean).join(" ")}
+function idealDe(p){const m=String(p.descripcion||"").match(/Ideal para:\s*([^\n.]+)/i);if(!m)return "";const t=m[1].split(/,| y /).map(x=>x.trim()).filter(Boolean).slice(0,2);return t.join(" y ")}
+function etiquetas(p){const o=specsOf(p)||{},n=p.nombre+" "+(p.modelo||""),t=[];if(o.gpu&&/RTX|GTX/i.test(o.gpu))t.push(["g",o.gpu.replace(/^GeForce /,"")]);if(/2 en 1|X30W|X45W/i.test(n))t.push(["d","2 en 1"]);else if(o.tactil)t.push(["d","Táctil"]);if(/reacondicionad/i.test(n))t.push(["r","Reacondicionada"]);return t.slice(0,2)}
 function card(p){
-  const q=cart[p.id];
-  return '<article class="card">'+(p.agotado?'<span class="tag out">Agotado</span>':(p.tag?'<span class="tag">'+esc(p.tag)+'</span>':''))+
+  const q=cart[p.id],o=specsOf(p),et=etiquetas(p),ideal=idealDe(p);
+  const sp=o?'<ul class="cspec">'+[["cpu",cpuTag(o)+esc(o.cpuC)],["pan",esc(o.pan)+(o.tactil?' táctil':'')],["ram",esc(o.ram||"—")+' RAM'],["ssd",esc(o.disco||"—")]].map(x=>'<li>'+spIco(x[0])+'<span>'+x[1]+'</span></li>').join("")+'</ul>':connHTML(p,"conn");
+  return '<article class="card c2">'+
    '<button class="fav" type="button" data-fav="'+esc(p.id)+'" aria-pressed="'+favs.has(p.id)+'" aria-label="Guardar en favoritos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5c-2.2 4.6-9.2 9-9.2 9z"/></svg></button>'+
-   '<button class="ph" type="button" data-open="'+esc(p.id)+'" aria-label="Ver '+esc(p.nombre)+'">'+(p.foto?'<img loading="lazy" src="'+esc(p.foto)+'" alt="'+esc(p.nombre)+'" width="400" height="400">':'')+'</button>'+
-   '<div class="info"><span class="brandl">'+esc(p.marca||"")+'</span>'+(p.modelo?'<span class="cmodel">'+esc(p.modelo)+'</span>':'')+'<button class="name cname" type="button" data-open="'+esc(p.id)+'" title="'+esc(p.nombre)+'">'+esc(specsOf(p)?specName(p):shortName(p))+'</button>'+(specsOf(p)?specHTML(p):connHTML(p,"conn"))+'<div class="price num">'+crc(p.precio)+'<small class="ivab" title="El precio ya incluye el IVA: al pagar solo se suma el envío"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido</small></div>'+
-   (p.agotado?'':q?'<div class="qty"><button type="button" data-m="'+esc(p.id)+'" aria-label="Quitar uno">−</button><span>'+q+'</span><button type="button" data-p="'+esc(p.id)+'" aria-label="Agregar uno">+</button></div>':'<button class="add" type="button" data-p="'+esc(p.id)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>Agregar al carrito</button>')+'</div></article>';
+   '<button class="ph" type="button" data-open="'+esc(p.id)+'" aria-label="Ver '+esc(p.nombre)+'">'+(p.foto?'<img loading="lazy" src="'+esc(p.foto)+'" alt="" width="400" height="400" onerror="this.style.visibility=\'hidden\'">':'')+
+     '<span class="etqs">'+(p.agotado?'<i class="et out">Agotado</i>':'')+et.map(e=>'<i class="et e'+e[0]+'">'+esc(e[1])+'</i>').join("")+'</span></button>'+
+   '<div class="info"><span class="brandl">'+esc(p.marca||"")+'</span><button class="name cname2" type="button" data-open="'+esc(p.id)+'" title="'+esc(p.nombre)+'">'+esc(o&&p.modelo?p.modelo:shortName(p))+'</button>'+
+   (ideal?'<span class="ideal">Ideal para '+esc(ideal.toLowerCase())+'</span>':'')+sp+
+   '<div class="cprice"><span class="price num">'+crc(p.precio)+'</span><span class="cgar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido · 1 año de garantía</span></div>'+
+   (p.agotado?'<span class="cag">Sin stock por ahora</span>':q?'<div class="qty"><button type="button" data-m="'+esc(p.id)+'" aria-label="Quitar uno">−</button><span>'+q+' en el carrito</span><button type="button" data-p="'+esc(p.id)+'" aria-label="Agregar uno">+</button></div>':'<div class="cact"><button class="add" type="button" data-p="'+esc(p.id)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>Agregar</button><button class="ver" type="button" data-open="'+esc(p.id)+'">Detalles</button></div>')+'</div></article>';
 }
 
 /* ---------- filtering ---------- */
@@ -871,7 +913,7 @@ function showBrand(b){F.brands=new Set([b]);F.cats.clear();F.shown=24;syncFilter
 
 /* ---------- price filter ---------- */
 let PMAX=0;
-const RANGES=[["Menos de ₡10.000",0,9999],["₡10.000 – ₡20.000",10000,20000],["₡20.000 – ₡30.000",20000,30000],["Más de ₡30.000",30000,""]];
+const RANGES=[["Menos de ₡400.000",0,399999],["₡400.000 – ₡700.000",400000,700000],["₡700.000 – ₡1.000.000",700000,1000000],["Más de ₡1.000.000",1000000,""]];
 function setPrice(min,max,fromSlider){
   F.min=min===""||min==null?"":String(Math.max(0,+min));F.max=max===""||max==null?"":String(+max);F.shown=24;
   syncPrice(fromSlider);renderShop();
