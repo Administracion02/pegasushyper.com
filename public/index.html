@@ -850,6 +850,15 @@ header.main.scrolled,header.main.sc{box-shadow:0 1px 0 rgba(0,0,0,.06),0 6px 18p
 /* ficha en celular: beneficios al final (no encima del resto) */
 @media(max-width:900px){.pd .ph{position:relative!important;top:auto!important}.pd .tx .pdben{display:grid!important;margin:4px 0 6px!important;padding:0!important;grid-template-columns:1fr 1fr}.pd .ph .pdben{display:none!important}}
 @media(max-width:380px){.pd .tx .pdben{grid-template-columns:1fr}}
+
+/* selector de color */
+.cols{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
+.cols button{width:24px;height:24px;border-radius:50%;border:1.5px solid transparent;background:none;padding:2px;cursor:pointer;display:grid;place-items:center;transition:border-color .15s,transform .15s}
+.cols button i{width:100%;height:100%;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.cols button:hover{transform:scale(1.08)}
+.cols button[aria-pressed="true"]{border-color:#141416}
+.cols span{font-size:12.5px;color:#6B6B7B;margin-left:2px}
+.pd .cols{margin:6px 0 10px}.pd .cols button{width:30px;height:30px}.pd .cols span{font-size:13.5px}
 </style>
 </head>
 <body>
@@ -1065,6 +1074,11 @@ function picksHTML(){
 function tipoDe(p){const n=String(p.nombre||""),k=p.marca?n.indexOf(p.marca):-1;return (k>0?n.slice(0,k):p.categoria||"").trim()}
 function idealDe(p){const m=String(p.descripcion||"").match(/Ideal para:\s*([^\n.]+)/i);if(!m)return "";const t=m[1].split(/,| y /).map(x=>x.trim()).filter(Boolean).slice(0,2);return t.join(" y ")}
 function etiquetas(p){const o=specsOf(p)||{},n=p.nombre+" "+(p.modelo||""),t=[];if(o.gpu&&/RTX|GTX/i.test(o.gpu))t.push(["g",o.gpu.replace(/^GeForce /,"")]);if(/2 en 1|X30W|X45W/i.test(n))t.push(["d","2 en 1"]);else if(o.tactil)t.push(["d","Táctil"]);if(/reacondicionad/i.test(n))t.push(["r","Reacondicionada"]);return t.slice(0,2)}
+const COLHEX={azul:"#7FB3D9",gris:"#5E6168",verde:"#9CCBA9",negro:"#1F1F23",naranja:"#E8875A",plateado:"#C8CBD0",plata:"#C8CBD0",blanco:"#F3F3F5",morado:"#9C88D6",rosado:"#EBA9BF",rosa:"#EBA9BF",dorado:"#D9B46A",rojo:"#D9534F"};
+function colorDe(p){const m=String(p.descripcion||"").match(/Color ([a-záéíóúñ]+)/i)||String(p.nombre||"").match(/\b(azul|gris|verde|negro|naranja|plateado|blanco|morado|rosado|dorado|rojo)\s*$/i);return m?m[1].toLowerCase():""}
+function agruparColores(){const G={};PRODUCTS.forEach(p=>{p._col=colorDe(p);delete p._vars;delete p._sec;if(!p._col||!p.modelo)return;const k=[p.categoria,p.marca,p.modelo,p.precio,String(p.descripcion||"").replace(/Color [a-záéíóúñ]+/i,"")].join("|");(G[k]=G[k]||[]).push(p)});
+  Object.values(G).forEach(g=>{if(g.length<2)return;g.sort((a,b)=>(a.agotado-b.agotado));const ids=g.map(x=>x.id);g.forEach((x,i)=>{x._vars=ids;if(i)x._sec=1})})}
+function colorsHTML(p,attr){if(!p._vars)return "";return '<div class="cols" role="group" aria-label="Color">'+p._vars.map(id=>{const v=prodById(id);return '<button type="button" '+attr+'="'+esc(id)+'" aria-pressed="'+(id===p.id)+'" title="'+esc(v._col)+'" aria-label="Color '+esc(v._col)+'"><i style="background:'+(COLHEX[v._col]||"#bbb")+'"></i></button>'}).join("")+'<span>'+esc(p._col.charAt(0).toUpperCase()+p._col.slice(1))+'</span></div>'}
 function card(p){
   const q=cart[p.id],o=specsOf(p),et=etiquetas(p),ideal=idealDe(p);
   const sp=o?'<ul class="cspec">'+(o.tab?[["pan",esc(o.pan||"—")],["ram",esc(o.ram||"—")+' RAM'],["ssd",esc(o.disco||"—")],["red",esc(o.red)]]:[["cpu",cpuTag(o)+esc(o.cpuC)],["pan",esc(o.pan)+(o.tactil?' táctil':'')],["ram",esc(o.ram||"—")+' RAM'],["ssd",esc(o.disco||"—")]]).map(x=>'<li>'+spIco(x[0])+'<span>'+x[1]+'</span></li>').join("")+'</ul>':connHTML(p,"conn");
@@ -1073,7 +1087,7 @@ function card(p){
    '<button class="ph" type="button" data-open="'+esc(p.id)+'" aria-label="Ver '+esc(p.nombre)+'">'+(p.foto?'<img loading="lazy" src="'+esc(p.foto)+'" alt="" width="400" height="400" onerror="var c=this.closest(\'.card\');if(c)c.remove()">':'')+
      '<span class="etqs">'+(p.agotado?'<i class="et out">Agotado</i>':'')+et.map(e=>'<i class="et e'+e[0]+'">'+esc(e[1])+'</i>').join("")+'</span></button>'+
    '<div class="info"><span class="brandl">'+esc(p.marca||"")+'</span><button class="name cname2" type="button" data-open="'+esc(p.id)+'" title="'+esc(p.nombre)+'">'+esc(o&&p.modelo?p.modelo:shortName(p))+'</button>'+
-   '<span class="ideal">'+esc(tipoDe(p))+'</span>'+sp+
+   '<span class="ideal">'+esc(tipoDe(p))+'</span>'+sp+colorsHTML(p,'data-col')+
    '<div class="cprice"><span class="price num">'+crcH(p.precio)+'</span><span class="cgar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido · 1 año de garantía</span></div>'+
    (p.agotado?'<span class="cag">Sin stock por ahora</span>':q?'<div class="qty"><button type="button" data-m="'+esc(p.id)+'" aria-label="Quitar uno">−</button><span>'+q+' en el carrito</span><button type="button" data-p="'+esc(p.id)+'" aria-label="Agregar uno">+</button></div>':'<div class="cact"><button class="add" type="button" data-p="'+esc(p.id)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>Agregar</button><button class="ver" type="button" data-open="'+esc(p.id)+'">Detalles</button></div>')+'</div></article>';
 }
@@ -1097,7 +1111,7 @@ function okSpec(p,ex){
   return true}
 function filtered(){
   const q=norm(F.q).split(/\s+/).filter(Boolean);
-  let ps=PRODUCTS.filter(p=>(!F.cats.size||F.cats.has(p.categoria))&&(!F.brands.size||F.brands.has(p.marca))&&(!F.min||p.precio>=+F.min)&&(!F.max||p.precio<=+F.max)&&(!F.fav||favs.has(p.id))&&(!F.tipo||(TIPOS[F.tipo]||(()=>true))(p))&&okSpec(p)&&q.every(w=>norm(p.nombre+" "+(p.modelo||"")+" "+p.categoria+" "+p.marca+" "+p.descripcion).includes(w)));
+  let ps=PRODUCTS.filter(p=>!p._sec&&(!F.cats.size||F.cats.has(p.categoria))&&(!F.brands.size||F.brands.has(p.marca))&&(!F.min||p.precio>=+F.min)&&(!F.max||p.precio<=+F.max)&&(!F.fav||favs.has(p.id))&&(!F.tipo||(TIPOS[F.tipo]||(()=>true))(p))&&okSpec(p)&&q.every(w=>norm(p.nombre+" "+(p.modelo||"")+" "+p.categoria+" "+p.marca+" "+p.descripcion+" "+(p._vars||[]).map(id=>prodById(id)._col).join(" ")).includes(w)));
   const by={pa:(a,b)=>a.precio-b.precio,pd:(a,b)=>b.precio-a.precio,az:(a,b)=>a.nombre.localeCompare(b.nombre,"es"),rel:(a,b)=>(a.agotado-b.agotado)||(b.score-a.score)}[F.sort];
   return ps.sort(by);
 }
@@ -1249,14 +1263,15 @@ function renderHero(){
 function closeModal(){$("#modal-root").innerHTML="";if(/^#producto-/.test(location.hash)){try{history.replaceState(null,"",location.pathname)}catch(e){}}}
 function openProduct(id,again){
   const p=prodById(id);if(!p)return;closeMega();if(!again)trk("producto",{p:id});
-  const rel=PRODUCTS.filter(x=>x.categoria===p.categoria&&x.id!==p.id&&!x.agotado).slice(0,4);
+  const rel=PRODUCTS.filter(x=>x.categoria===p.categoria&&x.id!==p.id&&!x._sec&&!(p._vars||[]).includes(x.id)&&!x.agotado).slice(0,4);
   $("#modal-root").innerHTML='<div class="scrim center" id="mscrim"><button class="xm" type="button" id="mclose2" aria-label="Cerrar producto">✕</button><div class="pd" role="dialog" aria-modal="true" aria-label="'+esc(p.nombre)+'"><button class="x" type="button" id="mclose" aria-label="Cerrar">✕</button><div class="ph"><img id="pd-main" src="'+esc(p.foto)+'" alt="'+esc(p.nombre)+'" width="460" height="460">'+((p.galeria||[]).length>1?'<div class="thumbs">'+p.galeria.map((u,k)=>'<button type="button" data-g="'+esc(u)+'" aria-label="Foto '+(k+1)+'" aria-pressed="'+(k===0)+'"><img src="'+esc(u)+'" alt="" width="64" height="64"></button>').join("")+'</div>':'')+'<ul class="pdben">'+[["<path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"/><circle cx=\"7\" cy=\"17\" r=\"1.8\"/><circle cx=\"17.5\" cy=\"17\" r=\"1.8\"/>","Envío a todo el país","Correos de CR o mensajero"],["<path d=\"M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z\"/><path d=\"m8.5 12 2.5 2.5 4.5-5\"/>","1 año de garantía","Respaldo directo de la tienda"],["<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.2\"/><path d=\"M11 18.5h2\"/>","SINPE Móvil o transferencia","Precio final, sin recargos"],["<path d=\"M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z\"/>","Asesoría por WhatsApp","Le ayudamos a escoger"]].map(([d,t,m])=>'<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg><span><b>'+t+'</b>'+m+'</span></li>').join("")+'</ul></div><div class="tx">'+
-   (specsOf(p)&&p.modelo?'<span class="brandl">'+esc(p.marca||p.categoria)+'</span><h3>'+esc(p.modelo)+'</h3><span class="pdtipo">'+esc(tipoDe(p))+'</span>':'<span class="brandl">'+esc(p.categoria)+'</span><h3>'+esc(p.nombre)+'</h3>')+connHTML(p,"conn conn-lg")+'<div class="price num">'+crcH(p.precio)+'</div>'+specHTML(p,1)+'<div class="pbadges"><span class="pb ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>1 año de garantía</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Envío a todo el país</span></div>'+(p.descripcion?'<div class="desc">'+fmtDesc(p.descripcion)+'</div>':'')+
+   (specsOf(p)&&p.modelo?'<span class="brandl">'+esc(p.marca||p.categoria)+'</span><h3>'+esc(p.modelo)+'</h3><span class="pdtipo">'+esc(tipoDe(p))+'</span>':'<span class="brandl">'+esc(p.categoria)+'</span><h3>'+esc(p.nombre)+'</h3>')+connHTML(p,"conn conn-lg")+'<div class="price num">'+crcH(p.precio)+'</div>'+colorsHTML(p,'data-colp')+specHTML(p,1)+'<div class="pbadges"><span class="pb ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>1 año de garantía</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Envío a todo el país</span></div>'+(p.descripcion?'<div class="desc">'+fmtDesc(p.descripcion)+'</div>':'')+
    
    (p.agotado?'<div class="tag out" style="position:static;justify-self:start">Agotado</div>':'<button class="btnp" type="button" id="pd-add">'+(cart[p.id]?'Agregar otro ('+cart[p.id]+' en el carrito)':'Agregar al carrito')+'</button><button class="lnk" type="button" id="pd-buy">Comprar ahora →</button>')+
    accordion()+'<button class="share" type="button" id="pd-share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button>'+
    (rel.length?'<div style="display:grid;gap:8px;margin-top:6px"><b style="font-size:13px;color:var(--muted)">También le puede interesar</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">'+rel.map(r=>'<button class="mitem" type="button" data-open="'+esc(r.id)+'"><img src="'+esc(r.foto)+'" alt="'+esc(r.nombre)+'" width="90" height="90"><b class="num">'+crc(r.precio)+'</b></button>').join("")+'</div></div>':'')+'</div></div></div>';
   {const bn=$(".ph .pdben"),sh=$(".pd .tx .share");if(bn&&sh&&matchMedia("(max-width:900px)").matches)sh.after(bn)}
+  $$("#modal-root [data-colp]").forEach(b=>b.onclick=()=>openProduct(b.dataset.colp,true));
   $("#mscrim").addEventListener("click",e=>{if(e.target.id==="mscrim")closeModal()});$$(".thumbs [data-g]").forEach(t=>t.addEventListener("click",()=>{$("#pd-main").src=t.dataset.g;$$(".thumbs [data-g]").forEach(x=>x.setAttribute("aria-pressed",x===t))}));$("#mclose").addEventListener("click",closeModal);{const m2=$("#mclose2");if(m2)m2.addEventListener("click",closeModal)}
   const a=$("#pd-add");if(a)a.addEventListener("click",()=>{addOne(p.id);openProduct(p.id,1)});
   const b=$("#pd-buy");if(b)b.addEventListener("click",()=>{if(!cart[p.id])addOne(p.id);closeModal();openCart()});
@@ -1420,7 +1435,7 @@ function claveDe(p){const o=specsOf(p);if(!o)return "";const n=p.nombre+" "+(p.m
   const r=parseInt(o.ram)||0;return cpuTag(o)+esc(o.cpuC)+(r>=32?' · <b>'+esc(o.ram)+'</b>':' · '+esc(o.ram||""))+(o.tactil?' · táctil':'')}
 function suggest(){
   const v=$("#q").value.trim();if(!v||!loaded){$("#sugg").hidden=true;return}
-  const w=norm(v).split(/\s+/);const ps=PRODUCTS.filter(p=>w.every(x=>norm(p.nombre+" "+(p.modelo||"")+" "+p.categoria+" "+p.marca).includes(x))).slice(0,6);
+  const w=norm(v).split(/\s+/);const ps=PRODUCTS.filter(p=>!p._sec&&w.every(x=>norm(p.nombre+" "+(p.modelo||"")+" "+p.categoria+" "+p.marca).includes(x))).slice(0,6);
   $("#sugg").innerHTML=(ps.length?ps.map(p=>{const n=String(p.nombre),k=p.marca?n.indexOf(p.marca):-1,tipo=(k>0?n.slice(0,k):p.categoria||"").trim();return '<button type="button" class="srow" data-open="'+esc(p.id)+'"><img src="'+esc(p.foto)+'" alt="" width="48" height="48" onerror="this.style.visibility=\'hidden\'"><span class="st" data-m="'+esc(p.marca||"")+'">'+esc(tipo||"Producto")+'</span><span class="sm">'+esc(p.marca||"")+'</span><span class="smo">'+esc(p.modelo||shortName(p))+'</span><span class="sk">'+claveDe(p)+'</span></button>'}).join(""):'<button type="button" disabled><span class="n">Sin resultados para “'+esc(v)+'”</span></button>')+'<button type="button" class="all" id="sall">Ver todos los resultados</button>';
   $("#sugg").hidden=false;si=-1;bind($("#sugg"));
   $("#sall").addEventListener("click",()=>{F.q=v;F.shown=24;$("#sugg").hidden=true;renderShop();goShop()});
@@ -1435,6 +1450,7 @@ $("#q").addEventListener("keydown",e=>{const bs=$$("#sugg button:not([disabled])
 function bind(root){
   root.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>addOne(b.dataset.p));
   root.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>subOne(b.dataset.m));
+  root.querySelectorAll("[data-col]").forEach(b=>b.onclick=()=>{const art=b.closest(".card");const v=prodById(b.dataset.col);if(!art||!v)return;const t=document.createElement("div");t.innerHTML=card(v);const nw=t.firstElementChild;art.replaceWith(nw);bind(nw)});
   root.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{$("#sugg").hidden=true;openProduct(b.dataset.open)});
   root.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{const id=b.dataset.fav;favs.has(id)?favs.delete(id):(favs.add(id),trk("favorito",{p:id}));persist();refreshCounts();$$('[data-fav="'+CSS.escape(id)+'"]').forEach(x=>x.setAttribute("aria-pressed",favs.has(id)));if(F.fav)renderShop()});
 }
@@ -1541,6 +1557,7 @@ fetch("/api/catalog").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   STORE={...STORE,...d.store};
   d.productos=(d.productos||[]).filter(p=>{const m=/^\/?img\/([^/?]+)\.jpg/.exec(p.foto||"");return m?IMGS.has(m[1]):(!!p.foto||!!GAL[p.id])});
   PRODUCTS=(d.productos||[]).map((p,i)=>{const x=EXTRA[p.id]||{},g=GAL[p.id];if(!p.foto&&g)p.foto="img/"+p.id+".jpg";if(/^img\/[^?]+$/.test(p.foto||""))p.foto+="?v="+IMGV;const cd=String(p.descripcion||"").trim();const useNew=x.descripcion&&(!cd||(OLDH[p.id]||[]).includes(hh(cd)));p={...p,galeria:g?[p.foto].concat(Array.from({length:g.n-1},(_,k)=>"img/"+p.id+"-"+(k+2)+".jpg?v="+IMGV)):[p.foto],conexiones:p.conexiones||CONN[p.id]||[],modelo:p.modelo||x.modelo||"",descripcion:useNew?x.descripcion:cd};const m=p.marca||brandOf(p);return{...p,marca:m,score:(p.destacado?1e9:0)+p.precio*0+(1000-i)+({"Audífonos":600,"Moto":550,"Parlantes":500,"Iluminación":450,"Relojes":420,"Power banks":400,"Gaming":380,"Soportes":360,"Cargadores":340,"Cables":320,"Protectores":300,"Creadores":280}[p.categoria]||0)}});
+  agruparColores();
   Object.keys(cart).forEach(k=>{const p=prodById(k);if(!p||p.agotado)delete cart[k]});
   applyStore();loaded=true;renderAll();refreshCounts();
   const dl=location.hash.match(/^#producto-(.+)$/);if(dl)openProduct(decodeURIComponent(dl[1]));
