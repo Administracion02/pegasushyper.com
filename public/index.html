@@ -733,6 +733,16 @@ header.main .logo small{animation:none}
 .fsw input:focus-visible+i{outline:2px solid #0066cc;outline-offset:2px}
 @media(min-width:1021px){.filters.fx2{display:grid}}
 .filters.fx2.open{display:grid;overflow-y:auto}
+
+/* ficha: galería fija a la izquierda */
+.pd{overflow:clip}
+@media(min-width:901px){.pd{width:min(1180px,100%)}.pd .ph{position:sticky;top:0;align-self:start}}
+.pdben{list-style:none;margin:6px 14px 16px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pdben li{display:flex;gap:10px;align-items:flex-start;background:#f7f7f9;border-radius:12px;padding:11px 12px}
+.pdben svg{width:22px;height:22px;flex:none;color:#1d1d1f;margin-top:1px}
+.pdben span{display:grid;font-size:12px;color:#6e6e73;line-height:1.3}
+.pdben b{font-size:13px;color:#1d1d1f}
+@media(max-width:900px){.pdben{display:none}}
 </style>
 </head>
 <body>
@@ -1105,7 +1115,7 @@ function closeModal(){$("#modal-root").innerHTML="";if(/^#producto-/.test(locati
 function openProduct(id,again){
   const p=prodById(id);if(!p)return;closeMega();if(!again)trk("producto",{p:id});
   const rel=PRODUCTS.filter(x=>x.categoria===p.categoria&&x.id!==p.id&&!x.agotado).slice(0,4);
-  $("#modal-root").innerHTML='<div class="scrim center" id="mscrim"><button class="xm" type="button" id="mclose2" aria-label="Cerrar producto">✕</button><div class="pd" role="dialog" aria-modal="true" aria-label="'+esc(p.nombre)+'"><button class="x" type="button" id="mclose" aria-label="Cerrar">✕</button><div class="ph"><img id="pd-main" src="'+esc(p.foto)+'" alt="'+esc(p.nombre)+'" width="460" height="460">'+((p.galeria||[]).length>1?'<div class="thumbs">'+p.galeria.map((u,k)=>'<button type="button" data-g="'+esc(u)+'" aria-label="Foto '+(k+1)+'" aria-pressed="'+(k===0)+'"><img src="'+esc(u)+'" alt="" width="64" height="64"></button>').join("")+'</div>':'')+'</div><div class="tx">'+
+  $("#modal-root").innerHTML='<div class="scrim center" id="mscrim"><button class="xm" type="button" id="mclose2" aria-label="Cerrar producto">✕</button><div class="pd" role="dialog" aria-modal="true" aria-label="'+esc(p.nombre)+'"><button class="x" type="button" id="mclose" aria-label="Cerrar">✕</button><div class="ph"><img id="pd-main" src="'+esc(p.foto)+'" alt="'+esc(p.nombre)+'" width="460" height="460">'+((p.galeria||[]).length>1?'<div class="thumbs">'+p.galeria.map((u,k)=>'<button type="button" data-g="'+esc(u)+'" aria-label="Foto '+(k+1)+'" aria-pressed="'+(k===0)+'"><img src="'+esc(u)+'" alt="" width="64" height="64"></button>').join("")+'</div>':'')+'<ul class="pdben">'+[["<path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"/><circle cx=\"7\" cy=\"17\" r=\"1.8\"/><circle cx=\"17.5\" cy=\"17\" r=\"1.8\"/>","Envío a todo el país","Correos de CR o mensajero"],["<path d=\"M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z\"/><path d=\"m8.5 12 2.5 2.5 4.5-5\"/>","1 año de garantía","Respaldo directo de la tienda"],["<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.2\"/><path d=\"M11 18.5h2\"/>","SINPE Móvil o transferencia","Precio final, sin recargos"],["<path d=\"M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z\"/>","Asesoría por WhatsApp","Le ayudamos a escoger"]].map(([d,t,m])=>'<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg><span><b>'+t+'</b>'+m+'</span></li>').join("")+'</ul></div><div class="tx">'+
    (specsOf(p)&&p.modelo?'<span class="brandl">'+esc(p.marca||p.categoria)+'</span><h3>'+esc(p.modelo)+'</h3><span class="pdtipo">'+esc(tipoDe(p))+'</span>':'<span class="brandl">'+esc(p.categoria)+'</span><h3>'+esc(p.nombre)+'</h3>')+connHTML(p,"conn conn-lg")+'<div class="price num">'+crc(p.precio)+'</div>'+specHTML(p,1)+'<div class="pbadges"><span class="pb ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>IVA incluido</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>1 año de garantía</span><span class="pb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Envío a todo el país</span></div>'+(p.descripcion?'<div class="desc">'+fmtDesc(p.descripcion)+'</div>':'')+
    
    (p.agotado?'<div class="tag out" style="position:static;justify-self:start">Agotado</div>':'<button class="btnp" type="button" id="pd-add">'+(cart[p.id]?'Agregar otro ('+cart[p.id]+' en el carrito)':'Agregar al carrito')+'</button><button class="lnk" type="button" id="pd-buy">Comprar ahora →</button>')+
