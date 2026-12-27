@@ -756,6 +756,14 @@ header.main .logo small{animation:none}
 .fx3 .fd>.pills,.fx3 .fd>.pr{margin:0 0 12px}
 .fx3 .fd>.pills+.pr{margin-top:-2px}
 .fx3 .fd[open]>*:not(summary){animation:fadeUp .25s var(--ease) both}
+
+/* fondo de marca tenue y animado */
+html{background:var(--bg)}
+body{background:transparent!important;position:relative;isolation:isolate}
+body::before{content:"";position:fixed;inset:-120px;z-index:-1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%22104%22%20viewBox%3D%220%200%20120%20104%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%234b47b8%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%2040%2026%2018%2038%2040%22/%3E%3Cpath%20d%3D%22M74%2092%2086%2070%2098%2092%22/%3E%3C/g%3E%3Cg%20fill%3D%22%232aa7b8%22%3E%3Ccircle%20cx%3D%2286%22%20cy%3D%2230%22%20r%3D%221.3%22/%3E%3Ccircle%20cx%3D%2226%22%20cy%3D%2282%22%20r%3D%221.1%22/%3E%3C/g%3E%3C/svg%3E");background-size:120px 104px;opacity:.11;animation:bgPan 60s linear infinite}
+body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(38vmax 30vmax at 12% 18%,rgba(108,105,214,.10),transparent 70%),radial-gradient(34vmax 28vmax at 88% 72%,rgba(59,184,201,.09),transparent 70%),radial-gradient(26vmax 22vmax at 70% 10%,rgba(255,84,112,.05),transparent 70%);background-size:100% 100%;animation:bgAurora 24s ease-in-out infinite alternate}
+@keyframes bgPan{to{transform:translate(120px,104px)}}
+@keyframes bgAurora{0%{transform:translate(0,0) scale(1)}50%{transform:translate(-3%,2%) scale(1.05)}100%{transform:translate(3%,-2%) scale(1)}}
 </style>
 </head>
 <body>
