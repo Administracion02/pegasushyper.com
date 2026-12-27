@@ -1029,7 +1029,7 @@ const OLDH={"MER0052": [2749014700, 4225107671], "MER0038": [3831885688, 4225107
 function hh(t){let h=5381;t=String(t).trim();for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return h}
 const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 // laptops, tablets y smart home se muestran como Marca / Modelo / características
-function conModelo(p){return !!(p.modelo&&(specsOf(p)||/smart ?home/i.test(p.categoria||"")))}
+function conModelo(p){return !!(p.modelo&&(specsOf(p)||/smart ?home|mouse/i.test(p.categoria||"")))}
 function shortName(p){let s=" "+p.nombre+" ";
   [p.modelo,p.marca,p.marca==="Marvo"?"Scorpion":""].filter(x=>x&&x!=="Genérico").forEach(t=>{s=s.replace(new RegExp("(^|[\\s(])"+rxe(t)+"(?=[\\s),]|$)","gi"),"$1")});
   s=s.replace(/\(\s*\)/g,"").replace(/\s{2,}/g," ").replace(/\s+([),])/g,"$1").trim();return s||p.nombre}
