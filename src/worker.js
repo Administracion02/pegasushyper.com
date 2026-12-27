@@ -103,10 +103,10 @@ function grupoCoh(p) {
   if (!cpu) return null;
   return [p.marca, p.modelo, cpu, pan, ram, disco].map((x) => String(x || "").toLowerCase().trim()).join("|");
 }
-function costoTotalDe(p, c) { const blank = (v) => v === "" || v == null; return num(p.costo) + empDe(p, c) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros); }
+function costoCoh(p, c) { const blank = (v) => v === "" || v == null; return num(p.costo) + empDe(p, c) + (blank(p.envio) ? num(c.envio) : num(p.envio)) + num(p.otros); }
 function margenA(p, precio, c0) {
   const c = cfgCat(p, c0), ivaF = c.iva ? 1 + num(c.ivaTasa) : 1, neto = precio / ivaF;
-  return neto ? 1 - num(c.comision) - num(c.fijos) - (pubDe(neto, c) + costoTotalDe(p, c)) / neto : -1;
+  return neto ? 1 - num(c.comision) - num(c.fijos) - (pubDe(neto, c) + costoCoh(p, c)) / neto : -1;
 }
 function preciosCoherentes(prods, c) {
   const out = {};
