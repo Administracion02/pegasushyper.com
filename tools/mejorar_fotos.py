@@ -21,16 +21,21 @@ def a_blanco(im):
     bg.paste(im, mask=im.split()[3])
     if alfa.min() < 250:  # foto con transparencia: el fondo es lo transparente
         return bg, Image.fromarray(((alfa < 8) * 255).astype(np.uint8))
-    # foto con fondo blanco: solo el blanco conectado al borde es fondo
+    # foto con fondo blanco: solo el blanco conectado al borde es fondo.
+    # Se abre la máscara con un círculo grande para cortar las "fugas" por zonas
+    # plateadas casi blancas del producto, y se queda solo lo que sigue unido al borde.
     a = np.asarray(bg)
-    casi = (a.min(axis=2) >= 246).astype(np.uint8)
+    casi = (a.min(axis=2) >= 250).astype(np.uint8)
     h, w = casi.shape
-    m = np.zeros((h + 2, w + 2), np.uint8)
-    lleno = casi.copy() * 1
-    for x, y in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (w // 2, 0), (w // 2, h - 1), (0, h // 2), (w - 1, h // 2)]:
-        if lleno[y, x] == 1:
-            cv2.floodFill(lleno, m, (x, y), 2)
-    return bg, Image.fromarray(((lleno == 2) * 255).astype(np.uint8))
+    def unido_al_borde(m):
+        n, lab = cv2.connectedComponents(m, connectivity=4)
+        borde = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+        return np.isin(lab, list(borde)).astype(np.uint8) if borde else np.zeros_like(m)
+    fondo = unido_al_borde(casi)
+    k = max(5, int(min(h, w) * 0.025)) | 1
+    fondo = cv2.morphologyEx(fondo, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    fondo = unido_al_borde(fondo)
+    return bg, Image.fromarray((fondo * 255).astype(np.uint8))
 
 
 def recortar(im, fondo):
@@ -51,11 +56,12 @@ def mejorar(im, fondo):
     im = ImageEnhance.Contrast(im).enhance(1.04)
     im = ImageEnhance.Color(im).enhance(1.05)
     # solo el fondo (no el producto) vuelve a blanco puro
-    f = np.asarray(fondo.resize(im.size, Image.NEAREST)) > 127
-    f = cv2.erode(f.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
-    a = np.asarray(im).copy()
-    a[f] = 255
-    return Image.fromarray(a)
+    f = (np.asarray(fondo.resize(im.size, Image.BILINEAR)) > 127).astype(np.uint8)
+    f = cv2.erode(f, np.ones((5, 5), np.uint8)).astype(np.float32)
+    f = cv2.GaussianBlur(f, (0, 0), 2.0)[..., None]  # transición suave, sin bordes duros
+    a = np.asarray(im).astype(np.float32)
+    a = a * (1 - f) + 255 * f
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
 def escena(im):
